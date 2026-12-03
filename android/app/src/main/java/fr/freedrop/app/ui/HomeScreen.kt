@@ -61,14 +61,14 @@ import fr.freedrop.app.data.db.GameEntity
 import fr.freedrop.app.work.Notifier
 import java.time.Duration
 import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 /** Écran d'accueil « En cours » : jeux gratuits du moment, puis jeux Epic à venir. Tirer vers le bas pour vérifier. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(viewModel: HomeViewModel = viewModel(factory = HomeViewModel.Factory)) {
+fun HomeScreen(
+    onOpenReliability: () -> Unit,
+    viewModel: HomeViewModel = viewModel(factory = HomeViewModel.Factory),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val undoLabel = stringResource(R.string.undo)
@@ -79,13 +79,11 @@ fun HomeScreen(viewModel: HomeViewModel = viewModel(factory = HomeViewModel.Fact
         }
     }
 
-    // Permission Android 13+ : demandée une fois à l'ouverture (l'assistant du jalon J5 prendra le relais),
-    // ou au moment d'envoyer la notification de test.
+    // Permission Android 13+ : demandée par l'assistant ; ici seulement si on envoie la notification de test sans elle.
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val blockedText = stringResource(R.string.notifications_blocked)
     var testAfterGrant by rememberSaveable { mutableStateOf(false) }
-    var permissionAsked by rememberSaveable { mutableStateOf(false) }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {
             viewModel.onNotificationsAllowed()
@@ -94,12 +92,6 @@ fun HomeScreen(viewModel: HomeViewModel = viewModel(factory = HomeViewModel.Fact
             scope.launch { snackbar.showSnackbar(blockedText) }
         }
         testAfterGrant = false
-    }
-    LaunchedEffect(Unit) {
-        if (!permissionAsked && Notifier.needsPermission(context)) {
-            permissionAsked = true
-            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
     }
     val sendTest = {
         if (Notifier.needsPermission(context)) {
@@ -114,7 +106,7 @@ fun HomeScreen(viewModel: HomeViewModel = viewModel(factory = HomeViewModel.Fact
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.app_name)) },
-                actions = { OverflowMenu(onTestNotification = sendTest) },
+                actions = { OverflowMenu(onTestNotification = sendTest, onOpenReliability = onOpenReliability) },
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
@@ -200,12 +192,19 @@ private fun GameCard(game: GameEntity, subtitle: String, actions: @Composable ()
 
 /** Menu « ⋮ » de la barre du haut. Les réglages complets arrivent au jalon J6. */
 @Composable
-private fun OverflowMenu(onTestNotification: () -> Unit) {
+private fun OverflowMenu(onTestNotification: () -> Unit, onOpenReliability: () -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     IconButton(onClick = { expanded = true }) {
         Icon(painterResource(R.drawable.ic_more_vert), contentDescription = stringResource(R.string.menu_more))
     }
     DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.menu_reliability)) },
+            onClick = {
+                expanded = false
+                onOpenReliability()
+            },
+        )
         DropdownMenuItem(
             text = { Text(stringResource(R.string.menu_test_notification)) },
             onClick = {
@@ -260,8 +259,6 @@ private fun remainingText(endsAt: Instant?, now: Instant): String {
     }
 }
 
-private val START_FORMAT = DateTimeFormatter.ofPattern("d MMMM 'à' HH'h'mm", Locale.FRENCH)
-
 @Composable
 private fun startText(startsAt: Instant?): String =
-    if (startsAt == null) "" else stringResource(R.string.starts_at, START_FORMAT.format(startsAt.atZone(ZoneId.systemDefault())))
+    if (startsAt == null) "" else stringResource(R.string.starts_at, formatDateTime(startsAt))

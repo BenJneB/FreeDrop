@@ -2,8 +2,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- Android 13+ : demandée au lancement (puis par l'assistant du jalon J5). -->
+    <!-- Android 13+ : demandée par l'assistant de premier lancement. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Fenêtre « ignorer l'optimisation de batterie » de l'écran Fiabilité (MIUI tue les tâches de fond). -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <!-- Android 11+ : pour savoir si Chrome est installé et ouvrir les pages dans ses onglets personnalisés. -->
     <queries>

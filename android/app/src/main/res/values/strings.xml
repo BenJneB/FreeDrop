@@ -23,4 +23,47 @@
     <string name="notif_test_title">Notification de test</string>
     <string name="notif_test_text">Les notifications de FreeDrop fonctionnent.</string>
     <string name="notifications_blocked">Notifications désactivées : autorisez-les dans les réglages d\'Android</string>
+    <string name="menu_reliability">Fiabilité des notifications</string>
+    <string name="back">Retour</string>
+
+    <!-- Assistant de premier lancement -->
+    <string name="onboarding_step">Étape %1$d sur %2$d</string>
+    <string name="onboarding_next">Suivant</string>
+    <string name="onboarding_finish">Commencer</string>
+    <string name="onboarding_notif_title">Être prévenu des jeux gratuits</string>
+    <string name="onboarding_notif_text">FreeDrop vérifie plusieurs fois par jour les jeux PC offerts (Epic, GOG, Steam, Amazon Prime, Ubisoft) et vous envoie une notification pour chaque nouveau jeu.</string>
+    <string name="onboarding_background_title">Empêcher le téléphone de couper FreeDrop</string>
+    <string name="onboarding_background_text">Les téléphones Xiaomi arrêtent les applis en arrière-plan pour économiser la batterie. Sans ces réglages, les vérifications n\'ont pas lieu et aucune notification n\'arrive.</string>
+    <string name="onboarding_accounts_title">Se connecter une fois dans Chrome</string>
+    <string name="onboarding_accounts_text">Le bouton « Récupérer » ouvre la page du jeu dans Chrome. Connectez-vous une fois dans Chrome à Epic Games, GOG, Steam, Amazon (Prime Gaming) et Ubisoft : récupérer un jeu ne prendra ensuite que quelques secondes.\n\nFreeDrop ne voit jamais vos comptes ni vos mots de passe.</string>
+    <string name="onboarding_later">Ces réglages restent accessibles dans le menu ⋮ en haut à droite → « Fiabilité des notifications ».</string>
+
+    <!-- Fiabilité des notifications -->
+    <string name="reliability_title">Fiabilité des notifications</string>
+    <string name="reliability_last_check">Dernières vérifications</string>
+    <string name="reliability_notifications">Notifications</string>
+    <string name="reliability_background">Arrière-plan</string>
+    <string name="last_check_any">Dernière vérification réussie : %s</string>
+    <string name="last_check_background">Dont en arrière-plan : %s</string>
+    <string name="last_check_never">jamais</string>
+    <string name="last_check_at">%1$s (%2$s)</string>
+    <string name="last_check_help">L\'appli vérifie à chaque ouverture, et en arrière-plan environ toutes les 6 h (la première fois 6 h après l\'installation). Si la dernière vérification en arrière-plan date de plus d\'une journée, le téléphone la bloque sans doute : refaites les réglages ci-dessous.</string>
+    <string name="ago_now">à l\'instant</string>
+    <string name="ago_minutes">il y a %d min</string>
+    <string name="ago_hours">il y a %d h</string>
+    <string name="ago_days">il y a %d j</string>
+    <string name="notif_allowed">Notifications autorisées</string>
+    <string name="notif_denied">Notifications bloquées</string>
+    <string name="notif_allow">Autoriser les notifications</string>
+    <string name="notif_open_settings">Ouvrir les réglages des notifications</string>
+    <string name="step_autostart_title">1. Démarrage automatique</string>
+    <string name="step_autostart_text">Activez FreeDrop dans la liste, pour qu\'il puisse se lancer seul.</string>
+    <string name="step_autostart_button">Ouvrir le démarrage automatique</string>
+    <string name="step_battery_title">2. Batterie</string>
+    <string name="step_battery_text">Touchez le bouton ci-dessous et choisissez « Pas de restriction » (« Aucune restriction » sur les anciens MIUI). S\'il ne mène pas à ce choix : paramètres de l\'appli → « Économiseur de batterie ».</string>
+    <string name="battery_ok">Optimisation de batterie désactivée</string>
+    <string name="battery_request">Ignorer l\'optimisation de batterie</string>
+    <string name="open_app_settings">Ouvrir les paramètres de l\'appli</string>
+    <string name="step_lock_title">3. Facultatif : verrouiller l\'appli</string>
+    <string name="step_lock_text">Dans les applis récentes, appuyez longuement sur FreeDrop et touchez le cadenas : MIUI ne la fermera plus en libérant la mémoire.</string>
 </resources>
