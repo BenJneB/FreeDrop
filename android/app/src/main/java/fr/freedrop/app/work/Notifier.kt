@@ -26,6 +26,9 @@ import fr.freedrop.app.data.db.GameEntity
 import fr.freedrop.app.ui.customTabIntent
 import fr.freedrop.app.ui.formatDateTime
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 
 /**
  * Notifications « nouveau jeu gratuit » (une par jeu, regroupées au-delà de [GROUP_THRESHOLD]) et rappels avant
@@ -62,41 +65,38 @@ class Notifier(private val context: Context) {
     /** Notification d'un jeu prête à afficher : l'image (téléchargement lent, annulable) est déjà chargée. */
     class Prepared internal constructor(val game: GameEntity, internal val image: Bitmap?)
 
-    /** Télécharge les images des notifications. Peut être annulé sans conséquence : rien n'est encore affiché. */
-    suspend fun prepare(games: List<GameEntity>): List<Prepared> = games.map { Prepared(it, loadImage(it.imageUrl)) }
-
-    /**
-     * Affiche une notification « nouveau jeu » par jeu, sans suspendre. [onShown] est appelé après chaque
-     * notification affichée, pour que l'appelant marque exactement ce qui a été montré, même en cas d'erreur.
-     */
-    @SuppressLint("MissingPermission") // vérifiée par canNotify(channel) chez l'appelant ; sans elle, notify ne fait rien
-    fun showGames(games: List<Prepared>, onShown: (String) -> Unit) {
-        val grouped = games.size > GROUP_THRESHOLD
-        for (item in games) {
-            val game = item.game
-            val text = context.getString(R.string.notif_game_text, game.store)
-            val notification = gameBuilder(game, CHANNEL_NEW_GAMES, game.title, text, item.image)
-                .apply { if (grouped) setGroup(GROUP_NEW_GAMES) }
-                .build()
-            manager.notify(game.id, ID_GAME, notification)
-            onShown(game.id)
-        }
-        if (grouped) manager.notify(ID_SUMMARY, summary(games.map { it.game }))
+    /** Télécharge en parallèle les images des notifications. Annulable sans conséquence : rien n'est affiché. */
+    suspend fun prepare(games: List<GameEntity>): List<Prepared> = coroutineScope {
+        games.map { game -> async { Prepared(game, loadImage(game.imageUrl)) } }.awaitAll()
     }
 
-    /** Rappel « se termine bientôt », un par jeu, à la place de sa notification « nouveau jeu » si elle est encore là. */
-    @SuppressLint("MissingPermission")
-    fun showReminders(games: List<Prepared>, onShown: (String) -> Unit) {
-        for (item in games) {
-            val game = item.game
-            val title = context.getString(R.string.notif_reminder_title, game.title)
+    /**
+     * Affiche, sans suspendre, la notification d'un jeu : « nouveau jeu » (dans le groupe si [grouped]) ou
+     * [reminder] « se termine bientôt », qui remplace la première si elle est encore là.
+     */
+    @SuppressLint("MissingPermission") // vérifiée par canNotify(channel) chez l'appelant ; sans elle, notify ne fait rien
+    fun show(item: Prepared, reminder: Boolean, grouped: Boolean = false) {
+        val game = item.game
+        val notification = if (reminder) {
             val text = game.endsAt?.let { context.getString(R.string.notif_reminder_text, game.store, formatDateTime(it)) }
                 ?: context.getString(R.string.notif_game_text, game.store)
-            manager.notify(game.id, ID_GAME, gameBuilder(game, CHANNEL_REMINDERS, title, text, item.image).build())
-            onShown(game.id)
+            gameBuilder(game, CHANNEL_REMINDERS, context.getString(R.string.notif_reminder_title, game.title), text, item.image)
+        } else {
+            gameBuilder(game, CHANNEL_NEW_GAMES, game.title, context.getString(R.string.notif_game_text, game.store), item.image)
+                .apply { if (grouped) setGroup(GROUP_NEW_GAMES) }
         }
-        // Un rappel sort sa notification du groupe : le résumé peut se retrouver seul.
-        cancelOrphanSummary()
+        manager.notify(game.id, ID_GAME, notification.build())
+    }
+
+    /** Résumé « N nouveaux jeux » du groupe, à afficher après ses notifications. */
+    @SuppressLint("MissingPermission")
+    fun showSummary(games: List<GameEntity>) = manager.notify(ID_SUMMARY, summary(games))
+
+    /** Retire le résumé « N nouveaux jeux » quand plus aucune notification de son groupe n'est affichée. */
+    fun cancelOrphanSummary() {
+        val active = context.getSystemService(NotificationManager::class.java)?.activeNotifications ?: return
+        val children = active.count { it.notification.group == GROUP_NEW_GAMES && it.id != ID_SUMMARY }
+        if (children == 0) manager.cancel(ID_SUMMARY)
     }
 
     /** Notification d'essai, pour vérifier que tout s'affiche. Ouvre l'appli. */
@@ -120,12 +120,6 @@ class Notifier(private val context: Context) {
         cancelOrphanSummary()
     }
 
-    /** Retire le résumé « N nouveaux jeux » quand plus aucune notification de son groupe n'est affichée. */
-    private fun cancelOrphanSummary() {
-        val active = context.getSystemService(NotificationManager::class.java)?.activeNotifications ?: return
-        val children = active.count { it.notification.group == GROUP_NEW_GAMES && it.id != ID_SUMMARY }
-        if (children == 0) manager.cancel(ID_SUMMARY)
-    }
 
     private fun gameBuilder(
         game: GameEntity,
@@ -193,7 +187,8 @@ class Notifier(private val context: Context) {
         const val CHANNEL_NEW_GAMES = "new_games"
         const val CHANNEL_REMINDERS = "reminders"
         private const val GROUP_NEW_GAMES = "fr.freedrop.app.NEW_GAMES"
-        private const val GROUP_THRESHOLD = 3
+        /** Au-delà, les notifications « nouveau jeu » sont regroupées sous un résumé. */
+        const val GROUP_THRESHOLD = 3
         private const val ID_GAME = 1 // + le tag = id du jeu
         private const val ID_SUMMARY = 2
         private const val ID_TEST = 3

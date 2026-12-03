@@ -25,8 +25,12 @@ abstract class GameDao {
     @Query("SELECT * FROM games WHERE available = 1 AND notified = 0 AND claimed = 0 AND dismissed = 0")
     abstract suspend fun getNotNotified(): List<GameEntity>
 
-    @Query("UPDATE games SET notified = 1 WHERE id IN (:ids)")
-    abstract suspend fun markNotified(ids: List<String>)
+    /** Marque notifiés ; ceux qui finissent avant [remindCutoff] sont aussi marqués rappelés (annoncés à temps). */
+    @Query(
+        "UPDATE games SET notified = 1, reminded = (reminded OR (endsAt IS NOT NULL AND endsAt <= :remindCutoff)) " +
+            "WHERE id IN (:ids)",
+    )
+    abstract suspend fun markNotified(ids: List<String>, remindCutoff: Instant)
 
     /** Jeux encore proposés, ni récupérés ni ignorés, avec une date de fin et sans rappel envoyé (filtrés ensuite). */
     @Query("SELECT * FROM games WHERE available = 1 AND reminded = 0 AND claimed = 0 AND dismissed = 0 AND endsAt IS NOT NULL")

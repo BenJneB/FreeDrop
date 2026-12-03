@@ -23,7 +23,6 @@
     <string name="notif_test_title">Notification de test</string>
     <string name="notif_test_text">Les notifications de FreeDrop fonctionnent.</string>
     <string name="notifications_blocked">Notifications désactivées : autorisez-les dans les réglages d\'Android</string>
-    <string name="menu_reliability">Fiabilité des notifications</string>
     <string name="back">Retour</string>
     <string name="channel_reminders">Rappels avant la fin d\'un jeu</string>
     <string name="notif_reminder_title">Dernier jour : %s</string>
@@ -66,7 +65,7 @@
     <string name="onboarding_background_text">Les téléphones Xiaomi arrêtent les applis en arrière-plan pour économiser la batterie. Sans ces réglages, les vérifications n\'ont pas lieu et aucune notification n\'arrive.</string>
     <string name="onboarding_accounts_title">Se connecter une fois dans Chrome</string>
     <string name="onboarding_accounts_text">Le bouton « Récupérer » ouvre la page du jeu dans Chrome. Connectez-vous une fois dans Chrome à Epic Games, GOG, Steam, Amazon (Prime Gaming) et Ubisoft : récupérer un jeu ne prendra ensuite que quelques secondes.\n\nFreeDrop ne voit jamais vos comptes ni vos mots de passe.</string>
-    <string name="onboarding_later">Ces réglages restent accessibles dans le menu ⋮ en haut à droite → « Fiabilité des notifications ».</string>
+    <string name="onboarding_later">Ces réglages restent accessibles dans le menu ⋮ en haut à droite → « Réglages » → « Fiabilité des notifications ».</string>
 
     <!-- Fiabilité des notifications -->
     <string name="reliability_title">Fiabilité des notifications</string>

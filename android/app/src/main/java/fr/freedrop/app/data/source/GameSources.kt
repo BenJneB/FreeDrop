@@ -37,6 +37,10 @@ enum class Source(val label: String, val idPrefix: String) {
     }
 }
 
+/** « Epic : HTTP 503 ; GamerPower : pas de réseau », pour un message à l'utilisateur. */
+fun describeErrors(errors: Map<Source, String>): String =
+    errors.entries.joinToString(" ; ") { (source, message) -> "${source.label} : $message" }
+
 /** Résultat d'une vérification : jeux en cours dédoublonnés, jeux Epic à venir, et sources en erreur. */
 data class FetchResult(
     val games: List<Game>,

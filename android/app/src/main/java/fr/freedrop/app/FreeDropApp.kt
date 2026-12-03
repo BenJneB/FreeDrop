@@ -30,7 +30,7 @@ class FreeDropApp : Application(), SingletonImageLoader.Factory {
 
     override fun onCreate() {
         super.onCreate()
-        Notifier(this).createChannels()
+        container.notifier.createChannels()
         // La fréquence est un réglage : il faut le lire (DataStore) avant de planifier, hors du thread principal.
         appScope.launch { CheckWorker.schedule(this@FreeDropApp, container.settings.prefs.first().checkIntervalHours) }
     }
@@ -46,8 +46,8 @@ class AppContainer(context: Context) {
     private val database = AppDatabase.create(context)
     /** Construit au premier téléchargement (hors du thread principal), pas au démarrage. */
     val httpClient by lazy { newHttpClient() }
-    val repository = GameRepository(database.gameDao(), GameSources(OkHttpGet { httpClient }))
     val settings = AppSettings(context.settingsDataStore)
+    val repository = GameRepository(database.gameDao(), GameSources(OkHttpGet { httpClient }), settings.prefs)
     val notifier = Notifier(context)
     val checker = GameChecker(repository, notifier, settings)
 }

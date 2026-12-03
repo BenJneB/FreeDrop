@@ -42,26 +42,18 @@ class GameChecker(
      * Annonce les jeux pas encore notifiés, puis les rappels. Les jeux des boutiques non suivies (ou tous si [silent])
      * sont marqués notifiés sans notification : recocher une boutique n'annonce pas d'un coup ses vieilles offres.
      * Sans permission ou canal coupé, les jeux à annoncer ne sont pas marqués : ils le seront une fois réactivés.
+     * Un jeu annoncé qui se termine bientôt est marqué rappelé en même temps (voir [GameRepository.markNotified]).
      */
     private suspend fun notifyPendingLocked(silent: Boolean) {
         val prefs = settings.prefs.first()
         val (toAnnounce, skipped) = repository.gamesToNotify().partition { !silent && prefs.follows(it.store) }
         if (skipped.isNotEmpty()) repository.markNotified(skipped.map { it.id })
-
-        val announced = HashSet<String>()
         if (toAnnounce.isNotEmpty() && notifier.canNotify(Notifier.CHANNEL_NEW_GAMES)) {
-            show(toAnnounce, notifier::showGames) { ids ->
-                announced += ids
-                repository.markNotified(ids)
-            }
+            show(toAnnounce, reminder = false) { repository.markNotified(it) }
         }
-
-        if (!prefs.remindersEnabled || !notifier.canNotify(Notifier.CHANNEL_REMINDERS)) return
-        val ending = repository.gamesToRemind().filter { prefs.follows(it.store) }
-        // Un jeu annoncé à l'instant qui se termine bientôt ne reçoit pas en plus un rappel : il est juste marqué.
-        val (alreadyAnnounced, toRemind) = ending.partition { it.id in announced }
-        if (alreadyAnnounced.isNotEmpty()) repository.markReminded(alreadyAnnounced.map { it.id })
-        show(toRemind, notifier::showReminders) { ids -> repository.markReminded(ids) }
+        if (prefs.remindersEnabled && notifier.canNotify(Notifier.CHANNEL_REMINDERS)) {
+            show(repository.gamesToRemind(), reminder = true) { repository.markReminded(it) }
+        }
     }
 
     /**
@@ -69,17 +61,20 @@ class GameChecker(
      * entre les deux. Seuls les jeux réellement affichés sont marqués, même si l'affichage échoue à mi-chemin :
      * un jeu n'est donc jamais notifié deux fois, ni marqué sans avoir été montré.
      */
-    private suspend fun show(
-        games: List<GameEntity>,
-        display: (List<Notifier.Prepared>, (String) -> Unit) -> Unit,
-        mark: suspend (List<String>) -> Unit,
-    ) {
+    private suspend fun show(games: List<GameEntity>, reminder: Boolean, mark: suspend (List<String>) -> Unit) {
         if (games.isEmpty()) return
         val prepared = notifier.prepare(games)
+        val grouped = !reminder && games.size > Notifier.GROUP_THRESHOLD
         val shown = mutableListOf<String>()
         withContext(NonCancellable) {
             try {
-                display(prepared) { shown += it }
+                for (item in prepared) {
+                    notifier.show(item, reminder, grouped)
+                    shown += item.game.id
+                }
+                if (grouped) notifier.showSummary(games)
+                // Un rappel sort sa notification du groupe : le résumé peut se retrouver seul.
+                if (reminder) notifier.cancelOrphanSummary()
             } finally {
                 if (shown.isNotEmpty()) mark(shown)
             }

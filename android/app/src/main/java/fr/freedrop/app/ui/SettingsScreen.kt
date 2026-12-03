@@ -1,8 +1,5 @@
 package fr.freedrop.app.ui
 
-import android.Manifest
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,9 +14,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
@@ -28,7 +22,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,7 +30,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -51,7 +43,6 @@ import fr.freedrop.app.work.Notifier
 import kotlinx.coroutines.launch
 
 /** Réglages : boutiques suivies, fréquence des vérifications, rappel avant la fin, outils et fiabilité. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
@@ -64,16 +55,7 @@ fun SettingsScreen(
     LaunchedEffect(viewModel) { viewModel.messages.collect { snackbar.showSnackbar(it) } }
 
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.settings_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.back))
-                    }
-                },
-            )
-        },
+        topBar = { BackTopBar(stringResource(R.string.settings_title), onBack) },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         val current = prefs ?: return@Scaffold
@@ -109,7 +91,7 @@ fun SettingsScreen(
                         }
                     }
                     TestNotificationButton(viewModel, snackbar)
-                    OutlinedButton(onClick = onOpenReliability) { Text(stringResource(R.string.menu_reliability)) }
+                    OutlinedButton(onClick = onOpenReliability) { Text(stringResource(R.string.reliability_title)) }
                 }
             }
         }
@@ -119,12 +101,7 @@ fun SettingsScreen(
 @Composable
 private fun SettingsSection(title: String, content: @Composable () -> Unit) {
     Column {
-        Text(
-            title,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        )
+        SectionTitle(title, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         content()
     }
 }
@@ -151,12 +128,7 @@ private fun Stores(prefs: UserPrefs, onChange: (String, Boolean) -> Unit) {
             modifier = Modifier.toggleable(value = followed, role = Role.Checkbox, onValueChange = { onChange(store, it) }),
         ) { Checkbox(checked = followed, onCheckedChange = null) }
     }
-    Text(
-        stringResource(R.string.settings_stores_help),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = 16.dp),
-    )
+    HelpText(stringResource(R.string.settings_stores_help), modifier = Modifier.padding(horizontal = 16.dp))
 }
 
 @Composable
@@ -167,12 +139,7 @@ private fun Frequency(selected: Int, onSelect: (Int) -> Unit) {
             modifier = Modifier.selectable(selected = hours == selected, role = Role.RadioButton, onClick = { onSelect(hours) }),
         ) { RadioButton(selected = hours == selected, onClick = null) }
     }
-    Text(
-        stringResource(R.string.settings_frequency_help),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = 16.dp),
-    )
+    HelpText(stringResource(R.string.settings_frequency_help), modifier = Modifier.padding(horizontal = 16.dp))
 }
 
 /** Envoie la notification de test, en demandant d'abord la permission (Android 13+) si elle manque. */
@@ -181,20 +148,15 @@ private fun TestNotificationButton(viewModel: SettingsViewModel, snackbar: Snack
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val blockedText = stringResource(R.string.notifications_blocked)
-    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        viewModel.onPermissionAsked()
-        if (granted) {
-            viewModel.onNotificationsAllowed()
-            viewModel.sendTestNotification()
-        } else {
-            scope.launch { snackbar.showSnackbar(blockedText) }
-        }
+    val showBlocked = { scope.launch { snackbar.showSnackbar(blockedText) } }
+    val request = rememberNotificationPermissionRequest { granted ->
+        if (granted) viewModel.sendTestNotification() else showBlocked()
     }
     OutlinedButton(onClick = {
-        if (Notifier.needsPermission(context)) {
-            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        } else if (!viewModel.sendTestNotification()) {
-            scope.launch { snackbar.showSnackbar(blockedText) }
+        when {
+            !Notifier.needsPermission(context) -> if (!viewModel.sendTestNotification()) showBlocked()
+            request.canAsk -> request.launch()
+            else -> showBlocked()
         }
     }) { Text(stringResource(R.string.menu_test_notification)) }
 }

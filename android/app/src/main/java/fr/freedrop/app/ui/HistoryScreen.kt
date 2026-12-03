@@ -9,15 +9,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -27,7 +23,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -38,7 +33,6 @@ import fr.freedrop.app.appContainer
 import fr.freedrop.app.data.db.GameEntity
 import fr.freedrop.app.data.db.isExpired
 import fr.freedrop.app.data.db.isUpcoming
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import java.time.Instant
 
@@ -68,31 +62,15 @@ internal fun splitHistory(games: List<GameEntity>, now: Instant): History {
 }
 
 /** Écran Historique : jeux récupérés, ignorés et terminés des boutiques suivies. La base garde les jeux terminés 180 jours. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HistoryScreen(onBack: () -> Unit) {
-    val container = LocalContext.current.appContainer
-    val repository = container.repository
+    val repository = LocalContext.current.appContainer.repository
     val scope = rememberCoroutineScope()
-    // Comme l'accueil, l'historique ne montre que les boutiques suivies.
-    val games by remember {
-        combine(repository.allGames, container.settings.prefs) { all, prefs -> all.filter { prefs.follows(it.store) } }
-    }.collectAsStateWithLifecycle(initialValue = null)
+    val games by repository.allGames.collectAsStateWithLifecycle(initialValue = null)
     val now = remember(games) { Instant.now() }
     val history = games?.let { splitHistory(it, now) }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.history_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.back))
-                    }
-                },
-            )
-        },
-    ) { padding ->
+    Scaffold(topBar = { BackTopBar(stringResource(R.string.history_title), onBack) }) { padding ->
         when {
             history == null -> Unit
             history.isEmpty() -> Box(Modifier.fillMaxSize().padding(padding).padding(24.dp), Alignment.Center) {
@@ -126,10 +104,8 @@ private fun LazyListScope.section(
 ) {
     if (games.isEmpty()) return
     item(key = "header-$title") {
-        Text(
+        SectionTitle(
             stringResource(title),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
         )
     }

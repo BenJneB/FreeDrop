@@ -12,6 +12,7 @@ import fr.freedrop.app.R
 import fr.freedrop.app.appContainer
 import fr.freedrop.app.data.AppSettings
 import fr.freedrop.app.data.UserPrefs
+import fr.freedrop.app.data.source.describeErrors
 import fr.freedrop.app.work.CheckWorker
 import fr.freedrop.app.work.GameChecker
 import fr.freedrop.app.work.Notifier
@@ -62,10 +63,7 @@ class SettingsViewModel(
                 val errors = checker.check()
                 messageChannel.send(
                     if (errors.isEmpty()) app.getString(R.string.check_done)
-                    else app.getString(
-                        R.string.check_partial,
-                        errors.entries.joinToString(" ; ") { (source, message) -> "${source.label} : $message" },
-                    ),
+                    else app.getString(R.string.check_partial, describeErrors(errors)),
                 )
             } catch (e: CancellationException) {
                 throw e
@@ -77,19 +75,6 @@ class SettingsViewModel(
             }
         }
     }
-
-    /** Permission de notifier tout juste accordée : notifie les jeux en cours qui ne l'ont pas encore été. */
-    fun onNotificationsAllowed() = viewModelScope.launch {
-        try {
-            checker.notifyPending()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.w(TAG, "Échec des notifications en attente", e)
-        }
-    }
-
-    fun onPermissionAsked() = viewModelScope.launch { settings.setNotificationPermissionAsked() }
 
     /** Envoie la notification de test ; faux si les notifications sont bloquées. */
     fun sendTestNotification(): Boolean = notifier.notifyTest()

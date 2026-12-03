@@ -51,11 +51,7 @@ fun OnboardingScreen(onFinish: () -> Unit) {
                         0 -> Page(R.string.onboarding_notif_title, R.string.onboarding_notif_text) { NotificationPermissionStep() }
                         1 -> Page(R.string.onboarding_background_title, R.string.onboarding_background_text) { BackgroundSteps() }
                         else -> Page(R.string.onboarding_accounts_title, R.string.onboarding_accounts_text) {
-                            Text(
-                                stringResource(R.string.onboarding_later),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            HelpText(stringResource(R.string.onboarding_later))
                         }
                     }
                 }

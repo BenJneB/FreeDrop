@@ -29,22 +29,18 @@ fun AppRoot() {
     when (onboardingDone) {
         null -> Unit
         false -> OnboardingScreen(onFinish = { scope.launch { settings.setOnboardingDone() } })
-        true -> when (screen) {
-            Screen.Home -> HomeScreen(
-                onOpenHistory = { screen = Screen.History },
-                onOpenSettings = { screen = Screen.Settings },
-            )
-            Screen.History -> {
-                BackHandler { screen = Screen.Home }
-                HistoryScreen(onBack = { screen = Screen.Home })
-            }
-            Screen.Settings -> {
-                BackHandler { screen = Screen.Home }
-                SettingsScreen(onBack = { screen = Screen.Home }, onOpenReliability = { screen = Screen.Reliability })
-            }
-            Screen.Reliability -> {
-                BackHandler { screen = Screen.Settings }
-                ReliabilityScreen(onBack = { screen = Screen.Settings })
+        true -> {
+            // Fiabilité s'ouvre depuis les Réglages ; les autres écrans depuis l'accueil.
+            val back = { screen = if (screen == Screen.Reliability) Screen.Settings else Screen.Home }
+            BackHandler(enabled = screen != Screen.Home, onBack = back)
+            when (screen) {
+                Screen.Home -> HomeScreen(
+                    onOpenHistory = { screen = Screen.History },
+                    onOpenSettings = { screen = Screen.Settings },
+                )
+                Screen.History -> HistoryScreen(onBack = back)
+                Screen.Settings -> SettingsScreen(onBack = back, onOpenReliability = { screen = Screen.Reliability })
+                Screen.Reliability -> ReliabilityScreen(onBack = back)
             }
         }
     }
