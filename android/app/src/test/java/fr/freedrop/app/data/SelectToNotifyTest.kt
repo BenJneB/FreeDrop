@@ -29,4 +29,20 @@ class SelectToNotifyTest {
         )
         assertEquals(listOf("sans-dates", "en-cours", "demarre-maintenant"), selected.map { it.id })
     }
+
+    @Test
+    fun `rappel seulement pour les jeux en cours qui finissent dans les 24 h`() {
+        val selected = selectToRemind(
+            listOf(
+                entity("sans-fin"),
+                entity("dans-23h", endsAt = "2026-12-04T09:00:00Z"),
+                entity("dans-24h-pile", endsAt = "2026-12-04T10:00:00Z"),
+                entity("dans-25h", endsAt = "2026-12-04T11:00:00Z"),
+                entity("expire", endsAt = "2026-12-03T10:00:00Z"),
+                entity("a-venir-court", startsAt = "2026-12-03T12:00:00Z", endsAt = "2026-12-04T08:00:00Z"),
+            ),
+            now,
+        )
+        assertEquals(listOf("dans-23h", "dans-24h-pile"), selected.map { it.id })
+    }
 }

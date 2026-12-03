@@ -21,7 +21,7 @@ class MergeFetchTest {
     private fun entity(id: String, available: Boolean = true) = GameEntity(
         id = id, title = "Ancien titre", store = "Steam", url = "https://old", imageUrl = null,
         startsAt = null, endsAt = null, firstSeenAt = before, lastSeenAt = before, available = available,
-        notified = true, claimed = true, dismissed = false,
+        notified = true, claimed = true, dismissed = false, reminded = true,
     )
 
     @Test
@@ -40,7 +40,7 @@ class MergeFetchTest {
         assertEquals("Nouveau", row.title)
         assertEquals(before, row.firstSeenAt)
         assertEquals(now, row.lastSeenAt)
-        assertTrue(row.notified && row.claimed)
+        assertTrue(row.notified && row.claimed && row.reminded)
     }
 
     @Test

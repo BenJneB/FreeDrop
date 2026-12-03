@@ -36,6 +36,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.freedrop.app.R
 import fr.freedrop.app.appContainer
 import fr.freedrop.app.data.CheckTimes
+import fr.freedrop.app.data.UserPrefs
 import fr.freedrop.app.work.Notifier
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -50,6 +51,7 @@ import java.time.Instant
 fun ReliabilityScreen(onBack: () -> Unit) {
     val settings = LocalContext.current.appContainer.settings
     val times by settings.checkTimes.collectAsStateWithLifecycle(CheckTimes())
+    val prefs by settings.prefs.collectAsStateWithLifecycle(UserPrefs())
     Scaffold(
         topBar = {
             TopAppBar(
@@ -66,7 +68,7 @@ fun ReliabilityScreen(onBack: () -> Unit) {
             modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
-            Section(stringResource(R.string.reliability_last_check)) { LastChecks(times) }
+            Section(stringResource(R.string.reliability_last_check)) { LastChecks(times, prefs.checkIntervalHours) }
             Section(stringResource(R.string.reliability_notifications)) { NotificationPermissionStep() }
             Section(stringResource(R.string.reliability_background)) { BackgroundSteps() }
         }
@@ -82,12 +84,12 @@ private fun Section(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun LastChecks(times: CheckTimes) {
+private fun LastChecks(times: CheckTimes, intervalHours: Int) {
     val now = rememberOnResume { Instant.now() }
     Text(stringResource(R.string.last_check_any, checkTimeText(times.any, now)))
     Text(stringResource(R.string.last_check_background, checkTimeText(times.background, now)))
     Text(
-        stringResource(R.string.last_check_help),
+        stringResource(R.string.last_check_help, intervalHours),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )

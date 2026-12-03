@@ -12,11 +12,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.freedrop.app.appContainer
 import kotlinx.coroutines.launch
 
-private enum class Screen { Home, Reliability }
+private enum class Screen { Home, History, Settings, Reliability }
 
 /**
  * Racine de l'interface : l'assistant tant qu'il n'a pas été terminé, sinon l'accueil et ses écrans.
- * Navigation volontairement simple (pas de bibliothèque) : quelques écrans, retour toujours vers l'accueil.
+ * Navigation volontairement simple (pas de bibliothèque) : Accueil → Historique, Accueil → Réglages → Fiabilité.
  */
 @Composable
 fun AppRoot() {
@@ -30,10 +30,21 @@ fun AppRoot() {
         null -> Unit
         false -> OnboardingScreen(onFinish = { scope.launch { settings.setOnboardingDone() } })
         true -> when (screen) {
-            Screen.Home -> HomeScreen(onOpenReliability = { screen = Screen.Reliability })
-            Screen.Reliability -> {
+            Screen.Home -> HomeScreen(
+                onOpenHistory = { screen = Screen.History },
+                onOpenSettings = { screen = Screen.Settings },
+            )
+            Screen.History -> {
                 BackHandler { screen = Screen.Home }
-                ReliabilityScreen(onBack = { screen = Screen.Home })
+                HistoryScreen(onBack = { screen = Screen.Home })
+            }
+            Screen.Settings -> {
+                BackHandler { screen = Screen.Home }
+                SettingsScreen(onBack = { screen = Screen.Home }, onOpenReliability = { screen = Screen.Reliability })
+            }
+            Screen.Reliability -> {
+                BackHandler { screen = Screen.Settings }
+                ReliabilityScreen(onBack = { screen = Screen.Settings })
             }
         }
     }

@@ -16,6 +16,9 @@ import java.time.Instant
 /** Les jeux expirés depuis plus longtemps que ça sont supprimés de la base. */
 private val PURGE_AFTER: Duration = Duration.ofDays(180)
 
+/** Un rappel part quand il reste moins que ça avant la fin d'un jeu non récupéré. */
+val REMIND_BEFORE: Duration = Duration.ofHours(24)
+
 /** Point d'entrée unique vers les jeux : la base pour l'affichage, les sources pour la mise à jour. */
 class GameRepository(
     private val dao: GameDao,
@@ -24,6 +27,9 @@ class GameRepository(
 ) {
     /** Jeux encore proposés, ni récupérés ni ignorés. Se met à jour tout seul quand la base change. */
     val visibleGames: Flow<List<GameEntity>> = dao.observeVisible()
+
+    /** Tous les jeux de la base, pour l'historique. */
+    val allGames: Flow<List<GameEntity>> = dao.observeAll()
 
     /** Interroge les sources et met la base à jour. Renvoie les erreurs des sources en panne (vide si tout va bien). */
     suspend fun refresh(): Map<Source, String> = withContext(Dispatchers.IO) {
@@ -38,6 +44,11 @@ class GameRepository(
 
     suspend fun markNotified(ids: List<String>) = dao.markNotified(ids)
 
+    /** Jeux en cours qui se terminent dans moins de [REMIND_BEFORE], sans rappel envoyé. */
+    suspend fun gamesToRemind(): List<GameEntity> = selectToRemind(dao.getNotReminded(), clock())
+
+    suspend fun markReminded(ids: List<String>) = dao.markReminded(ids)
+
     suspend fun setClaimed(id: String, claimed: Boolean) = dao.setClaimed(id, claimed)
 
     suspend fun setDismissed(id: String, dismissed: Boolean) = dao.setDismissed(id, dismissed)
@@ -47,9 +58,16 @@ class GameRepository(
 internal fun selectToNotify(games: List<GameEntity>, now: Instant): List<GameEntity> =
     games.filter { !it.isUpcoming(now) && !it.isExpired(now) }
 
+/** Parmi des jeux sans rappel, ceux en cours dont la fin tombe dans les [REMIND_BEFORE] à venir. */
+internal fun selectToRemind(games: List<GameEntity>, now: Instant): List<GameEntity> =
+    games.filter { game ->
+        val end = game.endsAt ?: return@filter false
+        !game.isUpcoming(now) && end > now && end <= now + REMIND_BEFORE
+    }
+
 /**
  * Calcule les lignes à écrire après une vérification :
- * - un jeu reçu est créé, ou mis à jour en gardant son état local (notifié, récupéré, ignoré, première apparition) ;
+ * - un jeu reçu est créé, ou mis à jour en gardant son état local (notifié, récupéré, ignoré, rappelé, première apparition) ;
  * - un jeu absent de la réponse d'une source **qui a répondu** n'est plus proposé (`available = false`).
  *   Une source en panne ne retire donc jamais ses jeux de la liste.
  */
@@ -73,7 +91,13 @@ internal fun mergeFetch(existing: List<GameEntity>, result: FetchResult, now: In
         )
         // Jeu déjà connu : seules les données de la source changent, l'état local est gardé.
         byId[game.id]?.let { old ->
-            fresh.copy(firstSeenAt = old.firstSeenAt, notified = old.notified, claimed = old.claimed, dismissed = old.dismissed)
+            fresh.copy(
+                firstSeenAt = old.firstSeenAt,
+                notified = old.notified,
+                claimed = old.claimed,
+                dismissed = old.dismissed,
+                reminded = old.reminded,
+            )
         } ?: fresh
     }
     val gone = existing

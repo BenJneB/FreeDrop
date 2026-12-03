@@ -1,6 +1,7 @@
 package fr.freedrop.app.data.db
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
@@ -8,7 +9,8 @@ import androidx.room.TypeConverter
 import androidx.room.TypeConverters
 import java.time.Instant
 
-@Database(entities = [GameEntity::class], version = 1)
+/** Version 2 (J6) : colonne `reminded`, ajoutée par migration automatique (schémas dans app/schemas). */
+@Database(entities = [GameEntity::class], version = 2, autoMigrations = [AutoMigration(from = 1, to = 2)])
 @TypeConverters(InstantConverter::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun gameDao(): GameDao

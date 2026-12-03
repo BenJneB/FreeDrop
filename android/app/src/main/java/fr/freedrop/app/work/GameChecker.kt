@@ -3,12 +3,14 @@ package fr.freedrop.app.work
 import fr.freedrop.app.data.AppSettings
 import fr.freedrop.app.data.GameRepository
 import fr.freedrop.app.data.source.Source
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.Instant
 
 /**
- * Une vérification complète, la même pour l'appli et l'arrière-plan : sources → base → notifications.
+ * Une vérification complète, la même pour l'appli et l'arrière-plan : sources → base → notifications
+ * (nouveaux jeux, puis rappels avant la fin), pour les boutiques suivies seulement.
  * Une vérification où au moins une source a répondu est notée dans [settings] (écran « Fiabilité »).
  * Le verrou évite qu'une vérification de l'appli et une du Worker, simultanées, notifient deux fois le même jeu.
  */
@@ -34,9 +36,18 @@ class GameChecker(
     private suspend fun notifyPendingLocked() {
         // Sans permission, on ne marque rien : les jeux seront notifiés quand elle sera accordée.
         if (!notifier.canNotify()) return
-        val games = repository.gamesToNotify()
-        if (games.isEmpty()) return
-        notifier.notifyGames(games)
-        repository.markNotified(games.map { it.id })
+        val prefs = settings.prefs.first()
+        val games = repository.gamesToNotify().filter { prefs.follows(it.store) }
+        if (games.isNotEmpty()) {
+            notifier.notifyGames(games)
+            repository.markNotified(games.map { it.id })
+        }
+        if (!prefs.remindersEnabled) return
+        // Un jeu annoncé à l'instant qui se termine bientôt ne reçoit pas en plus un rappel : il est juste marqué.
+        val announced = games.mapTo(HashSet()) { it.id }
+        val ending = repository.gamesToRemind().filter { prefs.follows(it.store) }
+        if (ending.isEmpty()) return
+        notifier.notifyReminders(ending.filter { it.id !in announced })
+        repository.markReminded(ending.map { it.id })
     }
 }

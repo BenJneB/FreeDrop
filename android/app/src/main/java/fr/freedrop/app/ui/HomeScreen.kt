@@ -1,8 +1,5 @@
 package fr.freedrop.app.ui
 
-import android.Manifest
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,10 +37,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.launch
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -58,7 +52,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import fr.freedrop.app.R
 import fr.freedrop.app.data.db.GameEntity
-import fr.freedrop.app.work.Notifier
 import java.time.Duration
 import java.time.Instant
 
@@ -66,7 +59,8 @@ import java.time.Instant
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
-    onOpenReliability: () -> Unit,
+    onOpenHistory: () -> Unit,
+    onOpenSettings: () -> Unit,
     viewModel: HomeViewModel = viewModel(factory = HomeViewModel.Factory),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -79,34 +73,11 @@ fun HomeScreen(
         }
     }
 
-    // Permission Android 13+ : demandée par l'assistant ; ici seulement si on envoie la notification de test sans elle.
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val blockedText = stringResource(R.string.notifications_blocked)
-    var testAfterGrant by rememberSaveable { mutableStateOf(false) }
-    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) {
-            viewModel.onNotificationsAllowed()
-            if (testAfterGrant) viewModel.sendTestNotification()
-        } else if (testAfterGrant) {
-            scope.launch { snackbar.showSnackbar(blockedText) }
-        }
-        testAfterGrant = false
-    }
-    val sendTest = {
-        if (Notifier.needsPermission(context)) {
-            testAfterGrant = true
-            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        } else if (!viewModel.sendTestNotification()) {
-            scope.launch { snackbar.showSnackbar(blockedText) }
-        }
-    }
-
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.app_name)) },
-                actions = { OverflowMenu(onTestNotification = sendTest, onOpenReliability = onOpenReliability) },
+                actions = { OverflowMenu(onOpenHistory = onOpenHistory, onOpenSettings = onOpenSettings) },
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
@@ -190,26 +161,26 @@ private fun GameCard(game: GameEntity, subtitle: String, actions: @Composable ()
     }
 }
 
-/** Menu « ⋮ » de la barre du haut. Les réglages complets arrivent au jalon J6. */
+/** Menu « ⋮ » de la barre du haut. */
 @Composable
-private fun OverflowMenu(onTestNotification: () -> Unit, onOpenReliability: () -> Unit) {
+private fun OverflowMenu(onOpenHistory: () -> Unit, onOpenSettings: () -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     IconButton(onClick = { expanded = true }) {
         Icon(painterResource(R.drawable.ic_more_vert), contentDescription = stringResource(R.string.menu_more))
     }
     DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
         DropdownMenuItem(
-            text = { Text(stringResource(R.string.menu_reliability)) },
+            text = { Text(stringResource(R.string.history_title)) },
             onClick = {
                 expanded = false
-                onOpenReliability()
+                onOpenHistory()
             },
         )
         DropdownMenuItem(
-            text = { Text(stringResource(R.string.menu_test_notification)) },
+            text = { Text(stringResource(R.string.settings_title)) },
             onClick = {
                 expanded = false
-                onTestNotification()
+                onOpenSettings()
             },
         )
     }
@@ -217,7 +188,7 @@ private fun OverflowMenu(onTestNotification: () -> Unit, onOpenReliability: () -
 
 /** Petite étiquette avec la couleur de la boutique. */
 @Composable
-private fun StoreBadge(store: String) {
+fun StoreBadge(store: String) {
     val color = when {
         store.startsWith("Epic") -> Color(0xFF2A2A2A)
         store == "Steam" -> Color(0xFF1B2838)

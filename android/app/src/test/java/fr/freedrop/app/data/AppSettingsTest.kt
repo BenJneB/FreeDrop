@@ -48,4 +48,28 @@ class AppSettingsTest {
         settings.recordCheck(inApp, background = false)
         assertEquals(CheckTimes(any = inApp, background = background), settings.checkTimes.first())
     }
+
+    @Test
+    fun `reglages par defaut puis modifies`() = runBlocking {
+        assertEquals(UserPrefs(), settings.prefs.first())
+        assertTrue(settings.prefs.first().follows("Steam"))
+
+        settings.setStoreFollowed("Steam", false)
+        settings.setStoreFollowed("GOG", false)
+        settings.setStoreFollowed("GOG", true)
+        settings.setCheckIntervalHours(12)
+        settings.setRemindersEnabled(false)
+
+        val prefs = settings.prefs.first()
+        assertEquals(setOf("Steam"), prefs.hiddenStores)
+        assertFalse(prefs.follows("Steam"))
+        assertTrue(prefs.follows("GOG"))
+        assertEquals(12, prefs.checkIntervalHours)
+        assertFalse(prefs.remindersEnabled)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `frequence non proposee refusee`(): Unit = runBlocking {
+        settings.setCheckIntervalHours(1)
+    }
 }

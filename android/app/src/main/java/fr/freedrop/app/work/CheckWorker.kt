@@ -14,7 +14,7 @@ import fr.freedrop.app.data.source.Source
 import kotlinx.coroutines.CancellationException
 import java.util.concurrent.TimeUnit
 
-/** Vérification en arrière-plan, toutes les [PERIOD_HOURS] heures quand le réseau est là. */
+/** Vérification en arrière-plan, toutes les 3, 6 ou 12 h (réglage) quand le réseau est là. */
 class CheckWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result = try {
@@ -31,20 +31,21 @@ class CheckWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
     companion object {
         private const val TAG = "CheckWorker"
         private const val WORK_NAME = "check-games"
-        private const val PERIOD_HOURS = 6L
 
         /**
-         * Planifie la vérification périodique. KEEP : une planification existante est gardée (pas de remise à zéro
-         * à chaque ouverture). WorkManager la conserve après un redémarrage du téléphone ou une mise à jour de l'appli.
+         * Planifie la vérification toutes les [hours] heures. Au démarrage de l'appli ([replace] faux), KEEP garde la
+         * planification existante (pas de remise à zéro à chaque ouverture) ; WorkManager la conserve après un
+         * redémarrage du téléphone ou une mise à jour de l'appli. Quand la fréquence change ([replace] vrai), UPDATE
+         * applique la nouvelle période sans repartir de zéro.
          * Premier passage après une période : l'ouverture de l'appli fait déjà une vérification.
          */
-        fun schedule(context: Context) {
-            val request = PeriodicWorkRequestBuilder<CheckWorker>(PERIOD_HOURS, TimeUnit.HOURS)
+        fun schedule(context: Context, hours: Int, replace: Boolean = false) {
+            val request = PeriodicWorkRequestBuilder<CheckWorker>(hours.toLong(), TimeUnit.HOURS)
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
-                .setInitialDelay(PERIOD_HOURS, TimeUnit.HOURS)
+                .setInitialDelay(hours.toLong(), TimeUnit.HOURS)
                 .build()
-            WorkManager.getInstance(context)
-                .enqueueUniquePeriodicWork(WORK_NAME, ExistingPeriodicWorkPolicy.KEEP, request)
+            val policy = if (replace) ExistingPeriodicWorkPolicy.UPDATE else ExistingPeriodicWorkPolicy.KEEP
+            WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK_NAME, policy, request)
         }
     }
 }

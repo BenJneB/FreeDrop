@@ -6,13 +6,13 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import fr.freedrop.app.data.AppSettings
 import fr.freedrop.app.data.GameRepository
 import fr.freedrop.app.data.db.GameEntity
 import fr.freedrop.app.data.db.isExpired
 import fr.freedrop.app.data.db.isUpcoming
 import fr.freedrop.app.appContainer
 import fr.freedrop.app.work.GameChecker
-import fr.freedrop.app.work.Notifier
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
@@ -43,7 +43,7 @@ data class HomeMessage(val text: String, val undo: (() -> Unit)? = null)
 class HomeViewModel(
     private val repository: GameRepository,
     private val checker: GameChecker,
-    private val notifier: Notifier,
+    settings: AppSettings,
 ) : ViewModel() {
 
     private val refreshing = MutableStateFlow(false)
@@ -62,9 +62,10 @@ class HomeViewModel(
         }
     }
 
-    val state: StateFlow<HomeState> = combine(repository.visibleGames, refreshing, ticks) { games, isRefreshing, _ ->
-        splitGames(games, Instant.now()).copy(refreshing = isRefreshing, loaded = true)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeState())
+    val state: StateFlow<HomeState> =
+        combine(repository.visibleGames, settings.prefs, refreshing, ticks) { games, prefs, isRefreshing, _ ->
+            splitGames(games.filter { prefs.follows(it.store) }, Instant.now()).copy(refreshing = isRefreshing, loaded = true)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeState())
 
     init {
         refresh() // une vérification à chaque ouverture de l'appli
@@ -91,20 +92,6 @@ class HomeViewModel(
         }
     }
 
-    /** Permission de notifier tout juste accordée : notifie les jeux en cours qui ne l'ont pas encore été. */
-    fun onNotificationsAllowed() = viewModelScope.launch {
-        try {
-            checker.notifyPending()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.w(TAG, "Échec des notifications en attente", e)
-        }
-    }
-
-    /** Envoie la notification de test ; faux si les notifications sont bloquées. */
-    fun sendTestNotification(): Boolean = notifier.notifyTest()
-
     fun markClaimed(game: GameEntity) = viewModelScope.launch {
         repository.setClaimed(game.id, true)
         messageChannel.send(HomeMessage("« ${game.title} » marqué comme récupéré") { setClaimed(game.id, false) })
@@ -125,14 +112,14 @@ class HomeViewModel(
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val container = this[APPLICATION_KEY]!!.appContainer
-                HomeViewModel(container.repository, container.checker, container.notifier)
+                HomeViewModel(container.repository, container.checker, container.settings)
             }
         }
     }
 }
 
 /**
- * Sépare les jeux en cours (triés par fin la plus proche, fin inconnue en dernier) et à venir (par date de début).
+ * Sépare les jeux (des boutiques suivies) en cours (triés par fin la plus proche, fin inconnue en dernier) et à venir (par date de début).
  * Les jeux dont la fin est passée depuis la dernière vérification sont écartés.
  */
 internal fun splitGames(games: List<GameEntity>, now: Instant): HomeState {

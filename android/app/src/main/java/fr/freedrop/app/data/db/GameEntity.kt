@@ -1,5 +1,6 @@
 package fr.freedrop.app.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import java.time.Instant
@@ -25,6 +26,8 @@ data class GameEntity(
     val notified: Boolean = false,
     val claimed: Boolean = false,
     val dismissed: Boolean = false,
+    /** Rappel « se termine bientôt » déjà envoyé (ajouté en version 2 de la base). */
+    @ColumnInfo(defaultValue = "0") val reminded: Boolean = false,
 )
 
 /** L'offre n'a pas encore commencé (jeu Epic « à venir »). */
