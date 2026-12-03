@@ -8,7 +8,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import fr.freedrop.app.data.GameRepository
 import fr.freedrop.app.data.db.GameEntity
-import fr.freedrop.app.FreeDropApp
+import fr.freedrop.app.appContainer
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
@@ -29,6 +29,8 @@ data class HomeState(
     val upcoming: List<GameEntity> = emptyList(),
     val refreshing: Boolean = false,
     val loaded: Boolean = false,
+    /** Heure du dernier calcul : change à chaque battement, ce qui rafraîchit aussi les « encore X h ». */
+    val now: Instant = Instant.EPOCH,
 )
 
 /** Message ponctuel à afficher en bas de l'écran, avec éventuellement une action « Annuler ». */
@@ -96,7 +98,7 @@ class HomeViewModel(private val repository: GameRepository) : ViewModel() {
         private const val TAG = "HomeViewModel"
 
         val Factory: ViewModelProvider.Factory = viewModelFactory {
-            initializer { HomeViewModel((this[APPLICATION_KEY] as FreeDropApp).container.repository) }
+            initializer { HomeViewModel(this[APPLICATION_KEY]!!.appContainer.repository) }
         }
     }
 }
@@ -112,5 +114,6 @@ internal fun splitGames(games: List<GameEntity>, now: Instant): HomeState {
     return HomeState(
         current = current.sortedWith(compareBy(nullsLast()) { it.endsAt }),
         upcoming = upcoming.sortedBy { it.startsAt },
+        now = now,
     )
 }

@@ -3,6 +3,7 @@ package fr.freedrop.app.data.source
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import java.io.IOException
 import java.time.Instant
@@ -152,7 +153,7 @@ class SourcesTest {
 
     @Test
     fun `erreurs de source en libelles courts`() {
-        assertEquals("HTTP 503", shortError(IOException("HTTP 503")))
+        assertEquals("HTTP 503", shortError(HttpStatusException(503)))
         assertEquals("pas de réseau", shortError(java.net.UnknownHostException("store.epicgames.com")))
         assertEquals("délai dépassé", shortError(java.net.SocketTimeoutException("timeout")))
         assertEquals("erreur réseau", shortError(IOException("connection reset")))
@@ -180,9 +181,11 @@ class SourcesTest {
         }
     }
 
+    private fun GameSources.fetchAllBlocking() = runBlocking { fetchAll(NOW) }
+
     @Test
     fun `doublon de titre garde la premiere source`() {
-        val result = GameSources(fakeHttp({ fixture("epic.json") }, { fixture("gamerpower.json") })).fetchAll(NOW)
+        val result = GameSources(fakeHttp({ fixture("epic.json") }, { fixture("gamerpower.json") })).fetchAllBlocking()
         val gratuits = result.games.filter { it.title.lowercase() == "jeu gratuit" }
         assertEquals(1, gratuits.size)
         assertEquals("Epic Games Store", gratuits.single().store)
@@ -194,17 +197,16 @@ class SourcesTest {
     @Test
     fun `une source en panne ne bloque pas l'autre`() {
         val result = GameSources(
-            fakeHttp({ throw IOException("HTTP 503") }, { fixture("gamerpower.json") }),
-        ).fetchAll(NOW)
+            fakeHttp({ throw HttpStatusException(503) }, { fixture("gamerpower.json") }),
+        ).fetchAllBlocking()
         assertEquals(5, result.games.size)
-        assertEquals(listOf("Epic : HTTP 503"), result.errors)
+        assertEquals(mapOf(Source.EPIC to "HTTP 503"), result.errors)
     }
 
     @Test
     fun `un json inattendu est une erreur de source, pas un plantage`() {
-        val result = GameSources(fakeHttp({ fixture("epic.json") }, { "<html>maintenance</html>" })).fetchAll(NOW)
+        val result = GameSources(fakeHttp({ fixture("epic.json") }, { "<html>maintenance</html>" })).fetchAllBlocking()
         assertEquals(3, result.games.size)
-        assertEquals(1, result.errors.size)
-        assertTrue(result.errors.single().startsWith("GamerPower : "))
+        assertEquals(mapOf(Source.GAMERPOWER to "réponse illisible"), result.errors)
     }
 }

@@ -27,8 +27,8 @@ class GameRepository(
     suspend fun refresh(): List<String> = withContext(Dispatchers.IO) {
         val now = clock()
         val result = sources.fetchAll(now)
-        dao.applyFetch(result, now, purgeBefore = now - PURGE_AFTER)
-        result.errors
+        dao.mergeAndPurge(purgeBefore = now - PURGE_AFTER) { existing -> mergeFetch(existing, result, now) }
+        result.errors.map { (source, message) -> "${source.label} : $message" }
     }
 
     suspend fun setClaimed(id: String, claimed: Boolean) = dao.setClaimed(id, claimed)
@@ -48,17 +48,7 @@ internal fun mergeFetch(existing: List<GameEntity>, result: FetchResult, now: In
     val fetchedIds = fetched.mapTo(HashSet()) { it.id }
 
     val upserts = fetched.map { game ->
-        val old = byId[game.id]
-        old?.copy(
-            title = game.title,
-            store = game.store,
-            url = game.url,
-            imageUrl = game.imageUrl,
-            startsAt = game.startsAt,
-            endsAt = game.endsAt,
-            lastSeenAt = now,
-            available = true,
-        ) ?: GameEntity(
+        val fresh = GameEntity(
             id = game.id,
             title = game.title,
             store = game.store,
@@ -70,9 +60,13 @@ internal fun mergeFetch(existing: List<GameEntity>, result: FetchResult, now: In
             lastSeenAt = now,
             available = true,
         )
+        // Jeu déjà connu : seules les données de la source changent, l'état local est gardé.
+        byId[game.id]?.let { old ->
+            fresh.copy(firstSeenAt = old.firstSeenAt, notified = old.notified, claimed = old.claimed, dismissed = old.dismissed)
+        } ?: fresh
     }
     val gone = existing
-        .filter { it.available && it.id !in fetchedIds && Source.ofGameId(it.id) in result.succeeded }
+        .filter { it.available && it.id !in fetchedIds && result.answered(Source.ofGameId(it.id)) }
         .map { it.copy(available = false) }
     return upserts + gone
 }

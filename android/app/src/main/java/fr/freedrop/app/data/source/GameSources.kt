@@ -1,5 +1,8 @@
 package fr.freedrop.app.data.source
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
@@ -38,75 +41,83 @@ enum class Source(val label: String, val idPrefix: String) {
 data class FetchResult(
     val games: List<Game>,
     val upcoming: List<Game>,
-    /** Une ligne par source en panne, ex. "Epic : HTTP 503". Vide si tout va bien. */
-    val errors: List<String>,
-    /** Sources qui ont répondu : seules leurs listes font foi pour savoir si un jeu n'est plus proposé. */
-    val succeeded: Set<Source> = Source.entries.toSet(),
-)
+    /** Message court par source en panne, ex. EPIC → "HTTP 503". Vide si tout va bien. */
+    val errors: Map<Source, String> = emptyMap(),
+) {
+    /** Vrai si [source] a répondu : seule sa liste fait foi pour savoir si un de ses jeux n'est plus proposé. */
+    fun answered(source: Source?): Boolean = source != null && source !in errors
+}
 
 /**
- * Interroge Epic puis GamerPower. Une source en panne n'empêche jamais l'autre de répondre.
- * [get] télécharge une URL et renvoie le corps (remplaçable dans les tests).
- * Appels bloquants : à lancer hors du thread principal.
+ * Interroge Epic et GamerPower en parallèle. Une source en panne n'empêche jamais l'autre de répondre.
+ * [get] télécharge une URL et renvoie le corps (appel bloquant, remplaçable dans les tests).
  */
-class GameSources(private val get: (url: String) -> String = OkHttpGet()) {
+class GameSources(private val get: (url: String) -> String) {
 
-    fun fetchAll(now: Instant = Instant.now()): FetchResult {
-        val errors = mutableListOf<String>()
-        val succeeded = mutableSetOf<Source>()
-        fun <T> attempt(source: Source, block: () -> T): T? = try {
-            block().also { succeeded += source }
-        } catch (e: Exception) { // réseau, HTTP, JSON inattendu…
-            log.log(Level.WARNING, "Source ${source.label} en erreur", e) // détail complet dans logcat
-            errors += "${source.label} : ${shortError(e)}"
-            null
-        }
-
-        val epic = attempt(Source.EPIC) { parseEpic(get(EPIC_URL), now) }
-        val gamerPower = attempt(Source.GAMERPOWER) { parseGamerPower(get(GAMERPOWER_URL)) }
-        return FetchResult(
-            games = dedupeByTitle(epic?.current.orEmpty() + gamerPower.orEmpty()),
-            upcoming = epic?.upcoming.orEmpty(),
-            errors = errors,
-            succeeded = succeeded,
+    suspend fun fetchAll(now: Instant): FetchResult = coroutineScope {
+        val epic = async(Dispatchers.IO) { attempt(Source.EPIC) { parseEpic(get(EPIC_URL), now) } }
+        val gamerPower = async(Dispatchers.IO) { attempt(Source.GAMERPOWER) { parseGamerPower(get(GAMERPOWER_URL)) } }
+        val epicResult = epic.await()
+        val gamerPowerResult = gamerPower.await()
+        FetchResult(
+            games = dedupeByTitle(epicResult.getOrNull()?.current.orEmpty() + gamerPowerResult.getOrNull().orEmpty()),
+            upcoming = epicResult.getOrNull()?.upcoming.orEmpty(),
+            errors = buildMap {
+                epicResult.exceptionOrNull()?.let { put(Source.EPIC, shortError(it)) }
+                gamerPowerResult.exceptionOrNull()?.let { put(Source.GAMERPOWER, shortError(it)) }
+            },
         )
+    }
+
+    private fun <T> attempt(source: Source, block: () -> T): Result<T> = try {
+        Result.success(block())
+    } catch (e: Exception) { // réseau, HTTP, JSON inattendu…
+        log.log(Level.WARNING, "Source ${source.label} en erreur", e) // détail complet dans logcat
+        Result.failure(e)
     }
 }
 
 private val log: Logger = Logger.getLogger("FreeDrop.GameSources")
 
+/** Réponse HTTP hors 2xx. */
+internal class HttpStatusException(code: Int) : IOException("HTTP $code")
+
 /**
  * Libellé court d'une erreur de source, pour l'utilisateur. Le message brut d'une erreur JSON contient un extrait
  * de la réponse et ferait des centaines de caractères.
  */
-internal fun shortError(e: Exception): String = when {
-    e is IOException && e.message?.startsWith("HTTP ") == true -> e.message!!
-    e is UnknownHostException -> "pas de réseau"
-    e is InterruptedIOException -> "délai dépassé" // SocketTimeoutException, callTimeout d'OkHttp
-    e is IOException -> "erreur réseau"
-    e is SerializationException || e is IllegalArgumentException -> "réponse illisible"
+internal fun shortError(e: Throwable): String = when (e) {
+    is HttpStatusException -> e.message.orEmpty()
+    is UnknownHostException -> "pas de réseau"
+    is InterruptedIOException -> "délai dépassé" // SocketTimeoutException, callTimeout d'OkHttp
+    is IOException -> "erreur réseau"
+    is SerializationException, is IllegalArgumentException -> "réponse illisible"
     else -> "erreur inattendue"
 }
 
-/** Téléchargement HTTP avec OkHttp et un User-Agent explicite. */
-private class OkHttpGet : (String) -> String {
-    private val client = OkHttpClient.Builder()
-        .callTimeout(30, TimeUnit.SECONDS)
-        .build()
+/** Le client HTTP de l'appli, partagé par les sources et par Coil (un seul pool de connexions). */
+fun newHttpClient(): OkHttpClient = OkHttpClient.Builder()
+    .callTimeout(30, TimeUnit.SECONDS)
+    .build()
 
+/**
+ * Téléchargement HTTP avec un User-Agent explicite. [client] n'est demandé qu'au premier appel,
+ * déjà hors du thread principal.
+ */
+class OkHttpGet(private val client: () -> OkHttpClient) : (String) -> String {
     override fun invoke(url: String): String {
         val request = Request.Builder()
             .url(url)
             .header("User-Agent", USER_AGENT)
             .header("Accept", "application/json")
             .build()
-        client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
+        client().newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw HttpStatusException(response.code)
             return response.body.string()
         }
     }
 
-    companion object {
+    private companion object {
         const val USER_AGENT = "FreeDrop/1.0 (Android)"
     }
 }

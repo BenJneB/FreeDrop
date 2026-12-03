@@ -77,29 +77,34 @@ fun HomeScreen(viewModel: HomeViewModel = viewModel(factory = HomeViewModel.Fact
             if (state.loaded && state.current.isEmpty() && state.upcoming.isEmpty()) {
                 EmptyState(refreshing = state.refreshing)
             } else {
-                GameList(state, onClaimed = viewModel::markClaimed, onDismiss = viewModel::dismiss)
+                GameList(state.current, state.upcoming, state.now, onClaimed = viewModel::markClaimed, onDismiss = viewModel::dismiss)
             }
         }
     }
 }
 
 @Composable
-private fun GameList(state: HomeState, onClaimed: (GameEntity) -> Unit, onDismiss: (GameEntity) -> Unit) {
+private fun GameList(
+    current: List<GameEntity>,
+    upcoming: List<GameEntity>,
+    now: Instant,
+    onClaimed: (GameEntity) -> Unit,
+    onDismiss: (GameEntity) -> Unit,
+) {
     val context = LocalContext.current
-    val now = Instant.now()
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
-        items(state.current, key = { it.id }) { game ->
+        items(current, key = { it.id }) { game ->
             GameCard(game, subtitle = remainingText(game.endsAt, now)) {
                 Button(onClick = { openInBrowser(context, game.url) }) { Text(stringResource(R.string.action_claim)) }
                 OutlinedButton(onClick = { onClaimed(game) }) { Text(stringResource(R.string.action_claimed)) }
                 TextButton(onClick = { onDismiss(game) }) { Text(stringResource(R.string.action_dismiss)) }
             }
         }
-        if (state.upcoming.isNotEmpty()) {
+        if (upcoming.isNotEmpty()) {
             item(key = "upcoming-header") {
                 Text(
                     stringResource(R.string.section_upcoming),
@@ -107,7 +112,7 @@ private fun GameList(state: HomeState, onClaimed: (GameEntity) -> Unit, onDismis
                     modifier = Modifier.padding(top = 8.dp),
                 )
             }
-            items(state.upcoming, key = { it.id }) { game ->
+            items(upcoming, key = { it.id }) { game ->
                 GameCard(game, subtitle = startText(game.startsAt)) {
                     OutlinedButton(onClick = { openInBrowser(context, game.url) }) {
                         Text(stringResource(R.string.action_view))

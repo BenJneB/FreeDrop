@@ -50,7 +50,7 @@ private fun EpicElement.toGame(offer: EpicOffer, start: Instant?, end: Instant?)
         .firstNotNullOfOrNull { type -> keyImages.firstOrNull { it.type == type && !it.url.isNullOrBlank() }?.url }
         ?: keyImages.firstOrNull { !it.url.isNullOrBlank() }?.url
     return Game(
-        id = "epic:$epicId:${offer.startDate ?: offer.endDate ?: "sans-date"}",
+        id = "${Source.EPIC.idPrefix}$epicId:${offer.startDate ?: offer.endDate ?: "sans-date"}",
         title = title?.takeIf(String::isNotBlank) ?: "Jeu Epic",
         store = "Epic Games Store",
         url = if (slug != null) "https://store.epicgames.com/fr/p/$slug" else "https://store.epicgames.com/fr/free-games",

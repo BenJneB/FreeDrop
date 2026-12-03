@@ -4,8 +4,6 @@ import androidx.room.Dao
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
-import fr.freedrop.app.data.mergeFetch
-import fr.freedrop.app.data.source.FetchResult
 import kotlinx.coroutines.flow.Flow
 import java.time.Instant
 
@@ -32,10 +30,10 @@ abstract class GameDao {
     @Query("DELETE FROM games WHERE available = 0 AND COALESCE(endsAt, lastSeenAt) < :before")
     abstract suspend fun purgeOlderThan(before: Instant)
 
-    /** Enregistre le résultat d'une vérification en une seule transaction. */
+    /** Remplace les lignes par celles que calcule [merge] à partir de la base actuelle, puis purge, en une transaction. */
     @Transaction
-    open suspend fun applyFetch(result: FetchResult, now: Instant, purgeBefore: Instant) {
-        upsertAll(mergeFetch(getAll(), result, now))
+    open suspend fun mergeAndPurge(purgeBefore: Instant, merge: (List<GameEntity>) -> List<GameEntity>) {
+        upsertAll(merge(getAll()))
         purgeOlderThan(purgeBefore)
     }
 }
