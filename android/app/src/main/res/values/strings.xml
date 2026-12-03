@@ -1,5 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">FreeDrop</string>
-    <string name="home_empty">Aucun jeu pour l\'instant.\nLa liste des jeux gratuits arrive bientôt.</string>
+    <string name="home_empty">Aucun jeu gratuit en cours.\nTirez vers le bas pour vérifier à nouveau.</string>
+    <string name="home_loading">Recherche des jeux gratuits…</string>
+    <string name="section_upcoming">À venir</string>
+    <string name="action_claim">Récupérer</string>
+    <string name="action_claimed">Déjà récupéré</string>
+    <string name="action_dismiss">Ignorer</string>
+    <string name="action_view">Voir la page</string>
+    <string name="undo">Annuler</string>
+    <string name="ends_in_days">encore %d j</string>
+    <string name="ends_in_hours">encore %d h</string>
+    <string name="ends_soon">se termine bientôt</string>
+    <string name="ends_unknown">date de fin inconnue</string>
+    <string name="starts_at">gratuit le %s</string>
 </resources>

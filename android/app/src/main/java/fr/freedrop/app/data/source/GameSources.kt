@@ -18,12 +18,25 @@ internal val SourceJson = Json {
     explicitNulls = false
 }
 
+/** Les sources interrogées. [idPrefix] est le début de l'id des jeux qu'elles renvoient. */
+enum class Source(val label: String, val idPrefix: String) {
+    EPIC("Epic", "epic:"),
+    GAMERPOWER("GamerPower", "gp:"),
+    ;
+
+    companion object {
+        fun ofGameId(id: String): Source? = entries.firstOrNull { id.startsWith(it.idPrefix) }
+    }
+}
+
 /** Résultat d'une vérification : jeux en cours dédoublonnés, jeux Epic à venir, et sources en erreur. */
 data class FetchResult(
     val games: List<Game>,
     val upcoming: List<Game>,
     /** Une ligne par source en panne, ex. "Epic : HTTP 503". Vide si tout va bien. */
     val errors: List<String>,
+    /** Sources qui ont répondu : seules leurs listes font foi pour savoir si un jeu n'est plus proposé. */
+    val succeeded: Set<Source> = Source.entries.toSet(),
 )
 
 /**
@@ -35,19 +48,21 @@ class GameSources(private val get: (url: String) -> String = OkHttpGet()) {
 
     fun fetchAll(now: Instant = Instant.now()): FetchResult {
         val errors = mutableListOf<String>()
-        fun <T> attempt(name: String, block: () -> T): T? = try {
-            block()
+        val succeeded = mutableSetOf<Source>()
+        fun <T> attempt(source: Source, block: () -> T): T? = try {
+            block().also { succeeded += source }
         } catch (e: Exception) { // réseau, HTTP, JSON inattendu…
-            errors += "$name : ${e.message ?: e::class.simpleName}"
+            errors += "${source.label} : ${e.message ?: e::class.simpleName}"
             null
         }
 
-        val epic = attempt("Epic") { parseEpic(get(EPIC_URL), now) }
-        val gamerPower = attempt("GamerPower") { parseGamerPower(get(GAMERPOWER_URL)) }
+        val epic = attempt(Source.EPIC) { parseEpic(get(EPIC_URL), now) }
+        val gamerPower = attempt(Source.GAMERPOWER) { parseGamerPower(get(GAMERPOWER_URL)) }
         return FetchResult(
             games = dedupeByTitle(epic?.current.orEmpty() + gamerPower.orEmpty()),
             upcoming = epic?.upcoming.orEmpty(),
             errors = errors,
+            succeeded = succeeded,
         )
     }
 }

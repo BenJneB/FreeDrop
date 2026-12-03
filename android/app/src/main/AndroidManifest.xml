@@ -3,7 +3,16 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Android 11+ : pour savoir si Chrome est installé et ouvrir les pages dans ses onglets personnalisés. -->
+    <queries>
+        <package android:name="com.android.chrome" />
+        <intent>
+            <action android:name="android.support.customtabs.action.CustomTabsService" />
+        </intent>
+    </queries>
+
     <application
+        android:name=".FreeDropApp"
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
