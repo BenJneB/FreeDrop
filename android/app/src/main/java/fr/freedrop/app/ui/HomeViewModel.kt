@@ -1,5 +1,6 @@
 package fr.freedrop.app.ui
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -9,11 +10,14 @@ import fr.freedrop.app.data.GameRepository
 import fr.freedrop.app.data.db.GameEntity
 import fr.freedrop.app.FreeDropApp
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -36,7 +40,19 @@ class HomeViewModel(private val repository: GameRepository) : ViewModel() {
     private val messageChannel = Channel<HomeMessage>(Channel.BUFFERED)
     val messages = messageChannel.receiveAsFlow()
 
-    val state: StateFlow<HomeState> = combine(repository.visibleGames, refreshing) { games, isRefreshing ->
+    /**
+     * Battement d'une minute : sans lui, le tri en cours / à venir ne bougerait qu'au prochain changement de la base
+     * (un jeu Epic qui démarre resterait « à venir », un jeu expiré resterait affiché). Il ne tourne que tant que
+     * l'écran observe [state].
+     */
+    private val ticks = flow {
+        while (true) {
+            emit(Unit)
+            delay(60_000)
+        }
+    }
+
+    val state: StateFlow<HomeState> = combine(repository.visibleGames, refreshing, ticks) { games, isRefreshing, _ ->
         splitGames(games, Instant.now()).copy(refreshing = isRefreshing, loaded = true)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeState())
 
@@ -51,6 +67,11 @@ class HomeViewModel(private val repository: GameRepository) : ViewModel() {
             try {
                 val errors = repository.refresh()
                 if (errors.isNotEmpty()) messageChannel.send(HomeMessage("Source indisponible — ${errors.joinToString(" ; ")}"))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) { // base de données (disque plein, verrou…) : ne doit pas tuer l'appli
+                Log.w(TAG, "Échec de la mise à jour", e)
+                messageChannel.send(HomeMessage("Mise à jour impossible, réessaie plus tard"))
             } finally {
                 refreshing.value = false
             }
@@ -72,6 +93,8 @@ class HomeViewModel(private val repository: GameRepository) : ViewModel() {
     private fun setDismissed(id: String, dismissed: Boolean) = viewModelScope.launch { repository.setDismissed(id, dismissed) }
 
     companion object {
+        private const val TAG = "HomeViewModel"
+
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer { HomeViewModel((this[APPLICATION_KEY] as FreeDropApp).container.repository) }
         }

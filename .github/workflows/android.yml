@@ -45,13 +45,17 @@ jobs:
         id: cle
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          if [ -n "$KEYSTORE_BASE64" ]; then
+          # Les quatre secrets ou rien : sinon Gradle signe avec la clé de debug et il ne faut pas publier de Release.
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
             echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
             echo "presente=true" >> "$GITHUB_OUTPUT"
           else
-            echo "::warning::Secrets de signature absents : APK signé avec une clé de debug, pas de Release (voir android/README.md)."
+            echo "::warning::Secrets de signature absents ou incomplets : APK signé avec une clé de debug, pas de Release (voir android/README.md)."
           fi
 
       - name: APK release

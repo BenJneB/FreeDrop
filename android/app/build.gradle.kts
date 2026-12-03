@@ -11,6 +11,14 @@ plugins {
 // de debug : il s'installe, mais ne pourra pas être mis à jour par un APK signé avec la vraie clé.
 fun env(name: String): String? = providers.environmentVariable(name).orNull?.takeIf { it.isNotBlank() }
 val keystore = env("ANDROID_KEYSTORE_FILE")?.let { file(it) }?.takeIf { it.isFile }
+val storePass = env("ANDROID_KEYSTORE_PASSWORD")
+val alias = env("ANDROID_KEY_ALIAS")
+val keyPass = env("ANDROID_KEY_PASSWORD")
+// Les quatre valeurs ou rien : une clé sans mot de passe ferait échouer assembleRelease.
+val signingComplete = keystore != null && storePass != null && alias != null && keyPass != null
+if (keystore != null && !signingComplete) {
+    logger.warn("Signature incomplète (mot de passe ou alias manquant) : APK release signé avec la clé de debug.")
+}
 
 // Numéro de version : numéro du passage GitHub Actions, pour que chaque APK s'installe par-dessus le précédent.
 val buildNumber = env("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
@@ -28,12 +36,12 @@ android {
     }
 
     signingConfigs {
-        if (keystore != null) {
+        if (signingComplete) {
             create("release") {
                 storeFile = keystore
-                storePassword = env("ANDROID_KEYSTORE_PASSWORD")
-                keyAlias = env("ANDROID_KEY_ALIAS")
-                keyPassword = env("ANDROID_KEY_PASSWORD")
+                storePassword = storePass
+                keyAlias = alias
+                keyPassword = keyPass
             }
         }
     }

@@ -1,11 +1,16 @@
 package fr.freedrop.app.data.source
 
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
+import java.io.InterruptedIOException
+import java.net.UnknownHostException
 import java.time.Instant
 import java.util.concurrent.TimeUnit
+import java.util.logging.Level
+import java.util.logging.Logger
 
 const val EPIC_URL =
     "https://store-site-backend-static-ipv4.ak.epicgames.com/freeGamesPromotions?locale=fr&country=FR&allowCountries=FR"
@@ -52,7 +57,8 @@ class GameSources(private val get: (url: String) -> String = OkHttpGet()) {
         fun <T> attempt(source: Source, block: () -> T): T? = try {
             block().also { succeeded += source }
         } catch (e: Exception) { // réseau, HTTP, JSON inattendu…
-            errors += "${source.label} : ${e.message ?: e::class.simpleName}"
+            log.log(Level.WARNING, "Source ${source.label} en erreur", e) // détail complet dans logcat
+            errors += "${source.label} : ${shortError(e)}"
             null
         }
 
@@ -65,6 +71,21 @@ class GameSources(private val get: (url: String) -> String = OkHttpGet()) {
             succeeded = succeeded,
         )
     }
+}
+
+private val log: Logger = Logger.getLogger("FreeDrop.GameSources")
+
+/**
+ * Libellé court d'une erreur de source, pour l'utilisateur. Le message brut d'une erreur JSON contient un extrait
+ * de la réponse et ferait des centaines de caractères.
+ */
+internal fun shortError(e: Exception): String = when {
+    e is IOException && e.message?.startsWith("HTTP ") == true -> e.message!!
+    e is UnknownHostException -> "pas de réseau"
+    e is InterruptedIOException -> "délai dépassé" // SocketTimeoutException, callTimeout d'OkHttp
+    e is IOException -> "erreur réseau"
+    e is SerializationException || e is IllegalArgumentException -> "réponse illisible"
+    else -> "erreur inattendue"
 }
 
 /** Téléchargement HTTP avec OkHttp et un User-Agent explicite. */
