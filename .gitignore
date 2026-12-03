@@ -1,0 +1,4 @@
+# Clés de signature de l'appli Android (et leur version base64) : jamais dans le dépôt.
+*.jks
+*.jks.b64
+*.keystore
