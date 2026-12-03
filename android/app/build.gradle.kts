@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 // Signature stable des APK distribués : fournie par GitHub Actions (secrets du dépôt, voir android/README.md)
@@ -13,11 +14,11 @@ val keystore = env("ANDROID_KEYSTORE_FILE")?.let { file(it) }?.takeIf { it.isFil
 val buildNumber = env("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
 
 android {
-    namespace = "fr.jeuxgratuits.app"
+    namespace = "fr.freedrop.app"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "fr.jeuxgratuits.app"
+        applicationId = "fr.freedrop.app"
         minSdk = 26
         targetSdk = 37
         versionCode = buildNumber
@@ -62,4 +63,7 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.compose.ui.tooling.preview)
     debugImplementation(libs.compose.ui.tooling)
+    implementation(libs.okhttp)
+    implementation(libs.kotlinx.serialization.json)
+    testImplementation(libs.junit)
 }

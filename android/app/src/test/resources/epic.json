@@ -1,0 +1,122 @@
+{
+  "data": {
+    "Catalog": {
+      "searchStore": {
+        "elements": [
+          {
+            "title": "Jeu Gratuit",
+            "id": "e1",
+            "productSlug": "ancien-slug",
+            "catalogNs": { "mappings": [{ "pageSlug": "jeu-gratuit", "pageType": "productHome" }] },
+            "offerMappings": [{ "pageSlug": "autre-slug" }],
+            "keyImages": [
+              { "type": "Thumbnail", "url": "https://img.example/e1-thumb.jpg" },
+              { "type": "OfferImageWide", "url": "https://img.example/e1-wide.jpg" }
+            ],
+            "promotions": {
+              "promotionalOffers": [{ "promotionalOffers": [{
+                "startDate": "2026-11-26T16:00:00.000Z",
+                "endDate": "2026-12-10T16:00:00.000Z",
+                "discountSetting": { "discountType": "PERCENTAGE", "discountPercentage": 0 }
+              }]}],
+              "upcomingPromotionalOffers": []
+            }
+          },
+          {
+            "title": "Jeu Soldé",
+            "id": "e2",
+            "productSlug": "jeu-solde",
+            "keyImages": [],
+            "promotions": {
+              "promotionalOffers": [{ "promotionalOffers": [{
+                "startDate": "2026-11-26T16:00:00.000Z",
+                "endDate": "2026-12-10T16:00:00.000Z",
+                "discountSetting": { "discountType": "PERCENTAGE", "discountPercentage": 50 }
+              }]}],
+              "upcomingPromotionalOffers": []
+            }
+          },
+          {
+            "title": "Jeu Futur",
+            "id": "e3",
+            "catalogNs": { "mappings": [{ "pageSlug": "jeu-futur" }] },
+            "keyImages": [{ "type": "DieselStoreFrontWide", "url": "https://img.example/e3-wide.jpg" }],
+            "promotions": {
+              "promotionalOffers": [],
+              "upcomingPromotionalOffers": [{ "promotionalOffers": [{
+                "startDate": "2026-12-10T16:00:00.000Z",
+                "endDate": "2026-12-17T16:00:00.000Z",
+                "discountSetting": { "discountType": "PERCENTAGE", "discountPercentage": 0 }
+              }]}]
+            }
+          },
+          {
+            "title": "Pas Encore",
+            "id": "e4",
+            "productSlug": "pas-encore",
+            "keyImages": [],
+            "promotions": {
+              "promotionalOffers": [{ "promotionalOffers": [{
+                "startDate": "2026-12-05T16:00:00.000Z",
+                "endDate": "2026-12-12T16:00:00.000Z",
+                "discountSetting": { "discountPercentage": 0 }
+              }]}],
+              "upcomingPromotionalOffers": []
+            }
+          },
+          {
+            "title": "Sans Slug",
+            "id": "e5",
+            "productSlug": null,
+            "catalogNs": { "mappings": [] },
+            "offerMappings": null,
+            "keyImages": [],
+            "promotions": {
+              "promotionalOffers": [{ "promotionalOffers": [{
+                "startDate": "2026-11-26T16:00:00.000Z",
+                "endDate": "2026-12-10T16:00:00.000Z",
+                "discountSetting": { "discountPercentage": 0 }
+              }]}],
+              "upcomingPromotionalOffers": []
+            }
+          },
+          {
+            "title": "Slug Produit",
+            "id": "e6",
+            "productSlug": "slug-produit/home",
+            "catalogNs": { "mappings": null },
+            "keyImages": [{ "type": "VaultClosed", "url": "https://img.example/e6-other.jpg" }],
+            "promotions": {
+              "promotionalOffers": [{ "promotionalOffers": [{
+                "startDate": "2026-11-26T16:00:00.000Z",
+                "endDate": "2026-12-10T16:00:00.000Z",
+                "discountSetting": { "discountPercentage": 0 }
+              }]}],
+              "upcomingPromotionalOffers": []
+            }
+          },
+          {
+            "title": "Promo Expirée",
+            "id": "e7",
+            "productSlug": "promo-expiree",
+            "keyImages": [],
+            "promotions": {
+              "promotionalOffers": [{ "promotionalOffers": [{
+                "startDate": "2026-11-19T16:00:00.000Z",
+                "endDate": "2026-11-26T16:00:00.000Z",
+                "discountSetting": { "discountPercentage": 0 }
+              }]}],
+              "upcomingPromotionalOffers": []
+            }
+          },
+          {
+            "title": "Mystery Game",
+            "id": "e8",
+            "keyImages": [],
+            "promotions": null
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,4 +1,4 @@
-package fr.jeuxgratuits.app.ui.theme
+package fr.freedrop.app.ui.theme
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -19,7 +19,7 @@ private val DarkColors = darkColorScheme(primary = IndigoLight)
 
 /** Thème clair / sombre, avec les couleurs Material You du téléphone quand elles existent (Android 12+). */
 @Composable
-fun JeuxGratuitsTheme(
+fun FreeDropTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {
