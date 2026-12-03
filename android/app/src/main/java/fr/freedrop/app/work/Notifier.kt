@@ -1,0 +1,148 @@
+package fr.freedrop.app.work
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.os.Build
+import android.util.Log
+import androidx.core.app.NotificationChannelCompat
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
+import coil3.imageLoader
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
+import coil3.request.allowHardware
+import coil3.toBitmap
+import fr.freedrop.app.MainActivity
+import fr.freedrop.app.R
+import fr.freedrop.app.data.db.GameEntity
+import fr.freedrop.app.ui.customTabIntent
+import kotlinx.coroutines.CancellationException
+
+/** Notifications « nouveau jeu gratuit » : une par jeu, regroupées au-delà de [GROUP_THRESHOLD]. */
+class Notifier(private val context: Context) {
+
+    private val manager = NotificationManagerCompat.from(context)
+
+    /** Crée le canal (sans effet s'il existe déjà). À appeler au démarrage de l'appli. */
+    fun createChannel() {
+        manager.createNotificationChannel(
+            NotificationChannelCompat.Builder(CHANNEL_NEW_GAMES, NotificationManagerCompat.IMPORTANCE_DEFAULT)
+                .setName(context.getString(R.string.channel_new_games))
+                .build(),
+        )
+    }
+
+    /** Vrai si les notifications peuvent s'afficher (permission Android 13+ accordée et notifications activées). */
+    fun canNotify(): Boolean = !needsPermission(context) && manager.areNotificationsEnabled()
+
+    /** Affiche une notification par jeu. Ne fait rien si [canNotify] est faux. */
+    @SuppressLint("MissingPermission") // vérifiée par canNotify()
+    suspend fun notifyGames(games: List<GameEntity>) {
+        if (games.isEmpty() || !canNotify()) return
+        val grouped = games.size > GROUP_THRESHOLD
+        for (game in games) {
+            val notification = gameBuilder(game, loadImage(game.imageUrl))
+                .apply { if (grouped) setGroup(GROUP_NEW_GAMES) }
+                .build()
+            manager.notify(game.id, ID_GAME, notification)
+        }
+        if (grouped) manager.notify(ID_SUMMARY, summary(games))
+    }
+
+    /** Notification d'essai, pour vérifier que tout s'affiche. Ouvre l'appli. */
+    @SuppressLint("MissingPermission")
+    fun notifyTest(): Boolean {
+        if (!canNotify()) return false
+        val notification = NotificationCompat.Builder(context, CHANNEL_NEW_GAMES)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(context.getString(R.string.notif_test_title))
+            .setContentText(context.getString(R.string.notif_test_text))
+            .setContentIntent(openAppIntent())
+            .setAutoCancel(true)
+            .build()
+        manager.notify(ID_TEST, notification)
+        return true
+    }
+
+    /** Retire la notification d'un jeu (ex. après « Déjà récupéré »). */
+    fun cancel(gameId: String) = manager.cancel(gameId, ID_GAME)
+
+    private fun gameBuilder(game: GameEntity, image: Bitmap?): NotificationCompat.Builder {
+        val text = context.getString(R.string.notif_game_text, game.store)
+        return NotificationCompat.Builder(context, CHANNEL_NEW_GAMES)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(game.title)
+            .setContentText(text)
+            .setContentIntent(openGameIntent(game))
+            .addAction(0, context.getString(R.string.action_claimed), ClaimReceiver.pendingIntent(context, game.id))
+            .setAutoCancel(true)
+            .apply {
+                if (image != null) {
+                    setLargeIcon(image)
+                    setStyle(NotificationCompat.BigPictureStyle().bigPicture(image).bigLargeIcon(null as Bitmap?))
+                }
+            }
+    }
+
+    private fun summary(games: List<GameEntity>) = NotificationCompat.Builder(context, CHANNEL_NEW_GAMES)
+        .setSmallIcon(R.drawable.ic_notification)
+        .setContentTitle(context.getString(R.string.notif_summary_title, games.size))
+        .setStyle(NotificationCompat.InboxStyle().also { style -> games.forEach { style.addLine(it.title) } })
+        .setContentIntent(openAppIntent())
+        .setGroup(GROUP_NEW_GAMES)
+        .setGroupSummary(true)
+        .setAutoCancel(true)
+        .build()
+
+    /** Toucher la notification ouvre directement la page du jeu dans Chrome. */
+    private fun openGameIntent(game: GameEntity): PendingIntent = PendingIntent.getActivity(
+        context,
+        game.id.hashCode(),
+        customTabIntent(context, game.url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
+    private fun openAppIntent(): PendingIntent = PendingIntent.getActivity(
+        context,
+        0,
+        Intent(context, MainActivity::class.java).setData("freedrop://home".toUri()),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
+    /** Image du jeu pour BigPictureStyle ; null si absente ou illisible (la notification part quand même). */
+    private suspend fun loadImage(url: String?): Bitmap? {
+        if (url == null) return null
+        return try {
+            val request = ImageRequest.Builder(context).data(url).size(1024, 512).allowHardware(false).build()
+            (context.imageLoader.execute(request) as? SuccessResult)?.image?.toBitmap()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Image de notification illisible : $url", e)
+            null
+        }
+    }
+
+    companion object {
+        private const val TAG = "Notifier"
+        const val CHANNEL_NEW_GAMES = "new_games"
+        private const val GROUP_NEW_GAMES = "fr.freedrop.app.NEW_GAMES"
+        private const val GROUP_THRESHOLD = 3
+        private const val ID_GAME = 1 // + le tag = id du jeu
+        private const val ID_SUMMARY = 2
+        private const val ID_TEST = 3
+
+        /** Android 13+ : la permission POST_NOTIFICATIONS n'est pas encore accordée. */
+        fun needsPermission(context: Context): Boolean =
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+                PackageManager.PERMISSION_GRANTED
+    }
+}

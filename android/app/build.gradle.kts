@@ -86,5 +86,6 @@ dependencies {
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
+    implementation(libs.work.runtime)
     testImplementation(libs.junit)
 }

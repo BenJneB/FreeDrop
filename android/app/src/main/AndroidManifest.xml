@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Android 13+ : demandée au lancement (puis par l'assistant du jalon J5). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- Android 11+ : pour savoir si Chrome est installé et ouvrir les pages dans ses onglets personnalisés. -->
     <queries>
@@ -27,6 +29,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Action « Déjà récupéré » des notifications. -->
+        <receiver
+            android:name=".work.ClaimReceiver"
+            android:exported="false" />
     </application>
 
 </manifest>

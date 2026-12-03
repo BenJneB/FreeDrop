@@ -11,10 +11,19 @@ import fr.freedrop.app.data.db.AppDatabase
 import fr.freedrop.app.data.source.GameSources
 import fr.freedrop.app.data.source.OkHttpGet
 import fr.freedrop.app.data.source.newHttpClient
+import fr.freedrop.app.work.CheckWorker
+import fr.freedrop.app.work.GameChecker
+import fr.freedrop.app.work.Notifier
 
 /** Application : porte le petit conteneur de dépendances, créé une seule fois par processus. */
 class FreeDropApp : Application(), SingletonImageLoader.Factory {
     val container by lazy { AppContainer(this) }
+
+    override fun onCreate() {
+        super.onCreate()
+        Notifier(this).createChannel()
+        CheckWorker.schedule(this)
+    }
 
     /** Coil télécharge les images avec le même client HTTP que les sources. */
     override fun newImageLoader(context: PlatformContext): ImageLoader = ImageLoader.Builder(context)
@@ -28,6 +37,8 @@ class AppContainer(context: Context) {
     /** Construit au premier téléchargement (hors du thread principal), pas au démarrage. */
     val httpClient by lazy { newHttpClient() }
     val repository = GameRepository(database.gameDao(), GameSources(OkHttpGet { httpClient }))
+    val notifier = Notifier(context)
+    val checker = GameChecker(repository, notifier)
 }
 
 val Context.appContainer: AppContainer

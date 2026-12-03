@@ -14,4 +14,13 @@
     <string name="ends_soon">se termine bientôt</string>
     <string name="ends_unknown">date de fin inconnue</string>
     <string name="starts_at">gratuit le %s</string>
+    <string name="no_browser">Aucun navigateur pour ouvrir la page</string>
+    <string name="menu_more">Plus d\'options</string>
+    <string name="menu_test_notification">Envoyer une notification de test</string>
+    <string name="channel_new_games">Nouveaux jeux gratuits</string>
+    <string name="notif_game_text">Gratuit sur %s</string>
+    <string name="notif_summary_title">%d nouveaux jeux gratuits</string>
+    <string name="notif_test_title">Notification de test</string>
+    <string name="notif_test_text">Les notifications de FreeDrop fonctionnent.</string>
+    <string name="notifications_blocked">Notifications désactivées : autorisez-les dans les réglages d\'Android</string>
 </resources>

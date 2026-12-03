@@ -26,3 +26,9 @@ data class GameEntity(
     val claimed: Boolean = false,
     val dismissed: Boolean = false,
 )
+
+/** L'offre n'a pas encore commencé (jeu Epic « à venir »). */
+fun GameEntity.isUpcoming(now: Instant): Boolean = startsAt != null && startsAt > now
+
+/** L'offre est terminée, même si la source ne l'a pas encore retirée. */
+fun GameEntity.isExpired(now: Instant): Boolean = endsAt != null && endsAt <= now
