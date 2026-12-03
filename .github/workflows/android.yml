@@ -1,9 +1,10 @@
 # Appli Android : tests, APK signé, puis GitHub Release téléchargeable depuis le téléphone.
 # Le workflow de la v1 (jeux-gratuits.yml) est indépendant et n'est pas concerné.
-name: Appli Android
+name: FreeDrop Android
 
+# Pull requests : tests + APK en artefact. Release : seulement en lancement manuel (Actions › Run workflow).
 on:
-  push:
+  pull_request:
     paths:
       - "android/**"
       - ".github/workflows/android.yml"
@@ -60,23 +61,23 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           ./gradlew assembleRelease
-          cp app/build/outputs/apk/release/app-release.apk "jeux-gratuits-$VERSION_NAME.apk"
+          cp app/build/outputs/apk/release/app-release.apk "freedrop-$VERSION_NAME.apk"
 
       - uses: actions/upload-artifact@v7
         with:
           name: apk
-          path: android/jeux-gratuits-*.apk
+          path: android/freedrop-*.apk
 
-      # Une Release par passage ; « pré-version » hors de la branche main.
+      # Release seulement en lancement manuel (pas à chaque PR) ; « pré-version » hors de la branche main.
       - name: GitHub Release
-        if: steps.cle.outputs.presente == 'true'
+        if: github.event_name == 'workflow_dispatch' && steps.cle.outputs.presente == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           prerelease=""
           [ "$GITHUB_REF_NAME" = "main" ] || prerelease="--prerelease"
-          gh release create "android-v$VERSION_NAME" "jeux-gratuits-$VERSION_NAME.apk" \
+          gh release create "android-v$VERSION_NAME" "freedrop-$VERSION_NAME.apk" \
             --target "$GITHUB_SHA" \
-            --title "Appli Android $VERSION_NAME" \
+            --title "FreeDrop $VERSION_NAME" \
             --notes "APK construit depuis \`$GITHUB_REF_NAME\` ($GITHUB_SHA). Installer : voir android/README.md." \
             $prerelease

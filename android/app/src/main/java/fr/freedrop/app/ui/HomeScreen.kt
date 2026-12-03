@@ -1,4 +1,4 @@
-package fr.jeuxgratuits.app.ui
+package fr.freedrop.app.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,8 +15,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import fr.jeuxgratuits.app.R
-import fr.jeuxgratuits.app.ui.theme.JeuxGratuitsTheme
+import fr.freedrop.app.R
+import fr.freedrop.app.ui.theme.FreeDropTheme
 
 /** Écran d'accueil « En cours ». Vide pour l'instant : la liste arrive au jalon J3. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -41,5 +41,5 @@ fun HomeScreen() {
 @Preview
 @Composable
 private fun HomeScreenPreview() {
-    JeuxGratuitsTheme { HomeScreen() }
+    FreeDropTheme { HomeScreen() }
 }

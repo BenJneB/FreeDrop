@@ -1,9 +1,13 @@
-# 📱 Appli Android « Jeux gratuits »
+# 📱 FreeDrop — appli Android
 
-L'appli est construite par GitHub Actions (workflow **Appli Android**) et publiée dans les
+L'appli est construite par GitHub Actions (workflow **FreeDrop Android**) et publiée dans les
 **Releases** du dépôt : pas besoin d'Android Studio pour l'installer.
 
-> État : jalon J1 (squelette). L'appli s'ouvre sur un écran vide ; la liste des jeux arrive aux jalons suivants.
+> État : jalon J2 (sources Epic et GamerPower, sans affichage). L'appli s'ouvre encore sur un écran vide ;
+> la liste des jeux arrive au jalon J3.
+>
+> **Ancienne appli « Jeux gratuits »** : FreeDrop est une nouvelle appli (`fr.freedrop.app`). Désinstallez
+> « Jeux gratuits » avant ou après avoir installé FreeDrop ; la clé de signature, elle, ne change pas.
 
 ## 1. Créer la clé de signature (une seule fois)
 
@@ -39,10 +43,11 @@ Dans le dépôt : **Settings › Secrets and variables › Actions › New repos
 
 ## 3. Construire l'APK
 
-Le workflow se lance tout seul à chaque modification du dossier `android/`. Pour le lancer à la main :
-onglet **Actions › Appli Android › Run workflow**.
+Le workflow se lance tout seul sur chaque **pull request** qui modifie le dossier `android/` : il lance les tests
+et dépose l'APK dans les **artefacts** du passage (fichier zip, visible une fois connecté à GitHub).
 
-Il crée une Release `android-v0.1.N` contenant `jeux-gratuits-0.1.N.apk`
+Pour publier une version à installer : onglet **Actions › FreeDrop Android › Run workflow**, en choisissant la branche.
+Il crée alors une Release `android-v0.1.N` contenant `freedrop-0.1.N.apk`
 (marquée « pré-version » si elle ne vient pas de la branche `main`).
 Sans les secrets, l'APK est seulement disponible dans les artefacts du passage, signé avec une clé de debug :
 il s'installe, mais ne pourra pas être mis à jour par les versions signées.

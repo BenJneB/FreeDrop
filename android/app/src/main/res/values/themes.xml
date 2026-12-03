@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Thème de la fenêtre avant l'affichage de Compose (qui gère ensuite clair / sombre). -->
-    <style name="Theme.JeuxGratuits" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.FreeDrop" parent="android:Theme.Material.Light.NoActionBar" />
 </resources>

@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "JeuxGratuits"
+rootProject.name = "FreeDrop"
 include(":app")
