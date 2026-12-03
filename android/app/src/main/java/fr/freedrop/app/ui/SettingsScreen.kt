@@ -182,6 +182,7 @@ private fun TestNotificationButton(viewModel: SettingsViewModel, snackbar: Snack
     val scope = rememberCoroutineScope()
     val blockedText = stringResource(R.string.notifications_blocked)
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        viewModel.onPermissionAsked()
         if (granted) {
             viewModel.onNotificationsAllowed()
             viewModel.sendTestNotification()

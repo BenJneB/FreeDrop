@@ -89,6 +89,8 @@ class SettingsViewModel(
         }
     }
 
+    fun onPermissionAsked() = viewModelScope.launch { settings.setNotificationPermissionAsked() }
+
     /** Envoie la notification de test ; faux si les notifications sont bloquées. */
     fun sendTestNotification(): Boolean = notifier.notifyTest()
 

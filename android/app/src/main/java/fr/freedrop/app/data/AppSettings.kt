@@ -82,6 +82,13 @@ class AppSettings(private val store: DataStore<Preferences>) {
         store.edit { it[REMINDERS] = enabled }
     }
 
+    /** Vrai une fois la permission de notifier demandée au moins une fois (Android 13+). */
+    val notificationPermissionAsked: Flow<Boolean> = data.map { it[PERMISSION_ASKED] ?: false }
+
+    suspend fun setNotificationPermissionAsked() {
+        store.edit { it[PERMISSION_ASKED] = true }
+    }
+
     suspend fun setOnboardingDone() {
         store.edit { it[ONBOARDING_DONE] = true }
     }
@@ -101,5 +108,6 @@ class AppSettings(private val store: DataStore<Preferences>) {
         val HIDDEN_STORES = stringSetPreferencesKey("hidden_stores")
         val CHECK_INTERVAL = intPreferencesKey("check_interval_hours")
         val REMINDERS = booleanPreferencesKey("reminders")
+        val PERMISSION_ASKED = booleanPreferencesKey("notification_permission_asked")
     }
 }

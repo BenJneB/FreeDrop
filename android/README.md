@@ -83,13 +83,15 @@ d'une journée, le téléphone bloque FreeDrop, refaites les réglages.
   **à venir**. Tirez vers le bas pour vérifier à nouveau (l'appli vérifie aussi à chaque ouverture).
   - **Récupérer** ouvre la page du jeu dans Chrome ;
   - **Déjà récupéré** et **Ignorer** retirent le jeu de la liste (avec « Annuler » juste après).
-- **Notifications** : une par nouveau jeu (jamais deux fois pour le même) ; la toucher ouvre la page du jeu,
+- **Notifications** : une par nouveau jeu (jamais deux fois pour le même ; pas pour les jeux déjà en cours
+  au tout premier lancement, puisqu'ils s'affichent dans l'appli) ; la toucher ouvre la page du jeu,
   l'action « Déjà récupéré » le marque sans ouvrir l'appli. Un **rappel** arrive 24 h avant la fin d'un jeu
   pas encore récupéré. Les deux types ont leur propre catégorie dans les réglages de notifications d'Android.
 - **⋮ › Historique** : jeux récupérés (« Annuler » pour les remettre dans la liste), ignorés encore en cours
   (« Rétablir »), et terminés sans avoir été récupérés. Les jeux terminés sont oubliés après 180 jours.
 - **⋮ › Réglages** :
-  - **Boutiques suivies** : les jeux d'une boutique décochée ne sont ni affichés ni notifiés ;
+  - **Boutiques suivies** : les jeux d'une boutique décochée ne sont ni affichés (accueil, historique) ni notifiés,
+    même quand on la recoche plus tard ;
   - **Vérification en arrière-plan** : toutes les 3, 6 (par défaut) ou 12 h. Android peut la retarder
     (batterie faible, pas de réseau) ;
   - **Rappel** 24 h avant la fin : activé par défaut ;

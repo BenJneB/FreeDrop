@@ -2,6 +2,7 @@ package fr.freedrop.app.ui
 
 import android.Manifest
 import android.util.Log
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -31,6 +32,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.app.ActivityCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.freedrop.app.R
@@ -108,21 +110,24 @@ private fun checkTimeText(at: Instant?, now: Instant): String =
 @Composable
 fun NotificationPermissionStep() {
     val context = LocalContext.current
+    val activity = LocalActivity.current
     val container = context.appContainer
     val scope = rememberCoroutineScope()
     var canNotify by remember { mutableStateOf(container.notifier.canNotify()) }
-    var asked by rememberSaveable { mutableStateOf(false) }
+    val askedBefore by container.settings.notificationPermissionAsked.collectAsStateWithLifecycle(initialValue = false)
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        asked = true
         canNotify = container.notifier.canNotify()
-        // Jeux déjà en base mais jamais notifiés faute de permission : notifiés maintenant.
-        if (canNotify) scope.launch {
-            try {
-                container.checker.notifyPending()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.w("NotificationStep", "Échec des notifications en attente", e)
+        scope.launch {
+            container.settings.setNotificationPermissionAsked()
+            // Jeux déjà en base mais jamais notifiés faute de permission : notifiés maintenant.
+            if (canNotify) {
+                try {
+                    container.checker.notifyPending()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w("NotificationStep", "Échec des notifications en attente", e)
+                }
             }
         }
     }
@@ -134,7 +139,13 @@ fun NotificationPermissionStep() {
 
     StatusLine(ok = canNotify, text = stringResource(if (canNotify) R.string.notif_allowed else R.string.notif_denied))
     if (!canNotify) {
-        val canAsk = Notifier.needsPermission(context) && !asked
+        // Android n'affiche plus la fenêtre après deux refus : on le sait quand la permission a déjà été demandée
+        // et qu'Android ne propose plus d'explication. Dans ce cas, seuls les réglages d'Android permettent d'autoriser.
+        val canAsk = Notifier.needsPermission(context) && (
+            !askedBefore || (activity != null && ActivityCompat.shouldShowRequestPermissionRationale(
+                activity, Manifest.permission.POST_NOTIFICATIONS,
+            ))
+        )
         Button(onClick = {
             if (canAsk) launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
             else SystemSettings.openNotificationSettings(context)

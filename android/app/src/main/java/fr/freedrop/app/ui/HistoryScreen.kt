@@ -38,6 +38,7 @@ import fr.freedrop.app.appContainer
 import fr.freedrop.app.data.db.GameEntity
 import fr.freedrop.app.data.db.isExpired
 import fr.freedrop.app.data.db.isUpcoming
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import java.time.Instant
 
@@ -66,13 +67,17 @@ internal fun splitHistory(games: List<GameEntity>, now: Instant): History {
     )
 }
 
-/** Écran Historique : jeux récupérés, ignorés et terminés. La base garde les jeux terminés 180 jours. */
+/** Écran Historique : jeux récupérés, ignorés et terminés des boutiques suivies. La base garde les jeux terminés 180 jours. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HistoryScreen(onBack: () -> Unit) {
-    val repository = LocalContext.current.appContainer.repository
+    val container = LocalContext.current.appContainer
+    val repository = container.repository
     val scope = rememberCoroutineScope()
-    val games by repository.allGames.collectAsStateWithLifecycle(initialValue = null)
+    // Comme l'accueil, l'historique ne montre que les boutiques suivies.
+    val games by remember {
+        combine(repository.allGames, container.settings.prefs) { all, prefs -> all.filter { prefs.follows(it.store) } }
+    }.collectAsStateWithLifecycle(initialValue = null)
     val now = remember(games) { Instant.now() }
     val history = games?.let { splitHistory(it, now) }
 
