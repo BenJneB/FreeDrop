@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icône provisoire : un cadeau. L'icône définitive est prévue au jalon J6. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Couvercle -->
+    <path android:fillColor="#FFFFFFFF" android:pathData="M34,44h40v8h-40z" />
+    <!-- Boîte -->
+    <path android:fillColor="#FFFFFFFF" android:pathData="M37,54h34v20h-34z" />
+    <!-- Ruban vertical -->
+    <path android:fillColor="#FF3949AB" android:pathData="M51,44h6v30h-6z" />
+    <!-- Nœud -->
+    <path android:fillColor="#FFFFFFFF" android:pathData="M54,42c-3,-6 -11,-8 -11,-3c0,3 5,3 11,3zM54,42c3,-6 11,-8 11,-3c0,3 -5,3 -11,3z" />
+</vector>
