@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Jeux gratuits</string>
+    <string name="home_empty">Aucun jeu pour l\'instant.\nLa liste des jeux gratuits arrive bientôt.</string>
+</resources>
