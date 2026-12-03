@@ -17,6 +17,13 @@ abstract class GameDao {
     @Query("SELECT * FROM games")
     abstract suspend fun getAll(): List<GameEntity>
 
+    /** Jeux encore proposés, ni récupérés ni ignorés, jamais notifiés (y compris à venir et expirés : filtrés ensuite). */
+    @Query("SELECT * FROM games WHERE available = 1 AND notified = 0 AND claimed = 0 AND dismissed = 0")
+    abstract suspend fun getNotNotified(): List<GameEntity>
+
+    @Query("UPDATE games SET notified = 1 WHERE id IN (:ids)")
+    abstract suspend fun markNotified(ids: List<String>)
+
     @Upsert
     abstract suspend fun upsertAll(games: List<GameEntity>)
 

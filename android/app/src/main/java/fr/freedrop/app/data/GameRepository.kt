@@ -2,6 +2,8 @@ package fr.freedrop.app.data
 
 import fr.freedrop.app.data.db.GameDao
 import fr.freedrop.app.data.db.GameEntity
+import fr.freedrop.app.data.db.isExpired
+import fr.freedrop.app.data.db.isUpcoming
 import fr.freedrop.app.data.source.FetchResult
 import fr.freedrop.app.data.source.GameSources
 import fr.freedrop.app.data.source.Source
@@ -24,17 +26,26 @@ class GameRepository(
     val visibleGames: Flow<List<GameEntity>> = dao.observeVisible()
 
     /** Interroge les sources et met la base à jour. Renvoie les erreurs des sources en panne (vide si tout va bien). */
-    suspend fun refresh(): List<String> = withContext(Dispatchers.IO) {
+    suspend fun refresh(): Map<Source, String> = withContext(Dispatchers.IO) {
         val now = clock()
         val result = sources.fetchAll(now)
         dao.mergeAndPurge(purgeBefore = now - PURGE_AFTER) { existing -> mergeFetch(existing, result, now) }
-        result.errors.map { (source, message) -> "${source.label} : $message" }
+        result.errors
     }
+
+    /** Jeux en cours jamais notifiés. */
+    suspend fun gamesToNotify(): List<GameEntity> = selectToNotify(dao.getNotNotified(), clock())
+
+    suspend fun markNotified(ids: List<String>) = dao.markNotified(ids)
 
     suspend fun setClaimed(id: String, claimed: Boolean) = dao.setClaimed(id, claimed)
 
     suspend fun setDismissed(id: String, dismissed: Boolean) = dao.setDismissed(id, dismissed)
 }
+
+/** Parmi des jeux jamais notifiés, ceux à notifier maintenant : en cours (un jeu à venir le sera quand il démarre). */
+internal fun selectToNotify(games: List<GameEntity>, now: Instant): List<GameEntity> =
+    games.filter { !it.isUpcoming(now) && !it.isExpired(now) }
 
 /**
  * Calcule les lignes à écrire après une vérification :

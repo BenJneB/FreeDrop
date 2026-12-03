@@ -8,7 +8,11 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import fr.freedrop.app.data.GameRepository
 import fr.freedrop.app.data.db.GameEntity
+import fr.freedrop.app.data.db.isExpired
+import fr.freedrop.app.data.db.isUpcoming
 import fr.freedrop.app.appContainer
+import fr.freedrop.app.work.GameChecker
+import fr.freedrop.app.work.Notifier
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
@@ -36,7 +40,11 @@ data class HomeState(
 /** Message ponctuel à afficher en bas de l'écran, avec éventuellement une action « Annuler ». */
 data class HomeMessage(val text: String, val undo: (() -> Unit)? = null)
 
-class HomeViewModel(private val repository: GameRepository) : ViewModel() {
+class HomeViewModel(
+    private val repository: GameRepository,
+    private val checker: GameChecker,
+    private val notifier: Notifier,
+) : ViewModel() {
 
     private val refreshing = MutableStateFlow(false)
     private val messageChannel = Channel<HomeMessage>(Channel.BUFFERED)
@@ -67,8 +75,11 @@ class HomeViewModel(private val repository: GameRepository) : ViewModel() {
         viewModelScope.launch {
             refreshing.value = true
             try {
-                val errors = repository.refresh()
-                if (errors.isNotEmpty()) messageChannel.send(HomeMessage("Source indisponible — ${errors.joinToString(" ; ")}"))
+                val errors = checker.check()
+                if (errors.isNotEmpty()) {
+                    val detail = errors.entries.joinToString(" ; ") { (source, message) -> "${source.label} : $message" }
+                    messageChannel.send(HomeMessage("Source indisponible — $detail"))
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) { // base de données (disque plein, verrou…) : ne doit pas tuer l'appli
@@ -79,6 +90,20 @@ class HomeViewModel(private val repository: GameRepository) : ViewModel() {
             }
         }
     }
+
+    /** Permission de notifier tout juste accordée : notifie les jeux en cours qui ne l'ont pas encore été. */
+    fun onNotificationsAllowed() = viewModelScope.launch {
+        try {
+            checker.notifyPending()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Échec des notifications en attente", e)
+        }
+    }
+
+    /** Envoie la notification de test ; faux si les notifications sont bloquées. */
+    fun sendTestNotification(): Boolean = notifier.notifyTest()
 
     fun markClaimed(game: GameEntity) = viewModelScope.launch {
         repository.setClaimed(game.id, true)
@@ -98,7 +123,10 @@ class HomeViewModel(private val repository: GameRepository) : ViewModel() {
         private const val TAG = "HomeViewModel"
 
         val Factory: ViewModelProvider.Factory = viewModelFactory {
-            initializer { HomeViewModel(this[APPLICATION_KEY]!!.appContainer.repository) }
+            initializer {
+                val container = this[APPLICATION_KEY]!!.appContainer
+                HomeViewModel(container.repository, container.checker, container.notifier)
+            }
         }
     }
 }
@@ -109,8 +137,8 @@ class HomeViewModel(private val repository: GameRepository) : ViewModel() {
  */
 internal fun splitGames(games: List<GameEntity>, now: Instant): HomeState {
     val (upcoming, current) = games
-        .filter { it.endsAt == null || it.endsAt > now }
-        .partition { it.startsAt != null && it.startsAt > now }
+        .filterNot { it.isExpired(now) }
+        .partition { it.isUpcoming(now) }
     return HomeState(
         current = current.sortedWith(compareBy(nullsLast()) { it.endsAt }),
         upcoming = upcoming.sortedBy { it.startsAt },
