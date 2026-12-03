@@ -18,7 +18,7 @@ import java.util.concurrent.TimeUnit
 class CheckWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result = try {
-        val errors = applicationContext.appContainer.checker.check()
+        val errors = applicationContext.appContainer.checker.check(background = true)
         // Toutes les sources en panne : réessayer plus tôt que la prochaine période (délai croissant de WorkManager).
         if (errors.size == Source.entries.size) Result.retry() else Result.success()
     } catch (e: CancellationException) {

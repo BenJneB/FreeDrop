@@ -87,5 +87,6 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
     implementation(libs.work.runtime)
+    implementation(libs.datastore.preferences)
     testImplementation(libs.junit)
 }
