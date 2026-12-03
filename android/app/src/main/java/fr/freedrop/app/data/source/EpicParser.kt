@@ -21,13 +21,13 @@ internal fun parseEpic(body: String, now: Instant): EpicGames {
             val start = parseDate(offer.startDate)
             val end = parseDate(offer.endDate)
             if ((start == null || start <= now) && (end == null || now < end)) {
-                current += element.toGame(offer, start, end)
+                element.toGame(offer, start, end)?.let { current += it }
             }
         }
         for (offer in promotions.upcomingPromotionalOffers.freeOffers()) {
             val start = parseDate(offer.startDate)
             if (start != null && start > now) {
-                upcoming += element.toGame(offer, start, parseDate(offer.endDate))
+                element.toGame(offer, start, parseDate(offer.endDate))?.let { upcoming += it }
             }
         }
     }
@@ -37,7 +37,12 @@ internal fun parseEpic(body: String, now: Instant): EpicGames {
 private fun List<EpicOfferBlock>.freeOffers() =
     flatMap { it.promotionalOffers }.filter { it.discountSetting?.discountPercentage == 0 }
 
-private fun EpicElement.toGame(offer: EpicOffer, start: Instant?, end: Instant?): Game {
+/**
+ * Sans `id` Epic, le jeu est ignoré : deux jeux recevraient le même id (`epic:null:…`) et s'écraseraient en base,
+ * état « récupéré » / « ignoré » compris.
+ */
+private fun EpicElement.toGame(offer: EpicOffer, start: Instant?, end: Instant?): Game? {
+    val epicId = id?.takeIf(String::isNotBlank) ?: return null
     val slug = (catalogNs?.mappings.orEmpty() + offerMappings.orEmpty())
         .firstNotNullOfOrNull { it.pageSlug?.takeIf(String::isNotBlank) }
         ?: productSlug?.substringBefore('/')?.takeIf(String::isNotBlank)
@@ -45,7 +50,7 @@ private fun EpicElement.toGame(offer: EpicOffer, start: Instant?, end: Instant?)
         .firstNotNullOfOrNull { type -> keyImages.firstOrNull { it.type == type && !it.url.isNullOrBlank() }?.url }
         ?: keyImages.firstOrNull { !it.url.isNullOrBlank() }?.url
     return Game(
-        id = "epic:$id:${offer.startDate}",
+        id = "${Source.EPIC.idPrefix}$epicId:${offer.startDate ?: offer.endDate ?: "sans-date"}",
         title = title?.takeIf(String::isNotBlank) ?: "Jeu Epic",
         store = "Epic Games Store",
         url = if (slug != null) "https://store.epicgames.com/fr/p/$slug" else "https://store.epicgames.com/fr/free-games",

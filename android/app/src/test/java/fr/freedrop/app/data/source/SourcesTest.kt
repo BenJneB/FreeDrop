@@ -3,6 +3,7 @@ package fr.freedrop.app.data.source
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import java.io.IOException
 import java.time.Instant
@@ -70,7 +71,44 @@ class SourcesTest {
         assertEquals("https://img.example/e6-other.jpg", game.imageUrl) // aucun type connu : première image
     }
 
+    @Test
+    fun `epic element sans id ignore, offre sans date de debut garde un id distinct`() {
+        val body = """
+            {"data":{"Catalog":{"searchStore":{"elements":[
+              {"title":"Sans Id","promotions":{"promotionalOffers":[{"promotionalOffers":[
+                {"startDate":"2026-12-01T16:00:00.000Z","endDate":"2026-12-10T16:00:00.000Z","discountSetting":{"discountPercentage":0}}]}]}},
+              {"id":"e9","title":"Sans Debut","promotions":{"promotionalOffers":[{"promotionalOffers":[
+                {"endDate":"2026-12-10T16:00:00.000Z","discountSetting":{"discountPercentage":0}}]}]}}
+            ]}}}}
+        """.trimIndent()
+        val games = parseEpic(body, NOW).current
+        assertEquals(listOf("epic:e9:2026-12-10T16:00:00.000Z"), games.map { it.id })
+    }
+
     // --- GamerPower ---
+
+    private fun giveaway(id: Long?, title: String, description: String, platforms: String) =
+        """{"id":${id ?: "null"},"title":"$title","description":"$description","platforms":"$platforms",
+            "status":"Active","open_giveaway_url":"https://example.com/$id"}"""
+
+    @Test
+    fun `gamerpower sans id ignore`() {
+        val games = parseGamerPower("[${giveaway(null, "A", "Free on Steam.", "PC, Steam")}]")
+        assertTrue(games.isEmpty())
+    }
+
+    @Test
+    fun `gamerpower boutique reconnue en mots entiers seulement`() {
+        val games = parseGamerPower(
+            "[" + listOf(
+                giveaway(1, "Primeval", "A primeval lunar world, Prime Video tie-in.", "PC, Steam"),
+                giveaway(2, "Steampunk", "A steampunk adventure.", "PC, Itch.io"),
+                giveaway(3, "Lunaire", "Epic adventure on the lunar surface.", "PC, Epic Games Store"),
+            ).joinToString(",") + "]",
+        )
+        assertEquals(listOf("Primeval"), games.map { it.title })
+        assertEquals("Steam", games.single().store)
+    }
 
     @Test
     fun `gamerpower filtre les boutiques et les offres inactives`() {
@@ -111,6 +149,17 @@ class SourcesTest {
         assertEquals("https://www.gamerpower.com/108", game.url)
     }
 
+    // --- Erreurs ---
+
+    @Test
+    fun `erreurs de source en libelles courts`() {
+        assertEquals("HTTP 503", shortError(HttpStatusException(503)))
+        assertEquals("pas de réseau", shortError(java.net.UnknownHostException("store.epicgames.com")))
+        assertEquals("délai dépassé", shortError(java.net.SocketTimeoutException("timeout")))
+        assertEquals("erreur réseau", shortError(IOException("connection reset")))
+        assertEquals("réponse illisible", shortError(kotlinx.serialization.SerializationException("x".repeat(500))))
+    }
+
     // --- Dates ---
 
     @Test
@@ -132,9 +181,11 @@ class SourcesTest {
         }
     }
 
+    private fun GameSources.fetchAllBlocking() = runBlocking { fetchAll(NOW) }
+
     @Test
     fun `doublon de titre garde la premiere source`() {
-        val result = GameSources(fakeHttp({ fixture("epic.json") }, { fixture("gamerpower.json") })).fetchAll(NOW)
+        val result = GameSources(fakeHttp({ fixture("epic.json") }, { fixture("gamerpower.json") })).fetchAllBlocking()
         val gratuits = result.games.filter { it.title.lowercase() == "jeu gratuit" }
         assertEquals(1, gratuits.size)
         assertEquals("Epic Games Store", gratuits.single().store)
@@ -146,17 +197,16 @@ class SourcesTest {
     @Test
     fun `une source en panne ne bloque pas l'autre`() {
         val result = GameSources(
-            fakeHttp({ throw IOException("HTTP 503") }, { fixture("gamerpower.json") }),
-        ).fetchAll(NOW)
+            fakeHttp({ throw HttpStatusException(503) }, { fixture("gamerpower.json") }),
+        ).fetchAllBlocking()
         assertEquals(5, result.games.size)
-        assertEquals(listOf("Epic : HTTP 503"), result.errors)
+        assertEquals(mapOf(Source.EPIC to "HTTP 503"), result.errors)
     }
 
     @Test
     fun `un json inattendu est une erreur de source, pas un plantage`() {
-        val result = GameSources(fakeHttp({ fixture("epic.json") }, { "<html>maintenance</html>" })).fetchAll(NOW)
+        val result = GameSources(fakeHttp({ fixture("epic.json") }, { "<html>maintenance</html>" })).fetchAllBlocking()
         assertEquals(3, result.games.size)
-        assertEquals(1, result.errors.size)
-        assertTrue(result.errors.single().startsWith("GamerPower : "))
+        assertEquals(mapOf(Source.GAMERPOWER to "réponse illisible"), result.errors)
     }
 }

@@ -4,7 +4,7 @@ import java.time.Instant
 
 /**
  * Un jeu gratuit tel que renvoyé par une source (Epic, GamerPower).
- * L'état local (vu, notifié, récupéré, ignoré) sera ajouté par la base au jalon J3.
+ * L'état local (notifié, récupéré, ignoré) est gardé dans la base : voir [fr.freedrop.app.data.db.GameEntity].
  */
 data class Game(
     val id: String,

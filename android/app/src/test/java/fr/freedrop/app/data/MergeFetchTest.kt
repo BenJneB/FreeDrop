@@ -1,0 +1,65 @@
+package fr.freedrop.app.data
+
+import fr.freedrop.app.data.db.GameEntity
+import fr.freedrop.app.data.source.FetchResult
+import fr.freedrop.app.data.source.Game
+import fr.freedrop.app.data.source.Source
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.Instant
+
+class MergeFetchTest {
+
+    private val before = Instant.parse("2026-12-01T10:00:00Z")
+    private val now = Instant.parse("2026-12-03T10:00:00Z")
+
+    private fun game(id: String, title: String = id, startsAt: Instant? = null) =
+        Game(id, title, "Steam", "https://example.com/$id", null, startsAt, endsAt = null)
+
+    private fun entity(id: String, available: Boolean = true) = GameEntity(
+        id = id, title = "Ancien titre", store = "Steam", url = "https://old", imageUrl = null,
+        startsAt = null, endsAt = null, firstSeenAt = before, lastSeenAt = before, available = available,
+        notified = true, claimed = true, dismissed = false,
+    )
+
+    @Test
+    fun `nouveau jeu cree avec un etat local vierge`() {
+        val rows = mergeFetch(emptyList(), FetchResult(listOf(game("gp:1")), emptyList()), now)
+        val row = rows.single()
+        assertEquals(now, row.firstSeenAt)
+        assertTrue(row.available)
+        assertFalse(row.notified || row.claimed || row.dismissed)
+    }
+
+    @Test
+    fun `jeu deja connu mis a jour sans perdre son etat local`() {
+        val rows = mergeFetch(listOf(entity("gp:1")), FetchResult(listOf(game("gp:1", "Nouveau")), emptyList()), now)
+        val row = rows.single()
+        assertEquals("Nouveau", row.title)
+        assertEquals(before, row.firstSeenAt)
+        assertEquals(now, row.lastSeenAt)
+        assertTrue(row.notified && row.claimed)
+    }
+
+    @Test
+    fun `jeu absent d'une source qui a repondu n'est plus propose`() {
+        val rows = mergeFetch(listOf(entity("gp:1")), FetchResult(emptyList(), emptyList()), now)
+        assertFalse(rows.single().available)
+    }
+
+    @Test
+    fun `source en panne ne retire pas ses jeux`() {
+        val result = FetchResult(listOf(game("epic:9:x")), emptyList(), mapOf(Source.GAMERPOWER to "HTTP 503"))
+        val rows = mergeFetch(listOf(entity("gp:1")), result, now)
+        assertEquals(listOf("epic:9:x"), rows.map { it.id }) // gp:1 n'est pas touché
+    }
+
+    @Test
+    fun `jeux a venir enregistres avec leur date de debut`() {
+        val start = Instant.parse("2026-12-10T16:00:00Z")
+        val rows = mergeFetch(emptyList(), FetchResult(emptyList(), listOf(game("epic:2:s", startsAt = start))), now)
+        assertEquals(start, rows.single().startsAt)
+    }
+}
