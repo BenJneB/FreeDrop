@@ -29,7 +29,7 @@ class UserPrefsTest {
     fun `petites boutiques decochees par defaut et cochables, les autres suivies par defaut`() {
         val defaults = UserPrefs()
         assertTrue(defaults.follows(Store.STEAM))
-        assertTrue(defaults.follows(Store.GOOGLE_PLAY))
+        assertTrue(defaults.follows(Store.UBISOFT))
         assertFalse(defaults.follows(Store.ITCH))
         assertFalse(defaults.follows(Store.OTHER))
         assertTrue(UserPrefs(shownStores = setOf(Store.ITCH)).follows(Store.ITCH))
@@ -40,8 +40,7 @@ class UserPrefsTest {
         val defaults = UserPrefs()
         assertTrue(defaults.shows(game(Store.STEAM)))
         assertFalse(defaults.shows(game(Store.STEAM).copy(kind = Kind.DLC)))
-        assertFalse(defaults.shows(game(Store.GOOGLE_PLAY).copy(kind = Kind.ANDROID)))
-        assertTrue(UserPrefs(kinds = setOf(Kind.ANDROID)).shows(game(Store.GOOGLE_PLAY).copy(kind = Kind.ANDROID)))
+        assertTrue(UserPrefs(kinds = setOf(Kind.GAME, Kind.DLC)).shows(game(Store.STEAM).copy(kind = Kind.DLC)))
         // Un DLC récupéré reste dans l'historique même si le type est décoché.
         assertTrue(defaults.showsInHistory(game(Store.STEAM, claimed = true).copy(kind = Kind.DLC)))
     }

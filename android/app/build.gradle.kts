@@ -122,7 +122,9 @@ dependencies {
     implementation(libs.coil.network.okhttp)
     implementation(libs.work.runtime)
     implementation(libs.datastore.preferences)
+    implementation(libs.glance.appwidget)
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
+    testImplementation(libs.glance.appwidget.testing)
 }

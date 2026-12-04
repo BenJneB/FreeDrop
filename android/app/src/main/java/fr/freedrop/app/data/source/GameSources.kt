@@ -19,7 +19,6 @@ import java.util.logging.Logger
 const val EPIC_URL =
     "https://store-site-backend-static-ipv4.ak.epicgames.com/freeGamesPromotions?locale=fr&country=FR&allowCountries=FR"
 const val GAMERPOWER_URL = "https://www.gamerpower.com/api/giveaways?type=game&platform=pc"
-const val GAMERPOWER_ANDROID_URL = "https://www.gamerpower.com/api/giveaways?platform=android"
 const val GAMERPOWER_LOOT_URL = "https://www.gamerpower.com/api/giveaways?type=loot&platform=pc"
 
 /** Lecture JSON tolérante : champs inconnus ignorés, `null` sur un champ non nul → valeur par défaut. */
@@ -81,7 +80,7 @@ typealias HttpGet = (url: String, headers: Map<String, String>) -> String
 
 /**
  * Interroge toutes les sources en parallèle. Une source en panne n'empêche jamais les autres de répondre ; une source
- * faite de plusieurs listes (Steam : jeux et DLC ; GamerPower : PC, Android, objets) est en panne dès qu'une de ses
+ * faite de plusieurs listes (Steam : jeux et DLC ; GamerPower : jeux et objets) est en panne dès qu'une de ses
  * listes l'est (sinon les jeux de la liste manquante seraient retirés à tort).
  * Toutes les listes sont lues quels que soient les réglages : le filtre (boutiques, types) se fait à l'affichage et
  * aux notifications, comme pour les boutiques ; cocher un type n'annonce donc pas d'un coup ses offres en cours.
@@ -98,11 +97,30 @@ class GameSources(private val get: HttpGet, private val itadKey: suspend () -> S
         val answers = results.values.mapNotNull { it.getOrNull() }
         FetchResult(
             // Ordre de [Source] : à doublon égal, la source prioritaire est vue en premier.
-            games = dedupe(Source.entries.flatMap { results[it]?.getOrNull()?.current.orEmpty() }),
+            games = withoutPaidItch(dedupe(Source.entries.flatMap { results[it]?.getOrNull()?.current.orEmpty() })),
             upcoming = answers.flatMap { it.upcoming },
             errors = results.mapNotNull { (source, result) -> result.exceptionOrNull()?.let { source to sourceError(it) } }.toMap(),
             queried = queried,
         )
+    }
+
+    /**
+     * Écarte les offres itch.io dont la page montre un prix (voir [itchPageIsFree]) : une page par offre itch.io, en
+     * parallèle. Page illisible ou injoignable : l'offre est gardée (une panne d'itch.io ne vide pas la liste).
+     */
+    private suspend fun withoutPaidItch(games: List<Game>): List<Game> = coroutineScope {
+        val paid = games.filter { it.store == Store.ITCH }.map { game ->
+            async(Dispatchers.IO) {
+                val free = try {
+                    itchPageIsFree(get(game.url, emptyMap()))
+                } catch (e: Exception) {
+                    log.log(Level.INFO, "Page itch.io illisible : ${game.url}", e)
+                    null
+                }
+                game.id.takeIf { free == false }
+            }
+        }.mapNotNullTo(HashSet()) { it.await() }
+        games.filter { it.id !in paid }
     }
 
     private fun fetch(source: Source, itadKey: String?, now: Instant): SourceGames = when (source) {
@@ -116,7 +134,6 @@ class GameSources(private val get: HttpGet, private val itadKey: suspend () -> S
         }
         Source.GAMERPOWER -> SourceGames(
             parseGamerPower(get(GAMERPOWER_URL, emptyMap()), Kind.GAME) +
-                parseGamerPower(get(GAMERPOWER_ANDROID_URL, emptyMap()), Kind.ANDROID) +
                 parseGamerPower(get(GAMERPOWER_LOOT_URL, emptyMap()), Kind.DLC),
         )
     }

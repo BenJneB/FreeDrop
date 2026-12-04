@@ -48,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.selection.toggleable
@@ -70,7 +71,6 @@ import fr.freedrop.app.data.MAX_BAR_STORES
 import fr.freedrop.app.data.db.GameEntity
 import fr.freedrop.app.data.source.Kind
 import fr.freedrop.app.data.source.Store
-import java.time.Duration
 import java.time.Instant
 
 /** Écran d'accueil « En cours » : jeux gratuits du moment, puis jeux Epic à venir. Tirer vers le bas pour vérifier. */
@@ -152,7 +152,7 @@ private fun GameList(state: HomeState, filter: Store?, onClaimed: (GameEntity) -
             }
         }
         items(current, key = { it.id }) { game ->
-            GameCard(game, subtitle = remainingText(game.endsAt, now)) {
+            GameCard(game, subtitle = remainingText(LocalResources.current, game.endsAt, now)) {
                 Button(onClick = { openInBrowser(context, game.url) }, contentPadding = CompactPadding) {
                     Text(stringResource(R.string.action_claim))
                 }
@@ -347,7 +347,6 @@ fun StoreBadge(store: Store) {
         Store.GOG -> Color(0xFF86328A)
         Store.AMAZON -> Color(0xFF00A8E1)
         Store.UBISOFT -> Color(0xFF0070FF)
-        Store.GOOGLE_PLAY -> Color(0xFF01875F)
         Store.ITCH -> Color(0xFFD93A3A)
         Store.INDIEGALA -> Color(0xFFB5121B)
         Store.OTHER -> Color(0xFF5F6368)
@@ -361,7 +360,6 @@ fun GameBadges(game: GameEntity) {
     val outline = MaterialTheme.colorScheme.secondaryContainer
     val onOutline = MaterialTheme.colorScheme.onSecondaryContainer
     when (game.kind) {
-        Kind.ANDROID -> Badge(stringResource(R.string.kind_badge_android), outline, onOutline)
         Kind.DLC -> Badge(stringResource(R.string.kind_badge_dlc), outline, onOutline)
         Kind.GAME -> Unit
     }
@@ -372,18 +370,6 @@ fun GameBadges(game: GameEntity) {
 private fun Badge(text: String, color: Color, contentColor: Color) {
     Surface(color = color, contentColor = contentColor, shape = MaterialTheme.shapes.small) {
         Text(text, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
-    }
-}
-
-/** « encore 3 j », « encore 5 h », « se termine bientôt », ou « date de fin inconnue ». */
-@Composable
-private fun remainingText(endsAt: Instant?, now: Instant): String {
-    if (endsAt == null) return stringResource(R.string.ends_unknown)
-    val left = Duration.between(now, endsAt)
-    return when {
-        left.toDays() >= 1 -> stringResource(R.string.ends_in_days, left.toDays())
-        left.toHours() >= 1 -> stringResource(R.string.ends_in_hours, left.toHours())
-        else -> stringResource(R.string.ends_soon)
     }
 }
 

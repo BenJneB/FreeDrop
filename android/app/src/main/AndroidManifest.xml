@@ -39,6 +39,29 @@
             android:name=".work.ClaimReceiver"
             android:exported="false" />
 
+        <!-- Widget d'écran d'accueil : jeux en cours. -->
+        <receiver
+            android:name=".widget.GamesWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/games_widget_info" />
+        </receiver>
+
+        <!-- Jeu touché dans le widget : invisible, ouvre la page du jeu et le marque récupéré. Tâche à part pour ne pas
+             ramener l'appli au premier plan. -->
+        <activity
+            android:name=".widget.WidgetClaimActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <!-- APK de mise à jour (cache/updates) prêté à l'installeur d'Android. -->
         <provider
             android:name="androidx.core.content.FileProvider"

@@ -16,6 +16,7 @@ import fr.freedrop.app.data.source.newHttpClient
 import fr.freedrop.app.data.settingsDataStore
 import fr.freedrop.app.update.ApkInstaller
 import fr.freedrop.app.update.UpdateChecker
+import fr.freedrop.app.widget.GamesWidget
 import fr.freedrop.app.work.CheckWorker
 import fr.freedrop.app.work.GameChecker
 import fr.freedrop.app.work.Notifier
@@ -37,6 +38,7 @@ class FreeDropApp : Application(), SingletonImageLoader.Factory {
         container.appScope.launch {
             CheckWorker.schedule(this@FreeDropApp, container.settings.prefs.first().checkIntervalHours)
         }
+        GamesWidget.follow(this, container.appScope, container.repository.visibleGames)
     }
 
     /** Coil télécharge les images avec le même client HTTP que les sources. */

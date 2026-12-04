@@ -221,7 +221,7 @@ class SourcesTest {
         when (url) {
             EPIC_URL -> epicBody()
             GAMERPOWER_URL -> gamerPowerBody()
-            GAMERPOWER_ANDROID_URL, GAMERPOWER_LOOT_URL -> "[]"
+            GAMERPOWER_LOOT_URL -> "[]"
             STEAM_GAMES_URL, STEAM_DLC_URL -> STEAM_EMPTY
             else -> error("URL inattendue : $url")
         }

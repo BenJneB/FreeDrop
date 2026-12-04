@@ -142,6 +142,18 @@ class MigrationTest {
         assertEquals(listOf(true, false, false), log.map { it.allFailed })
     }
 
+    @Test
+    fun `version 6 - jeux Android (Google Play) supprimes, meme recuperes, les autres gardes`() {
+        createDatabase(6) {
+            insert(it, "gp:1", "Steam", claimed = true)
+            insert(it, "gp:2", "Google Play", claimed = true)
+            insert(it, "gp:3", "Autres boutiques", claimed = false)
+            it.execSQL("UPDATE games SET source = 'GAMERPOWER'")
+            it.execSQL("UPDATE games SET kind = 'ANDROID' WHERE id = 'gp:3'")
+        }
+        assertEquals(setOf("gp:1"), openWithApp().keys)
+    }
+
     private companion object {
         const val DB = "migration-test.db"
     }

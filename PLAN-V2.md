@@ -211,10 +211,30 @@ Un commit par jalon (fait par l'utilisateur).
   `openapi.yaml`, format du filtre `price` non vérifié) ; nouvelle étape de l'assistant (vue seulement à une
   première installation) ; rappel Prime Gaming réel. **Bonus OAuth non commencé** (à confirmer avec l'utilisateur).
 
-- [ ] **V7 — Widget d'écran d'accueil**
+- [x] **V7 — Widget d'écran d'accueil** (2026-12-04 ; reste : mise à jour après une vérification en arrière-plan)
   Widget redimensionnable : jeux en cours (titre, boutique, « encore 3 j »), toucher un jeu = page du jeu (Custom Tab),
   toucher l'en-tête = appli. Mis à jour après chaque vérification et chaque changement d'état d'un jeu.
   *Critère : le widget suit l'appli sans l'ouvrir, y compris après une vérification en arrière-plan.*
+  Fait (2026-12-04, branche v2.2) : Glance 1.2.0 (`widget/GamesWidget.kt`, `res/xml/games_widget_info.xml`),
+  « Jeux gratuits en cours » 3×2 redimensionnable : en-tête « FreeDrop · N jeux » (→ appli), une ligne par jeu pas
+  encore ajouté (titre, boutique en nom court, « encore 3 j ») ; **toucher un jeu = l'ajouter** (demandé le
+  2026-12-04) : page du jeu (Custom Tab) + jeu marqué récupéré, qui sort du widget (`WidgetClaimActivity`, activité
+  invisible ; « Annuler » dans l'historique) ; messages « Chargement… » / « Aucun jeu gratuit en ce moment. ». Mêmes jeux que l'accueil (boutiques et types suivis, ni
+  récupérés ni ignorés), sans le filtre de la barre du bas. Mises à jour : le widget suit la base tant que Glance
+  l'affiche ; `GamesWidget.follow` (lancé au démarrage du processus) le redessine à chaque changement des jeux
+  visibles (vérification, récupéré / ignoré depuis l'accueil, l'historique ou une notification, réglages) ;
+  `CheckWorker` le redessine aussi avant de rendre la main ; `updatePeriodMillis` = 1 h pour le temps restant.
+  `remainingText` déplacé dans `Formats.kt` (accueil et widget). Tests : `GamesWidgetTest`
+  (`glance-appwidget-testing`). Corrigé au passage : `MoreSourcesTest` instable (liste d'en-têtes remplie en
+  parallèle).
+  **Aussi en V7 (demandés le 2026-12-04)** : Google Play et le type « Jeux Android » retirés (liste GamerPower
+  Android plus lue ; base v7 : migration 6→7 qui supprime ces jeux, schéma inchangé) ; offres itch.io vérifiées sur
+  leur page (GamerPower annonçait « Lonely in the Winter » et « Ba Bị », payants) : écartées si un prix s'affiche,
+  gardées si promotion à 100 %, prix libre ou page illisible (`ItchCheck.kt`).
+  Testé sur le téléphone (widget posé par Claude, autorisé) : affichage, en-tête → appli, jeu → page Epic + récupéré
+  + widget mis à jour (14 → 13 jeux), « Déjà récupéré » dans l'appli → widget mis à jour, migration v7, itch.io
+  (seuls Rulebound et Dual Chroma restent). **Reste à vérifier** : mise à jour après une vérification en
+  arrière-plan (Worker), passage d'une heure (`updatePeriodMillis`).
 
 - [ ] **V8 — Finitions**
   README (`android/README.md`) : mise à jour intégrée, widget, journal, types de contenus ; captures d'écran ;

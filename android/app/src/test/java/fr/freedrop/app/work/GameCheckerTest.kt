@@ -9,7 +9,6 @@ import fr.freedrop.app.data.GameRepository
 import fr.freedrop.app.data.db.AppDatabase
 import fr.freedrop.app.data.db.CheckOrigin
 import fr.freedrop.app.data.db.GameEntity
-import fr.freedrop.app.data.source.GAMERPOWER_ANDROID_URL
 import fr.freedrop.app.data.source.GAMERPOWER_LOOT_URL
 import fr.freedrop.app.data.source.GAMERPOWER_URL
 import fr.freedrop.app.data.source.STEAM_DLC_URL
@@ -72,7 +71,6 @@ class GameCheckerTest {
         val sources = GameSources({ url, _ ->
             when (url) {
                 GAMERPOWER_URL -> gamerPowerJson()
-                GAMERPOWER_ANDROID_URL -> "[]"
                 GAMERPOWER_LOOT_URL -> lootJson
                 STEAM_GAMES_URL, STEAM_DLC_URL -> STEAM_EMPTY
                 else -> throw HttpStatusException(503) // Epic

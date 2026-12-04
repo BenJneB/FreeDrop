@@ -13,7 +13,7 @@ private val NOW = Instant.parse("2026-12-04T12:00:00Z")
 private fun fixture(name: String): String =
     requireNotNull(MoreSourcesTest::class.java.getResource("/$name")) { "fixture $name absente" }.readText()
 
-/** Sources ajoutées en V6 : Steam direct, IsThereAnyDeal, listes Android et DLC de GamerPower, dédoublonnage. */
+/** Sources ajoutées en V6 : Steam direct, IsThereAnyDeal, liste DLC de GamerPower, dédoublonnage, pages itch.io. */
 class MoreSourcesTest {
 
     // --- Steam ---
@@ -139,7 +139,7 @@ class MoreSourcesTest {
         assertEquals(Store.OTHER, itadStore(null))
     }
 
-    // --- GamerPower : petites boutiques, Android, DLC ---
+    // --- GamerPower : petites boutiques, DLC ---
 
     private fun giveaway(id: Int, title: String, platforms: String, type: String = "Game") =
         """{"id":$id,"title":"$title","platforms":"$platforms","type":"$type","status":"Active",
@@ -178,22 +178,6 @@ class MoreSourcesTest {
         assertEquals("Jeu gratuit", cleanGamerPowerTitle(" Giveaway"))
         assertEquals("Jeu gratuit", cleanGamerPowerTitle(null))
         assertEquals("Full Steam", cleanGamerPowerTitle("Full Steam Giveaway")) // jeu : nom gardé
-    }
-
-    @Test
-    fun `gamerpower - liste android - jeux seulement, boutique Google Play`() {
-        val games = parseGamerPower(
-            list(
-                giveaway(1, "Hidden around the World (Mobile) Giveaway", "Android, iOS"),
-                giveaway(2, "Warframe Pack", "PC, Android, iOS", type = "DLC"),
-                giveaway(3, "GamerPower Mobile App", "Android", type = "Early Access"),
-            ),
-            Kind.ANDROID,
-        )
-        val game = games.single()
-        assertEquals("Hidden around the World", game.title)
-        assertEquals(Store.GOOGLE_PLAY, game.store)
-        assertEquals(Kind.ANDROID, game.kind)
     }
 
     @Test
@@ -239,11 +223,10 @@ class MoreSourcesTest {
 
     private fun http(itadFails: Boolean = false, headers: MutableList<Map<String, String>> = mutableListOf()): HttpGet =
         { url, h ->
-            headers += h
+            synchronized(headers) { headers += h } // les sources sont interrogées en parallèle
             when (url) {
                 EPIC_URL -> """{"data":{"Catalog":{"searchStore":{"elements":[]}}}}"""
                 GAMERPOWER_URL -> list(giveaway(1, "Doom Eternal (Steam) Giveaway", "PC, Steam"))
-                GAMERPOWER_ANDROID_URL -> "[]"
                 GAMERPOWER_LOOT_URL -> throw HttpStatusException(500)
                 STEAM_GAMES_URL -> steamBody(steamRow("App_9", "DOOM Eternal", "100"))
                 STEAM_DLC_URL -> STEAM_EMPTY
@@ -252,6 +235,38 @@ class MoreSourcesTest {
                 else -> error("URL inattendue : $url")
             }
         }
+
+    @Test
+    fun `itch io - page avec un prix ecartee, promotion a 100 % ou prix libre gardee`() {
+        assertEquals(true, itchPageIsFree("""<div class="sale_rate">100%</span> Off"""))
+        assertEquals(true, itchPageIsFree("""<div class="buy_message"><span class="sub">Name your own price</span>"""))
+        assertEquals(false, itchPageIsFree("""<div class="buy_message"><span itemprop="price" class="dollars">$3.00 USD"""))
+        assertEquals(false, itchPageIsFree("""<span class="sale_rate">50%</span><span itemprop="price">$1.50"""))
+        assertEquals(null, itchPageIsFree("<html>Page introuvable</html>"))
+    }
+
+    @Test
+    fun `itch io - offre payante retiree, page injoignable ou offerte gardee`() {
+        val http: HttpGet = { url, _ ->
+            when (url) {
+                EPIC_URL -> """{"data":{"Catalog":{"searchStore":{"elements":[]}}}}"""
+                GAMERPOWER_URL -> list(
+                    giveaway(1, "Payant (itch.io) Giveaway", "PC, Itch.io"),
+                    giveaway(2, "Offert (itch.io) Giveaway", "PC, Itch.io"),
+                    giveaway(3, "Injoignable (itch.io) Giveaway", "PC, Itch.io"),
+                )
+                GAMERPOWER_LOOT_URL -> "[]"
+                STEAM_GAMES_URL, STEAM_DLC_URL -> STEAM_EMPTY
+                "https://example.com/1" -> """<span itemprop="price">$3.00 USD</span>"""
+                "https://example.com/2" -> """<span class="sale_rate">100%</span>"""
+                "https://example.com/3" -> throw HttpStatusException(503)
+                else -> error("URL inattendue : $url")
+            }
+        }
+        val result = runBlocking { GameSources(http).fetchAll(NOW) }
+        assertEquals(listOf("Offert", "Injoignable"), result.games.map { it.title })
+        assertTrue(result.errors.isEmpty())
+    }
 
     @Test
     fun `une liste gamerpower en panne met toute la source en panne`() {

@@ -30,7 +30,6 @@ internal fun itadStore(name: String?): Store {
         "ubisoft" in shop -> Store.UBISOFT
         "itch" in shop -> Store.ITCH
         "indiegala" in shop -> Store.INDIEGALA
-        "google play" in shop -> Store.GOOGLE_PLAY
         else -> Store.OTHER
     }
 }

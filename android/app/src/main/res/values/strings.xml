@@ -73,8 +73,6 @@
     <string name="store_signup">Créer un compte %s</string>
     <string name="settings_kinds">Types de contenus</string>
     <string name="kind_game">Jeux PC</string>
-    <string name="kind_android">Jeux Android</string>
-    <string name="kind_android_help">Applis et jeux payants offerts sur le Play Store.</string>
     <string name="kind_dlc">DLC et objets</string>
     <string name="kind_dlc_help">Extensions, packs et objets de jeux (souvent des jeux free-to-play) : nombreux.</string>
     <string name="settings_kinds_help">Cocher un type n\'annonce pas ses offres déjà en cours : elles s\'affichent seulement sur l\'accueil.</string>
@@ -132,7 +130,7 @@
     <string name="onboarding_next">Suivant</string>
     <string name="onboarding_finish">Commencer</string>
     <string name="onboarding_notif_title">Être prévenu des jeux gratuits</string>
-    <string name="onboarding_notif_text">FreeDrop vérifie plusieurs fois par jour les jeux offerts (Epic, Steam, GOG, Amazon Prime, Ubisoft, et en option itch.io, IndieGala, jeux Android, DLC) et vous envoie une notification pour chaque nouveau jeu.</string>
+    <string name="onboarding_notif_text">FreeDrop vérifie plusieurs fois par jour les jeux offerts (Epic, Steam, GOG, Amazon Prime, Ubisoft, et en option itch.io, IndieGala, DLC) et vous envoie une notification pour chaque nouveau jeu.</string>
     <string name="onboarding_background_title">Empêcher le téléphone de couper FreeDrop</string>
     <string name="onboarding_background_text">Les téléphones Xiaomi arrêtent les applis en arrière-plan pour économiser la batterie. Sans ces réglages, les vérifications n\'ont pas lieu et aucune notification n\'arrive.</string>
     <string name="onboarding_accounts_title">Se connecter une fois dans Chrome</string>
@@ -191,7 +189,6 @@
 
     <!-- Plus de jeux et de sources (V6) -->
     <string name="badge_drm_free">DRM-Free</string>
-    <string name="kind_badge_android">Android</string>
     <string name="kind_badge_dlc">DLC</string>
     <string name="shortcuts_other">Autres</string>
     <string name="bar_stores_title">Boutons de la barre</string>
@@ -199,4 +196,16 @@
     <string name="filter_empty">Aucun jeu gratuit sur %s en ce moment.</string>
     <string name="notif_prime_title">Jeux Prime Gaming du mois</string>
     <string name="notif_prime_text">Touchez pour voir les jeux offerts aux abonnés Prime.</string>
+
+    <!-- Widget d'écran d'accueil (V7) -->
+    <string name="widget_label">Jeux gratuits en cours</string>
+    <string name="widget_description">Les jeux gratuits pas encore ajoutés et le temps qu\'il leur reste. Toucher un jeu ouvre sa page pour l\'ajouter.</string>
+    <string name="widget_loading">Chargement…</string>
+    <string name="widget_empty">Aucun jeu gratuit en ce moment.</string>
+    <string name="widget_game_details">%1$s · %2$s</string>
+    <plurals name="widget_count">
+        <item quantity="one">%d jeu</item>
+        <item quantity="many">%d jeux</item>
+        <item quantity="other">%d jeux</item>
+    </plurals>
 </resources>

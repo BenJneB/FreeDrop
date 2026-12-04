@@ -38,16 +38,15 @@ internal fun cleanGamerPowerTitle(title: String?, kind: Kind = Kind.GAME): Strin
 
 /**
  * Lit une liste de GamerPower (même logique que `gamerpower_games()` de free_games.py) : offres actives seulement,
- * Epic écarté (voir [storeOf]). [kind] : type des offres de cette liste (jeux PC, jeux Android, DLC et objets).
+ * Epic écarté (voir [storeOf]). [kind] : type des offres de cette liste (jeux PC, ou DLC et objets).
  * Les offres d'une boutique non reconnue sont gardées sous [Store.OTHER] (décochée par défaut).
  */
 internal fun parseGamerPower(body: String, kind: Kind = Kind.GAME): List<Game> =
     SourceJson.decodeFromString<List<GamerPowerGiveaway>>(body).mapNotNull { g ->
         if (g.status != "Active") return@mapNotNull null
         // La liste Android contient aussi des bonus de jeux multiplateformes : seuls les jeux sont des « jeux Android ».
-        if (kind == Kind.ANDROID && !g.type.equals("Game", ignoreCase = true)) return@mapNotNull null
         val id = g.id ?: return@mapNotNull null // sans id, deux offres s'écraseraient en base (`gp:null`)
-        val store = (if (kind == Kind.ANDROID) Store.GOOGLE_PLAY else storeOf(g)) ?: return@mapNotNull null
+        val store = storeOf(g) ?: return@mapNotNull null
         val url = g.openGiveawayUrl?.takeIf(String::isNotBlank)
             ?: g.gamerpowerUrl?.takeIf(String::isNotBlank)
             ?: return@mapNotNull null

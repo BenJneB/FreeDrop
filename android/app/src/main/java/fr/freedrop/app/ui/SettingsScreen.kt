@@ -211,7 +211,6 @@ private fun Kinds(prefs: UserPrefs, onChange: (Kind, Boolean) -> Unit) {
     for (kind in Kind.entries) {
         val (label, help) = when (kind) {
             Kind.GAME -> R.string.kind_game to null
-            Kind.ANDROID -> R.string.kind_android to R.string.kind_android_help
             Kind.DLC -> R.string.kind_dlc to R.string.kind_dlc_help
         }
         CheckRow(stringResource(label), kind in prefs.kinds, { onChange(kind, it) }, help = help?.let { stringResource(it) })

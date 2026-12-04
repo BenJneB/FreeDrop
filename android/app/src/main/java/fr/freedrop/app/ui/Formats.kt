@@ -30,6 +30,17 @@ fun formatMoney(cents: Long, currency: String): String {
     return format.format(cents / 100.0)
 }
 
+/** « encore 3 j », « encore 5 h », « se termine bientôt », ou « date de fin inconnue » (accueil et widget). */
+fun remainingText(res: Resources, endsAt: Instant?, now: Instant): String {
+    if (endsAt == null) return res.getString(R.string.ends_unknown)
+    val left = Duration.between(now, endsAt)
+    return when {
+        left.toDays() >= 1 -> res.getString(R.string.ends_in_days, left.toDays())
+        left.toHours() >= 1 -> res.getString(R.string.ends_in_hours, left.toHours())
+        else -> res.getString(R.string.ends_soon)
+    }
+}
+
 /** « à l'instant », « il y a 12 min », « il y a 3 h », « il y a 2 j ». */
 @Composable
 fun agoText(then: Instant, now: Instant): String {
