@@ -5,20 +5,26 @@ package fr.freedrop.app.data.source
  * [label] est affiché, mais sert aussi de valeur enregistrée (colonne `store` de la base, boutiques cochées ou
  * décochées dans les réglages) : ne jamais le modifier pour une boutique existante.
  * [small] : « petite » boutique (V6), décochée par défaut ; [signupUrl] : page « Créer un compte » montrée dans
- * l'assistant et les Réglages (null : pas de compte à créer).
+ * l'assistant et les Réglages (null : pas de compte à créer) ; [shortLabel] : nom court des boutons de filtre de
+ * l'accueil.
  */
-enum class Store(val label: String, val small: Boolean = false, val signupUrl: String? = null) {
-    EPIC("Epic Games Store"),
+enum class Store(
+    val label: String,
+    val small: Boolean = false,
+    val signupUrl: String? = null,
+    val shortLabel: String = label,
+) {
+    EPIC("Epic Games Store", shortLabel = "Epic"),
     STEAM("Steam"),
     GOG("GOG"),
-    AMAZON("Amazon Prime (Luna)"),
+    AMAZON("Amazon Prime (Luna)", shortLabel = "Prime"),
     UBISOFT("Ubisoft"),
     /** Jeux Android (type « Jeux Android », V6) : surtout des applis payantes offertes sur le Play Store. */
-    GOOGLE_PLAY("Google Play"),
+    GOOGLE_PLAY("Google Play", shortLabel = "Play"),
     ITCH("itch.io", small = true, signupUrl = "https://itch.io/register"),
     INDIEGALA("IndieGala", small = true, signupUrl = "https://www.indiegala.com/login"),
     /** Offre d'une boutique non reconnue (souvent DRM-Free : page de l'éditeur, Stove…). */
-    OTHER("Autres boutiques", small = true),
+    OTHER("Autres boutiques", small = true, shortLabel = "Divers"),
     ;
 
     /** Suivie tant que l'utilisateur n'a rien choisi : toutes, sauf les petites boutiques. */

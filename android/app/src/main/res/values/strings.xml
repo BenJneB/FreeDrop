@@ -193,9 +193,10 @@
     <string name="badge_drm_free">DRM-Free</string>
     <string name="kind_badge_android">Android</string>
     <string name="kind_badge_dlc">DLC</string>
-    <string name="shortcuts_title">Ailleurs (non surveillé par FreeDrop)</string>
-    <string name="shortcut_prime_gaming">Voir les jeux Prime Gaming</string>
-    <string name="shortcut_humble">Humble Bundle</string>
+    <string name="shortcuts_other">Autres</string>
+    <string name="bar_stores_title">Boutons de la barre</string>
+    <string name="bar_stores_help">Choisissez jusqu\'à %d boutiques : toucher leur bouton n\'affiche que leurs jeux.</string>
+    <string name="filter_empty">Aucun jeu gratuit sur %s en ce moment.</string>
     <string name="notif_prime_title">Jeux Prime Gaming du mois</string>
     <string name="notif_prime_text">Touchez pour voir les jeux offerts aux abonnés Prime.</string>
 </resources>

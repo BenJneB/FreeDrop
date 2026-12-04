@@ -10,6 +10,8 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import fr.freedrop.app.R
 import fr.freedrop.app.appContainer
 import fr.freedrop.app.data.AppSettings
+import fr.freedrop.app.data.DEFAULT_BAR_STORES
+import fr.freedrop.app.data.source.Store
 import fr.freedrop.app.data.GameRepository
 import fr.freedrop.app.data.db.CheckOrigin
 import fr.freedrop.app.data.db.GameEntity
@@ -87,6 +89,12 @@ class HomeViewModel(
             if (shouldCheckOnOpen(settings.checkTimes.first().any, Instant.now())) check(CheckOrigin.OPEN)
         }
     }
+
+    /** Boutiques des boutons de filtre de la barre du bas. */
+    val barStores: StateFlow<List<Store>> =
+        settings.barStores.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DEFAULT_BAR_STORES)
+
+    fun setBarStores(stores: List<Store>) = viewModelScope.launch { settings.setBarStores(stores) }
 
     /** L'utilisateur tire l'écran vers le bas. */
     fun refresh() = check(CheckOrigin.PULL)

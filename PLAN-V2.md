@@ -171,9 +171,11 @@ Un commit par jalon (fait par l'utilisateur).
   - **Réglages › Sources** : liste des sources avec leur état (dernière réponse, erreur), champ de la clé IsThereAnyDeal.
   - **Types de contenus** : Jeux PC (activé), Jeux Android (désactivé : GamerPower `platform=android`, Epic mobile si
     une source existe), DLC et objets (désactivé : GamerPower `type=loot`, Steam et IsThereAnyDeal type DLC).
-  - **Raccourcis de boutiques** (demandé le 2026-12-04) : rangée de boutons en bas de l'accueil vers la page des jeux
-    gratuits des boutiques **que l'appli ne surveille pas** (Custom Tab). Pas de bouton pour une boutique déjà couverte
-    par une source (Epic, Steam…) : il montrerait la même chose que l'accueil.
+  - **Filtre par boutique** (demandé le 2026-12-04) : barre toujours visible en bas de l'accueil « Epic · Prime ·
+    Ubisoft · Autres » ; toucher une boutique n'affiche que ses jeux (encore une fois : tous), « Autres » ouvre l'écran
+    « Boutons de la barre » : toutes les boutiques, jusqu'à 3 cochées, qui remplacent Epic / Prime / Ubisoft (choix
+    mémorisé). *(Corrigé le 2026-12-04 : d'abord compris comme des liens vers les pages des boutiques, puis « Autres »
+    comme un menu des boutiques présentes.)*
   - **Prime Gaming** : pas de source possible sans compte ; c'est le premier raccourci de la rangée ci-dessus
     (« Voir les jeux Prime Gaming »), avec rappel mensuel facultatif.
   - **Choix des boutiques dans l'assistant** (demandé le 2026-12-04) : nouvelle étape « Quelles boutiques suivez-vous ? »
@@ -199,10 +201,11 @@ Un commit par jalon (fait par l'utilisateur).
   vide si `CI=true`, remplaçable dans Réglages › Sources. Réglages : petites boutiques + « Créer un compte », Types
   de contenus, Sources (dernière réponse / panne, clé, « Données IsThereAnyDeal »), rappel mensuel Prime Gaming
   (désactivé par défaut, 1ʳᵉ vérification du mois). Assistant : étape « Quelles boutiques suivez-vous ? » (4 étapes)
-  et liens « Créer un compte ». Accueil : badges DRM-Free / Android / DLC, raccourcis Prime Gaming et Humble Bundle.
+  et liens « Créer un compte ». Accueil : badges DRM-Free / Android / DLC, barre de filtres fixe (Epic / Prime / Ubisoft par défaut, noms courts) + « Autres » pour choisir ses 3 boutons
+  (DataStore `bar_stores`).
   Tests : `MoreSourcesTest` (Steam réel, ITAD d'après la spéc, GamerPower, dédoublonnage, clé en en-tête),
-  `MergeFetchTest`, `UserPrefsTest`, `AppSettingsTest`, `GameCheckerTest` (type non coché, rappel Prime),
-  `MigrationTest` (v5). Testé sur le téléphone (APK dev) : migration, accueil, raccourcis, Réglages, itch.io et
+  `MergeFetchTest`, `UserPrefsTest`, `AppSettingsTest` (boutons de la barre), `GameCheckerTest` (type non coché, rappel Prime),
+  `MigrationTest` (v5). Testé sur le téléphone (APK dev) : migration, accueil, filtres et choix des boutons, Réglages, itch.io et
   jeux Android cochés puis décochés.
   **Reste à vérifier** : IsThereAnyDeal avec une vraie clé (aucune clé disponible : parseurs écrits d'après
   `openapi.yaml`, format du filtre `price` non vérifié) ; nouvelle étape de l'assistant (vue seulement à une

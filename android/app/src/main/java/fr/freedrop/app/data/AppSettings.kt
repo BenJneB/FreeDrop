@@ -70,6 +70,10 @@ data class UserPrefs(
     fun showsInHistory(game: GameEntity): Boolean = game.claimed || shows(game)
 }
 
+/** Boutons de filtre de l'accueil par défaut, et leur nombre maximal (au-delà, la barre passe sur deux lignes). */
+val DEFAULT_BAR_STORES: List<Store> = listOf(Store.EPIC, Store.AMAZON, Store.UBISOFT)
+const val MAX_BAR_STORES = 3
+
 val DEFAULT_KINDS: Set<Kind> = Kind.entries.filterTo(HashSet()) { it.enabledByDefault }
 
 /** État d'une source pour Réglages › Sources : dernière réponse, et erreur si la dernière tentative a échoué. */
@@ -127,6 +131,17 @@ class AppSettings(private val store: DataStore<Preferences>) {
 
     suspend fun setPrimeRemindedMonth(month: String) {
         store.edit { it[PRIME_REMINDED_MONTH] = month }
+    }
+
+    /** Boutiques des boutons de filtre de l'accueil, dans l'ordre choisi (au plus [MAX_BAR_STORES]). */
+    val barStores: Flow<List<Store>> = data.map { prefs ->
+        prefs[BAR_STORES]?.split(',')?.mapNotNull { name -> Store.entries.find { it.name == name } }
+            ?.distinct()?.take(MAX_BAR_STORES)
+            ?: DEFAULT_BAR_STORES
+    }.distinctUntilChanged()
+
+    suspend fun setBarStores(stores: List<Store>) {
+        store.edit { it[BAR_STORES] = stores.take(MAX_BAR_STORES).joinToString(",") { s -> s.name } }
     }
 
     /** Clé IsThereAnyDeal saisie dans Réglages › Sources (prioritaire sur celle du build), null si aucune. */
@@ -200,6 +215,7 @@ class AppSettings(private val store: DataStore<Preferences>) {
         val PRIME_REMINDER = booleanPreferencesKey("prime_reminder")
         val PRIME_REMINDED_MONTH = stringPreferencesKey("prime_reminded_month")
         val ITAD_KEY = stringPreferencesKey("itad_api_key")
+        val BAR_STORES = stringPreferencesKey("bar_stores")
 
         fun lastAnswerKey(source: Source) = longPreferencesKey("source_answer_${source.name}")
         fun lastErrorKey(source: Source) = stringPreferencesKey("source_error_${source.name}")

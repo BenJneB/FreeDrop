@@ -2,6 +2,7 @@ package fr.freedrop.app.ui
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -9,12 +10,17 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -44,6 +50,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
@@ -58,6 +66,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import fr.freedrop.app.R
+import fr.freedrop.app.data.MAX_BAR_STORES
 import fr.freedrop.app.data.db.GameEntity
 import fr.freedrop.app.data.source.Kind
 import fr.freedrop.app.data.source.Store
@@ -73,6 +82,13 @@ fun HomeScreen(
     viewModel: HomeViewModel = viewModel(factory = HomeViewModel.Factory),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // Boutique choisie dans la barre du bas (null : toutes).
+    var filter by rememberSaveable { mutableStateOf<Store?>(null) }
+    val barStores by viewModel.barStores.collectAsStateWithLifecycle()
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    // Boutique retirée de la barre : son filtre n'a plus de bouton pour être enlevé.
+    if (filter != null && filter !in barStores) filter = null
+    if (choosing) BarStoresSheet(barStores, onChange = viewModel::setBarStores, onDismiss = { choosing = false })
     val snackbar = remember { SnackbarHostState() }
     val undoLabel = stringResource(R.string.undo)
     LaunchedEffect(viewModel) {
@@ -90,13 +106,14 @@ fun HomeScreen(
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
+        bottomBar = { StoreFilterBar(barStores, filter, onSelect = { filter = it }, onChoose = { choosing = true }) },
     ) { padding ->
         PullToRefreshBox(
             isRefreshing = state.refreshing,
             onRefresh = viewModel::refresh,
             modifier = Modifier.fillMaxSize().padding(padding),
         ) {
-            GameList(state, onClaimed = viewModel::markClaimed, onDismiss = viewModel::dismiss)
+            GameList(state.filteredBy(filter), filter, onClaimed = viewModel::markClaimed, onDismiss = viewModel::dismiss)
         }
     }
 }
@@ -108,11 +125,11 @@ fun HomeScreen(
 private val CompactPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
 
 /**
- * Jeux en cours, jeux à venir, puis les raccourcis vers les boutiques non surveillées. Liste vide : un message à la
+ * Jeux en cours, puis jeux à venir. Liste vide : un message à la
  * place des jeux (la liste reste défilable, pour que « tirer pour rafraîchir » marche aussi).
  */
 @Composable
-private fun GameList(state: HomeState, onClaimed: (GameEntity) -> Unit, onDismiss: (GameEntity) -> Unit) {
+private fun GameList(state: HomeState, filter: Store?, onClaimed: (GameEntity) -> Unit, onDismiss: (GameEntity) -> Unit) {
     val context = LocalContext.current
     val (current, upcoming, now) = Triple(state.current, state.upcoming, state.now)
     LazyColumn(
@@ -123,7 +140,11 @@ private fun GameList(state: HomeState, onClaimed: (GameEntity) -> Unit, onDismis
         if (state.loaded && current.isEmpty() && upcoming.isEmpty()) {
             item(key = "empty") {
                 Text(
-                    stringResource(if (state.refreshing) R.string.home_loading else R.string.home_empty),
+                    when {
+                        state.refreshing -> stringResource(R.string.home_loading)
+                        filter != null -> stringResource(R.string.filter_empty, filter.label)
+                        else -> stringResource(R.string.home_empty)
+                    },
                     style = MaterialTheme.typography.bodyLarge,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().padding(vertical = 96.dp),
@@ -159,20 +180,63 @@ private fun GameList(state: HomeState, onClaimed: (GameEntity) -> Unit, onDismis
                 }
             }
         }
-        if (state.loaded) item(key = "shortcuts") { Shortcuts() }
     }
 }
 
-/** Rangée de boutons vers les boutiques que l'appli ne surveille pas (Prime Gaming d'abord). */
+/**
+ * Barre toujours visible en bas de l'accueil : un bouton de filtre par boutique choisie (Epic, Prime, Ubisoft par
+ * défaut ; toucher le filtre actif l'enlève), puis « Autres » qui ouvre le choix de ces boutiques.
+ */
 @Composable
-private fun Shortcuts() {
-    val context = LocalContext.current
-    Column(modifier = Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        HelpText(stringResource(R.string.shortcuts_title))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (shortcut in STORE_SHORTCUTS) {
-                OutlinedButton(onClick = { openInBrowser(context, shortcut.url) }, contentPadding = CompactPadding) {
-                    Text(stringResource(shortcut.label))
+private fun StoreFilterBar(stores: List<Store>, selected: Store?, onSelect: (Store?) -> Unit, onChoose: () -> Unit) {
+    Surface(tonalElevation = 3.dp) {
+        Row(
+            modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        ) {
+            for (store in stores) {
+                FilterChip(
+                    selected = selected == store,
+                    onClick = { onSelect(store.takeIf { it != selected }) },
+                    label = { Text(store.shortLabel, maxLines = 1) },
+                )
+            }
+            AssistChip(onClick = onChoose, label = { Text(stringResource(R.string.shortcuts_other)) })
+        }
+    }
+}
+
+/** Panneau « Boutons de la barre » : cocher jusqu'à [MAX_BAR_STORES] boutiques, dans l'ordre des coches. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BarStoresSheet(stores: List<Store>, onChange: (List<Store>) -> Unit, onDismiss: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(modifier = Modifier.navigationBarsPadding().padding(bottom = 16.dp)) {
+            Text(
+                stringResource(R.string.bar_stores_title),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(horizontal = 24.dp),
+            )
+            HelpText(
+                stringResource(R.string.bar_stores_help, MAX_BAR_STORES),
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+            )
+            for (store in Store.entries) {
+                val checked = store in stores
+                val enabled = checked || stores.size < MAX_BAR_STORES
+                Row(
+                    modifier = Modifier.fillMaxWidth()
+                        .toggleable(
+                            value = checked,
+                            enabled = enabled,
+                            role = Role.Checkbox,
+                            onValueChange = { onChange(if (it) stores + store else stores - store) },
+                        )
+                        .padding(horizontal = 24.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(store.label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                    Checkbox(checked = checked, onCheckedChange = null, enabled = enabled)
                 }
             }
         }
