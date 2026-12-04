@@ -1,5 +1,8 @@
 package fr.freedrop.app.data
 
+import fr.freedrop.app.data.db.CheckLogDao
+import fr.freedrop.app.data.db.CheckLogEntry
+import fr.freedrop.app.data.db.CheckOrigin
 import fr.freedrop.app.data.db.GameDao
 import fr.freedrop.app.data.db.GameEntity
 import fr.freedrop.app.data.db.isExpired
@@ -25,6 +28,7 @@ val REMIND_BEFORE: Duration = Duration.ofHours(24)
 class GameRepository(
     private val dao: GameDao,
     private val sources: GameSources,
+    private val log: CheckLogDao,
     /** Réglages : seuls les jeux des boutiques suivies sont montrés. */
     private val prefs: Flow<UserPrefs>,
     private val clock: () -> Instant = Instant::now,
@@ -40,13 +44,24 @@ class GameRepository(
     val allGames: Flow<List<GameEntity>> =
         combine(dao.observeAll(), prefs) { games, prefs -> games.filter(prefs::showsInHistory) }
 
-    /** Interroge les sources et met la base à jour. Renvoie les erreurs des sources en panne (vide si tout va bien). */
-    suspend fun refresh(): Map<Source, SourceError> = withContext(Dispatchers.IO) {
+    /** Interroge les sources et met la base à jour. Renvoie les sources en panne et le nombre de jeux nouveaux en base. */
+    suspend fun refresh(): RefreshResult = withContext(Dispatchers.IO) {
         val now = clock()
         val result = sources.fetchAll(now)
-        dao.mergeAndPurge(purgeBefore = now - PURGE_AFTER) { existing -> mergeFetch(existing, result, now) }
-        result.errors
+        var newGames = 0
+        dao.mergeAndPurge(purgeBefore = now - PURGE_AFTER) { existing ->
+            newGames = countNew(existing, result)
+            mergeFetch(existing, result, now)
+        }
+        RefreshResult(result.errors, newGames)
     }
+
+    /** Vérifications récentes (écran « Journal »), de la plus récente à la plus ancienne. */
+    val checkLog: Flow<List<CheckLogEntry>> = log.observeAll()
+
+    /** Note une vérification dans le journal (les plus anciennes au-delà de 50 sont supprimées). */
+    suspend fun logCheck(origin: CheckOrigin, refresh: RefreshResult) =
+        log.record(CheckLogEntry(at = clock(), origin = origin, errors = refresh.errors, newGames = refresh.newGames))
 
     /** Jeux en cours jamais notifiés, de toutes les boutiques (ceux des boutiques non suivies sont marqués sans notification). */
     suspend fun gamesToNotify(): List<GameEntity> = selectToNotify(dao.getNotNotified(), clock())
@@ -62,6 +77,15 @@ class GameRepository(
     suspend fun setClaimed(id: String, claimed: Boolean) = dao.setClaimed(id, claimed)
 
     suspend fun setDismissed(id: String, dismissed: Boolean) = dao.setDismissed(id, dismissed)
+}
+
+/** Résultat de [GameRepository.refresh] : erreur de chaque source en panne (vide si tout va bien), jeux nouveaux en base. */
+data class RefreshResult(val errors: Map<Source, SourceError>, val newGames: Int)
+
+/** Jeux reçus (en cours et à venir) qui n'étaient pas encore en base. */
+internal fun countNew(existing: List<GameEntity>, result: FetchResult): Int {
+    val known = existing.mapTo(HashSet()) { it.id }
+    return (result.games + result.upcoming).map { it.id }.distinct().count { it !in known }
 }
 
 /** Parmi des jeux jamais notifiés, ceux à notifier maintenant : en cours (un jeu à venir le sera quand il démarre). */

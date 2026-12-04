@@ -132,4 +132,22 @@
     <string name="open_app_settings">Ouvrir les paramètres de l\'appli</string>
     <string name="step_lock_title">3. Facultatif : verrouiller l\'appli</string>
     <string name="step_lock_text">Dans les applis récentes, appuyez longuement sur FreeDrop et touchez le cadenas : MIUI ne la fermera plus en libérant la mémoire.</string>
+
+    <!-- Journal des vérifications (V4) -->
+    <string name="journal_title">Journal des vérifications</string>
+    <string name="journal_open">Voir le journal des vérifications</string>
+    <string name="journal_empty">Aucune vérification enregistrée pour l\'instant.</string>
+    <string name="journal_help">Les %d dernières vérifications, de la plus récente à la plus ancienne. Si aucune ligne « En arrière-plan » n\'apparaît pendant la nuit, le téléphone bloque les vérifications : refaites les réglages de l\'écran Fiabilité.</string>
+    <string name="journal_origin_open">Ouverture de l\'appli</string>
+    <string name="journal_origin_pull">Actualisation (tirer vers le bas)</string>
+    <string name="journal_origin_background">En arrière-plan</string>
+    <string name="journal_origin_button">Bouton « Vérifier maintenant »</string>
+    <string name="journal_no_new_games">Aucun nouveau jeu</string>
+    <plurals name="journal_new_games">
+        <item quantity="one">%d nouveau jeu</item>
+        <item quantity="many">%d nouveaux jeux</item>
+        <item quantity="other">%d nouveaux jeux</item>
+    </plurals>
+    <string name="journal_all_failed">Échec : aucune source n\'a répondu</string>
+    <string name="journal_errors">En panne : %s</string>
 </resources>

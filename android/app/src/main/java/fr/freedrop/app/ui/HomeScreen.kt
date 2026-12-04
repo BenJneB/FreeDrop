@@ -97,6 +97,12 @@ fun HomeScreen(
     }
 }
 
+/**
+ * Marges des boutons d'une carte, plus serrées que celles de Material (24 dp) : « Récupérer », « Déjà récupéré » et
+ * « Ignorer » tiennent sur une ligne d'un téléphone courant (avec une grande police, ils passent à la ligne).
+ */
+private val CompactPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+
 @Composable
 private fun GameList(
     current: List<GameEntity>,
@@ -113,9 +119,15 @@ private fun GameList(
     ) {
         items(current, key = { it.id }) { game ->
             GameCard(game, subtitle = remainingText(game.endsAt, now)) {
-                Button(onClick = { openInBrowser(context, game.url) }) { Text(stringResource(R.string.action_claim)) }
-                OutlinedButton(onClick = { onClaimed(game) }) { Text(stringResource(R.string.action_claimed)) }
-                TextButton(onClick = { onDismiss(game) }) { Text(stringResource(R.string.action_dismiss)) }
+                Button(onClick = { openInBrowser(context, game.url) }, contentPadding = CompactPadding) {
+                    Text(stringResource(R.string.action_claim))
+                }
+                OutlinedButton(onClick = { onClaimed(game) }, contentPadding = CompactPadding) {
+                    Text(stringResource(R.string.action_claimed))
+                }
+                TextButton(onClick = { onDismiss(game) }, contentPadding = CompactPadding) {
+                    Text(stringResource(R.string.action_dismiss))
+                }
             }
         }
         if (upcoming.isNotEmpty()) {

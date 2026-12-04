@@ -7,15 +7,19 @@ import androidx.test.core.app.ApplicationProvider
 import fr.freedrop.app.data.AppSettings
 import fr.freedrop.app.data.GameRepository
 import fr.freedrop.app.data.db.AppDatabase
+import fr.freedrop.app.data.db.CheckOrigin
 import fr.freedrop.app.data.db.GameEntity
 import fr.freedrop.app.data.source.GAMERPOWER_URL
 import fr.freedrop.app.data.source.GameSources
 import fr.freedrop.app.data.source.HttpStatusException
+import fr.freedrop.app.data.source.Source
+import fr.freedrop.app.data.source.SourceError
 import fr.freedrop.app.data.source.Store
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -58,7 +62,7 @@ class GameCheckerTest {
     private val notifier = FakeNotifier()
     private val checker by lazy {
         val sources = GameSources { url -> if (url == GAMERPOWER_URL) gamerPowerJson() else throw HttpStatusException(503) }
-        val repository = GameRepository(db.gameDao(), sources, settings.prefs, clock)
+        val repository = GameRepository(db.gameDao(), sources, db.checkLogDao(), settings.prefs, clock)
         GameChecker(repository, notifier, settings, clock)
     }
 
@@ -78,7 +82,9 @@ class GameCheckerTest {
     /** Une vérification a déjà eu lieu : la suivante n'est plus la toute première (silencieuse). */
     private fun notFirstCheck() = runBlocking { settings.recordCheck(now - Duration.ofDays(1), background = false) }
 
-    private fun check() = runBlocking { checker.check() }
+    private fun check(origin: CheckOrigin = CheckOrigin.PULL) = runBlocking { checker.check(origin) }
+
+    private fun journal() = runBlocking { db.checkLogDao().observeAll().first() }
 
     private fun stored(): Map<String, GameEntity> = runBlocking { db.gameDao().getAll().associateBy { it.title } }
 
@@ -172,6 +178,23 @@ class GameCheckerTest {
         notifier.allowed = true
         checker.notifyPending()
         assertEquals(listOf("Jeu A" to false), notifier.shown)
+    }
+
+    @Test
+    fun `journal - origine, source en panne et nouveaux jeux de chaque verification`() {
+        notFirstCheck()
+        offers = mapOf("Jeu A" to ("Steam" to null), "Jeu B" to ("GOG" to null))
+        check(CheckOrigin.BACKGROUND)
+        now += Duration.ofHours(1)
+        offers = offers + ("Jeu C" to ("Steam" to null))
+        check(CheckOrigin.OPEN)
+        check(CheckOrigin.BUTTON)
+
+        val entries = journal() // du plus récent au plus ancien
+        assertEquals(listOf(CheckOrigin.BUTTON, CheckOrigin.OPEN, CheckOrigin.BACKGROUND), entries.map { it.origin })
+        assertEquals(listOf(0, 1, 2), entries.map { it.newGames })
+        assertEquals(now, entries.first().at)
+        assertTrue(entries.all { it.errors == mapOf(Source.EPIC to SourceError.Http(503)) })
     }
 
     /** Note les notifications affichées : (titre, rappel). [failAfter] : échoue après ce nombre d'affichages. */

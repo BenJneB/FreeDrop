@@ -13,6 +13,7 @@ import fr.freedrop.app.R
 import fr.freedrop.app.appContainer
 import fr.freedrop.app.data.AppSettings
 import fr.freedrop.app.data.UserPrefs
+import fr.freedrop.app.data.db.CheckOrigin
 import fr.freedrop.app.data.source.Store
 import fr.freedrop.app.update.ApkInstaller
 import fr.freedrop.app.update.AvailableUpdate
@@ -69,7 +70,7 @@ class SettingsViewModel(
     }
 
     fun checkNow() = launchCheck(
-        app, checker, _checking,
+        app, checker, CheckOrigin.BUTTON, _checking,
         done = R.string.check_done, partial = R.string.check_partial, failed = R.string.check_failed,
     ) { messageChannel.send(it) }
 

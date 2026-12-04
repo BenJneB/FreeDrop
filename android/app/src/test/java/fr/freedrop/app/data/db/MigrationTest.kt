@@ -8,6 +8,7 @@ import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.core.app.ApplicationProvider
 import fr.freedrop.app.data.source.Source
 import fr.freedrop.app.data.source.Store
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -90,6 +91,18 @@ class MigrationTest {
         assertEquals(Source.GAMERPOWER, game.source)
         assertEquals(Store.STEAM, game.store)
         assertTrue(game.reminded)
+    }
+
+    @Test
+    fun `version 3 - jeux gardes, journal vide`() {
+        createDatabase(3) {
+            insert(it, "gp:1", "Steam", claimed = true)
+            it.execSQL("UPDATE games SET source = 'GAMERPOWER'")
+        }
+        val game = openWithApp().getValue("gp:1")
+        assertTrue(game.claimed)
+        assertEquals(Source.GAMERPOWER, game.source)
+        assertEquals(0, runBlocking { room!!.checkLogDao().observeAll().first() }.size)
     }
 
     private companion object {

@@ -116,11 +116,19 @@ Un commit par jalon (fait par l'utilisateur).
   **Reste à vérifier** : le parcours complet demande une Release publiée sur `main` (`releases/latest` ignore les
   pré-versions ; il n'y a aujourd'hui que des `0.1.N` en pré-version) et une version N installée signée par la CI.
 
-- [ ] **V4 — Journal des vérifications**
+- [x] **V4 — Journal des vérifications** (2026-12-04 ; reste : le critère, après une nuit)
   Écran « Journal » (depuis Fiabilité) : 50 dernières vérifications avec heure, origine (ouverture, tirer, arrière-plan,
   bouton), sources en erreur et nombre de nouveaux jeux. Sert à voir si MIUI bloque le Worker. Une ouverture
   ignorée par l'anti-rafale (A8) n'est pas une vérification : rien n'est journalisé.
   *Critère : après une nuit, le journal montre (ou non) des vérifications en arrière-plan.*
+  Fait : table `check_log` (base v4, AutoMigration 3→4), `CheckLogDao.record` insère puis ne garde que les 50
+  dernières ; `CheckOrigin` (OPEN, PULL, BACKGROUND, BUTTON) passé à `GameChecker.check` ; erreurs stockées en texte
+  (`EPIC=http:503,GAMERPOWER=timeout`, valeur inconnue → ignorée ou `Unexpected`) ; nouveaux jeux = ids reçus absents
+  de la base avant la vérification. Écran `JournalScreen` (Fiabilité › « Voir le journal des vérifications »).
+  Tests : `CheckLogTest` (limite de 50, conversion des erreurs), `GameCheckerTest` (origine, panne, nouveaux jeux),
+  `MigrationTest` (v3). Testé sur le téléphone (APK dev) : tirer et « Vérifier maintenant » notés, ouverture sous
+  l'anti-rafale non notée, retours Journal → Fiabilité → Réglages.
+  **Reste à vérifier** : une nuit avec l'APK installé, pour voir les lignes « En arrière-plan ».
 
 - [ ] **V5 — Infos et statistiques**
   - Modèle : `worth` (texte affiché, ex. « 19,99 € ») + `worthCents` / `currency` quand ils sont lisibles ;
@@ -145,8 +153,14 @@ Un commit par jalon (fait par l'utilisateur).
   - **Réglages › Sources** : liste des sources avec leur état (dernière réponse, erreur), champ de la clé IsThereAnyDeal.
   - **Types de contenus** : Jeux PC (activé), Jeux Android (désactivé : GamerPower `platform=android`, Epic mobile si
     une source existe), DLC et objets (désactivé : GamerPower `type=loot`, Steam et IsThereAnyDeal type DLC).
-  - **Prime Gaming** : pas de source possible sans compte ; raccourci « Voir les jeux Prime Gaming » (Custom Tab) sur
-    l'accueil, avec rappel mensuel facultatif.
+  - **Raccourcis de boutiques** (demandé le 2026-12-04) : rangée de boutons en bas de l'accueil vers la page des jeux
+    gratuits des boutiques **que l'appli ne surveille pas** (Custom Tab). Pas de bouton pour une boutique déjà couverte
+    par une source (Epic, Steam…) : il montrerait la même chose que l'accueil.
+  - **Prime Gaming** : pas de source possible sans compte ; c'est le premier raccourci de la rangée ci-dessus
+    (« Voir les jeux Prime Gaming »), avec rappel mensuel facultatif.
+  - **Choix des boutiques dans l'assistant** (demandé le 2026-12-04) : nouvelle étape « Quelles boutiques suivez-vous ? »
+    au premier lancement, mêmes cases que Réglages › Boutiques suivies (les petites boutiques décochées par défaut).
+    Les installations existantes qui ont déjà terminé l'assistant ne la revoient pas.
   - Dédoublonnage multi-sources (voir §4) ; ids préfixés par source (`steam:`, `itad:`) ; colonne `source` en base.
   - *Bonus si simple* : connexion **OAuth à IsThereAnyDeal** (scope `coll_read`) pour masquer les jeux déjà possédés
     (collection Steam/GOG liée à IsThereAnyDeal). Seule exception à « pas de connexion aux comptes » : ce n'est pas un

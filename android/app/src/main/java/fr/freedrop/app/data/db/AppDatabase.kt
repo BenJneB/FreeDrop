@@ -14,20 +14,22 @@ import fr.freedrop.app.data.source.Store
 import java.time.Instant
 
 /**
- * Version 2 (J6) : colonne `reminded`. Version 3 (V1) : colonne `source`.
+ * Version 2 (J6) : colonne `reminded`. Version 3 (V1) : colonne `source`. Version 4 (V4) : table `check_log`.
  * Migrations automatiques, à partir des schémas versionnés dans app/schemas.
  */
 @Database(
-    entities = [GameEntity::class],
-    version = 3,
+    entities = [GameEntity::class, CheckLogEntry::class],
+    version = 4,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3, spec = AppDatabase.AddSource::class),
+        AutoMigration(from = 3, to = 4),
     ],
 )
-@TypeConverters(InstantConverter::class, StoreConverter::class)
+@TypeConverters(InstantConverter::class, StoreConverter::class, SourceErrorsConverter::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun gameDao(): GameDao
+    abstract fun checkLogDao(): CheckLogDao
 
     /** Remplit la nouvelle colonne `source` des jeux existants d'après le préfixe de leur id (`epic:`, `gp:`). */
     class AddSource : AutoMigrationSpec {

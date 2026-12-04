@@ -13,11 +13,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.freedrop.app.appContainer
 import kotlinx.coroutines.launch
 
-private enum class Screen { Home, History, Settings, Reliability }
+/** Écrans de l'appli, avec celui où ramène le retour. */
+private enum class Screen(val parent: Screen?) {
+    Home(null), History(Home), Settings(Home), Reliability(Settings), Journal(Reliability),
+}
 
 /**
  * Racine de l'interface : l'assistant tant qu'il n'a pas été terminé, sinon l'accueil et ses écrans.
- * Navigation volontairement simple (pas de bibliothèque) : Accueil → Historique, Accueil → Réglages → Fiabilité.
+ * Navigation volontairement simple (pas de bibliothèque) : Accueil → Historique, Accueil → Réglages → Fiabilité → Journal.
  * [openSettings] : ouvrir les Réglages (notification de mise à jour), puis [onSettingsOpened].
  */
 @Composable
@@ -32,8 +35,7 @@ fun AppRoot(openSettings: Boolean = false, onSettingsOpened: () -> Unit = {}) {
         null -> Unit
         false -> OnboardingScreen(onFinish = { scope.launch { settings.setOnboardingDone() } })
         true -> {
-            // Fiabilité s'ouvre depuis les Réglages ; les autres écrans depuis l'accueil.
-            val back = { screen = if (screen == Screen.Reliability) Screen.Settings else Screen.Home }
+            val back = { screen = screen.parent ?: Screen.Home }
             BackHandler(enabled = screen != Screen.Home, onBack = back)
             // Notification « mise à jour disponible » : Réglages, d'où le retour ramène à l'accueil.
             LaunchedEffect(openSettings) {
@@ -49,7 +51,8 @@ fun AppRoot(openSettings: Boolean = false, onSettingsOpened: () -> Unit = {}) {
                 )
                 Screen.History -> HistoryScreen(onBack = back)
                 Screen.Settings -> SettingsScreen(onBack = back, onOpenReliability = { screen = Screen.Reliability })
-                Screen.Reliability -> ReliabilityScreen(onBack = back)
+                Screen.Reliability -> ReliabilityScreen(onBack = back, onOpenJournal = { screen = Screen.Journal })
+                Screen.Journal -> JournalScreen(onBack = back)
             }
         }
     }

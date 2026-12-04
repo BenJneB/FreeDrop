@@ -59,7 +59,9 @@ class AppContainer(context: Context) {
     /** Construit au premier téléchargement (hors du thread principal), pas au démarrage. */
     val httpClient by lazy { newHttpClient() }
     val settings = AppSettings(context.settingsDataStore)
-    val repository = GameRepository(database.gameDao(), GameSources(OkHttpGet { httpClient }), settings.prefs)
+    val repository = GameRepository(
+        database.gameDao(), GameSources(OkHttpGet { httpClient }), database.checkLogDao(), settings.prefs,
+    )
     val notifier = Notifier(context)
     val checker = GameChecker(repository, notifier, settings)
     val updater = UpdateChecker(

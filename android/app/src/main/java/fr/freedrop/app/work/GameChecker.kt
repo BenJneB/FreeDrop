@@ -2,6 +2,7 @@ package fr.freedrop.app.work
 
 import fr.freedrop.app.data.AppSettings
 import fr.freedrop.app.data.GameRepository
+import fr.freedrop.app.data.db.CheckOrigin
 import fr.freedrop.app.data.db.GameEntity
 import fr.freedrop.app.data.source.Source
 import fr.freedrop.app.data.source.SourceError
@@ -16,7 +17,8 @@ import java.time.Instant
 /**
  * Une vérification complète, la même pour l'appli et l'arrière-plan : sources → base → notifications
  * (nouveaux jeux, puis rappels avant la fin), pour les boutiques suivies seulement.
- * Une vérification où au moins une source a répondu est notée dans [settings] (écran « Fiabilité »).
+ * Une vérification où au moins une source a répondu est notée dans [settings] (écran « Fiabilité ») ; toutes, même
+ * celles où aucune source n'a répondu, vont dans le journal (écran « Journal »).
  * Le verrou évite qu'une vérification de l'appli et une du Worker, simultanées, notifient deux fois le même jeu.
  */
 class GameChecker(
@@ -28,16 +30,18 @@ class GameChecker(
 
     private val mutex = Mutex()
 
-    /** Renvoie les erreurs des sources en panne (vide si tout va bien). [background] : lancée par le Worker. */
-    suspend fun check(background: Boolean = false): Map<Source, SourceError> = mutex.withLock {
+    /** Renvoie les erreurs des sources en panne (vide si tout va bien). [origin] : ce qui a lancé la vérification. */
+    suspend fun check(origin: CheckOrigin): Map<Source, SourceError> = mutex.withLock {
+        val background = origin == CheckOrigin.BACKGROUND
         // Toute première vérification, faite dans l'appli : les jeux du moment s'y affichent, inutile de les notifier.
         // En arrière-plan (Worker passé avant la première ouverture, mise à jour depuis une version sans réglages),
         // l'utilisateur ne les a pas vus : ils sont notifiés normalement.
         val firstCheck = !background && settings.checkTimes.first().any == null
-        val errors = repository.refresh()
-        if (!allSourcesFailed(errors)) settings.recordCheck(clock(), background)
+        val refresh = repository.refresh()
+        repository.logCheck(origin, refresh)
+        if (!allSourcesFailed(refresh.errors)) settings.recordCheck(clock(), background)
         notifyPendingLocked(silent = firstCheck)
-        errors
+        refresh.errors
     }
 
     /** Notifie les jeux en cours pas encore notifiés, sans interroger les sources (ex. permission tout juste accordée). */

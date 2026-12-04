@@ -11,6 +11,7 @@ import fr.freedrop.app.R
 import fr.freedrop.app.appContainer
 import fr.freedrop.app.data.AppSettings
 import fr.freedrop.app.data.GameRepository
+import fr.freedrop.app.data.db.CheckOrigin
 import fr.freedrop.app.data.db.GameEntity
 import fr.freedrop.app.data.db.isExpired
 import fr.freedrop.app.data.db.isUpcoming
@@ -83,13 +84,16 @@ class HomeViewModel(
     init {
         // Une vérification à l'ouverture de l'appli, sauf si la dernière vient d'avoir lieu.
         viewModelScope.launch {
-            if (shouldCheckOnOpen(settings.checkTimes.first().any, Instant.now())) refresh()
+            if (shouldCheckOnOpen(settings.checkTimes.first().any, Instant.now())) check(CheckOrigin.OPEN)
         }
     }
 
+    /** L'utilisateur tire l'écran vers le bas. */
+    fun refresh() = check(CheckOrigin.PULL)
+
     /** Vérification à l'ouverture ou en tirant l'écran : silencieuse si tout va bien. */
-    fun refresh() = launchCheck(
-        app, checker, refreshing,
+    private fun check(origin: CheckOrigin) = launchCheck(
+        app, checker, origin, refreshing,
         done = null, partial = R.string.home_source_unavailable, failed = R.string.home_check_failed,
     ) { messageChannel.send(HomeMessage(it)) }
 
