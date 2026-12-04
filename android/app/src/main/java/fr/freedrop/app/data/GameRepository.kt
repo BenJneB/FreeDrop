@@ -11,7 +11,6 @@ import fr.freedrop.app.data.source.SourceError
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.time.Duration
 import java.time.Instant
@@ -26,12 +25,13 @@ val REMIND_BEFORE: Duration = Duration.ofHours(24)
 class GameRepository(
     private val dao: GameDao,
     private val sources: GameSources,
-    /** Réglages : seuls les jeux des boutiques suivies sont montrés et rappelés. */
+    /** Réglages : seuls les jeux des boutiques suivies sont montrés. */
     private val prefs: Flow<UserPrefs>,
     private val clock: () -> Instant = Instant::now,
 ) {
     /** Jeux encore proposés, ni récupérés ni ignorés, des boutiques suivies. Suit la base et les réglages. */
-    val visibleGames: Flow<List<GameEntity>> = dao.observeVisible().followedOnly()
+    val visibleGames: Flow<List<GameEntity>> =
+        combine(dao.observeVisible(), prefs) { games, prefs -> games.filter { prefs.follows(it.store) } }
 
     /**
      * Jeux de la base pour l'historique : ceux des boutiques suivies, plus les jeux récupérés de toutes les boutiques
@@ -39,9 +39,6 @@ class GameRepository(
      */
     val allGames: Flow<List<GameEntity>> =
         combine(dao.observeAll(), prefs) { games, prefs -> games.filter(prefs::showsInHistory) }
-
-    private fun Flow<List<GameEntity>>.followedOnly(): Flow<List<GameEntity>> =
-        combine(this, prefs) { games, prefs -> games.filter { prefs.follows(it.store) } }
 
     /** Interroge les sources et met la base à jour. Renvoie les erreurs des sources en panne (vide si tout va bien). */
     suspend fun refresh(): Map<Source, SourceError> = withContext(Dispatchers.IO) {
@@ -57,11 +54,8 @@ class GameRepository(
     /** Marque notifiés ; un jeu qui se termine dans moins de [REMIND_BEFORE] n'aura pas en plus de rappel. */
     suspend fun markNotified(ids: List<String>) = dao.markNotified(ids, remindCutoff = clock() + REMIND_BEFORE)
 
-    /** Jeux en cours des boutiques suivies qui se terminent dans moins de [REMIND_BEFORE], sans rappel envoyé. */
-    suspend fun gamesToRemind(): List<GameEntity> {
-        val prefs = prefs.first()
-        return selectToRemind(dao.getNotReminded(), clock()).filter { prefs.follows(it.store) }
-    }
+    /** Jeux en cours, de toutes les boutiques, qui se terminent dans moins de [REMIND_BEFORE], sans rappel envoyé. */
+    suspend fun gamesToRemind(): List<GameEntity> = selectToRemind(dao.getNotReminded(), clock())
 
     suspend fun markReminded(ids: List<String>) = dao.markReminded(ids)
 
@@ -78,7 +72,7 @@ internal fun selectToNotify(games: List<GameEntity>, now: Instant): List<GameEnt
 internal fun selectToRemind(games: List<GameEntity>, now: Instant): List<GameEntity> =
     games.filter { game ->
         val end = game.endsAt ?: return@filter false
-        !game.isUpcoming(now) && end > now && end <= now + REMIND_BEFORE
+        !game.isUpcoming(now) && !game.isExpired(now) && end <= now + REMIND_BEFORE
     }
 
 /**

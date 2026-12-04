@@ -14,6 +14,7 @@ import fr.freedrop.app.data.db.GameEntity
 import fr.freedrop.app.data.source.Store
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import java.io.IOException
 import java.time.Instant
@@ -51,14 +52,14 @@ class AppSettings(private val store: DataStore<Preferences>) {
     }
 
     /** Vrai une fois l'assistant de premier lancement terminé. */
-    val onboardingDone: Flow<Boolean> = data.map { it[ONBOARDING_DONE] ?: false }
+    val onboardingDone: Flow<Boolean> = data.map { it[ONBOARDING_DONE] ?: false }.distinctUntilChanged()
 
     val checkTimes: Flow<CheckTimes> = data.map { prefs ->
         CheckTimes(
             any = prefs[LAST_CHECK]?.let(Instant::ofEpochMilli),
             background = prefs[LAST_BACKGROUND_CHECK]?.let(Instant::ofEpochMilli),
         )
-    }
+    }.distinctUntilChanged()
 
     val prefs: Flow<UserPrefs> = data.map { prefs ->
         UserPrefs(
@@ -66,7 +67,7 @@ class AppSettings(private val store: DataStore<Preferences>) {
             checkIntervalHours = prefs[CHECK_INTERVAL]?.takeIf { it in CHECK_INTERVALS } ?: DEFAULT_CHECK_INTERVAL,
             remindersEnabled = prefs[REMINDERS] ?: true,
         )
-    }
+    }.distinctUntilChanged() // toute écriture du fichier réémet : seuls les vrais changements comptent
 
     /** Les boutiques décochées sont enregistrées sous leur libellé ([Store.label]). */
     suspend fun setStoreFollowed(shop: Store, followed: Boolean) {
@@ -86,7 +87,7 @@ class AppSettings(private val store: DataStore<Preferences>) {
     }
 
     /** Vrai une fois la permission de notifier demandée au moins une fois (Android 13+). */
-    val notificationPermissionAsked: Flow<Boolean> = data.map { it[PERMISSION_ASKED] ?: false }
+    val notificationPermissionAsked: Flow<Boolean> = data.map { it[PERMISSION_ASKED] ?: false }.distinctUntilChanged()
 
     suspend fun setNotificationPermissionAsked() {
         store.edit { it[PERMISSION_ASKED] = true }

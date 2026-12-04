@@ -2,7 +2,6 @@ package fr.freedrop.app.work
 
 import android.Manifest
 import android.annotation.SuppressLint
-import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -37,9 +36,9 @@ import kotlinx.coroutines.coroutineScope
 interface GameNotifier {
     fun canNotify(channel: String): Boolean
     suspend fun prepare(games: List<GameEntity>): List<Prepared>
-    fun show(item: Prepared, reminder: Boolean, grouped: Boolean = false)
+    fun show(item: Prepared, reminder: Boolean, grouped: Boolean)
     fun showSummary(games: List<GameEntity>)
-    fun cancelOrphanSummary()
+    fun cancelOrphanSummary(removed: Collection<String>)
 }
 
 /** Notification d'un jeu prête à afficher : l'image (téléchargement lent, annulable) est déjà chargée. */
@@ -104,10 +103,15 @@ class Notifier(private val context: Context) : GameNotifier {
     @SuppressLint("MissingPermission")
     override fun showSummary(games: List<GameEntity>) = manager.notify(ID_SUMMARY, summary(games))
 
-    /** Retire le résumé « N nouveaux jeux » quand plus aucune notification de son groupe n'est affichée. */
-    override fun cancelOrphanSummary() {
-        val active = context.getSystemService(NotificationManager::class.java)?.activeNotifications ?: return
-        val children = active.count { it.notification.group == GROUP_NEW_GAMES && it.id != ID_SUMMARY }
+    /**
+     * Retire le résumé « N nouveaux jeux » quand plus aucune notification de son groupe n'est affichée.
+     * [removed] : jeux dont la notification vient d'être retirée ou remplacée (rappel). Android applique notify et
+     * cancel de façon asynchrone : la liste des notifications actives peut encore les montrer dans le groupe.
+     */
+    override fun cancelOrphanSummary(removed: Collection<String>) {
+        val children = manager.activeNotifications.count {
+            it.notification.group == GROUP_NEW_GAMES && it.id != ID_SUMMARY && it.tag !in removed
+        }
         if (children == 0) manager.cancel(ID_SUMMARY)
     }
 
@@ -129,7 +133,7 @@ class Notifier(private val context: Context) : GameNotifier {
     /** Retire la notification d'un jeu (ex. après « Déjà récupéré »), et le résumé s'il ne résume plus rien. */
     fun cancel(gameId: String) {
         manager.cancel(gameId, ID_GAME)
-        cancelOrphanSummary()
+        cancelOrphanSummary(removed = listOf(gameId))
     }
 
     private fun gameBuilder(

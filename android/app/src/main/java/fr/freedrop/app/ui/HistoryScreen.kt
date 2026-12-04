@@ -25,6 +25,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import fr.freedrop.app.R
 import fr.freedrop.app.data.db.GameEntity
+import fr.freedrop.app.data.db.isEnded
+import fr.freedrop.app.data.db.isExpired
 import java.time.Instant
 
 /**
@@ -93,14 +95,17 @@ private fun HistoryRow(game: GameEntity, now: Instant, action: (@Composable (Gam
     )
 }
 
-/** « jusqu'au 4 décembre à 17h00 » / « terminé le … », ou dernière apparition pour une offre sans date de fin. */
+/**
+ * « jusqu'au 4 décembre à 17h00 » / « terminé le … », ou dernière apparition pour une offre retirée par sa source
+ * sans date de fin passée (sinon un jeu de « Terminés » afficherait « jusqu'au » une date à venir).
+ */
 @Composable
 private fun endText(game: GameEntity, now: Instant): String {
     val end = game.endsAt
     return when {
-        end == null && game.available -> stringResource(R.string.ends_unknown)
-        end == null -> stringResource(R.string.history_last_seen, formatDateTime(game.lastSeenAt))
-        end > now -> stringResource(R.string.history_until, formatDateTime(end))
-        else -> stringResource(R.string.history_ended_at, formatDateTime(end))
+        end != null && game.isExpired(now) -> stringResource(R.string.history_ended_at, formatDateTime(end))
+        game.isEnded(now) -> stringResource(R.string.history_last_seen, formatDateTime(game.lastSeenAt))
+        end == null -> stringResource(R.string.ends_unknown)
+        else -> stringResource(R.string.history_until, formatDateTime(end))
     }
 }

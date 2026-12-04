@@ -187,7 +187,7 @@ class GameCheckerTest {
             shown += item.game.title to reminder
         }
         override fun showSummary(games: List<GameEntity>) = Unit
-        override fun cancelOrphanSummary() = Unit
+        override fun cancelOrphanSummary(removed: Collection<String>) = Unit
     }
 
     private companion object {

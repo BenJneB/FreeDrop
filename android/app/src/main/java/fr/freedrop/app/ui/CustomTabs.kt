@@ -35,11 +35,18 @@ fun customTabIntent(context: Context, url: String): Intent {
     return intent.setData(url.toUri())
 }
 
-/** Ouvre [url] avec [customTabIntent] ; aucun navigateur : message. */
+/**
+ * Ouvre [url] avec [customTabIntent]. Échec (Chrome désinstallé ou désactivé depuis la recherche mise en cache) :
+ * nouvelle recherche, donc navigateur par défaut si Chrome n'est plus là, puis message.
+ */
 fun openInBrowser(context: Context, url: String) {
-    try {
-        context.startActivity(customTabIntent(context, url))
-    } catch (_: ActivityNotFoundException) {
-        Toast.makeText(context, R.string.no_browser, Toast.LENGTH_LONG).show()
+    repeat(2) {
+        try {
+            context.startActivity(customTabIntent(context, url))
+            return
+        } catch (_: ActivityNotFoundException) {
+            chromeLookup = null
+        }
     }
+    Toast.makeText(context, R.string.no_browser, Toast.LENGTH_LONG).show()
 }

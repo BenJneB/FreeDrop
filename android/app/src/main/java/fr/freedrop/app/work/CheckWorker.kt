@@ -10,7 +10,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import fr.freedrop.app.appContainer
-import fr.freedrop.app.data.source.Source
+import fr.freedrop.app.data.source.allSourcesFailed
 import kotlinx.coroutines.CancellationException
 import java.util.concurrent.TimeUnit
 
@@ -20,7 +20,7 @@ class CheckWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
     override suspend fun doWork(): Result = try {
         val errors = applicationContext.appContainer.checker.check(background = true)
         // Toutes les sources en panne : réessayer plus tôt que la prochaine période (délai croissant de WorkManager).
-        if (errors.size == Source.entries.size) Result.retry() else Result.success()
+        if (allSourcesFailed(errors)) Result.retry() else Result.success()
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {

@@ -41,3 +41,6 @@ fun GameEntity.isUpcoming(now: Instant): Boolean = isUpcoming(startsAt, now)
 
 /** L'offre est terminée, même si la source ne l'a pas encore retirée. */
 fun GameEntity.isExpired(now: Instant): Boolean = isExpired(endsAt, now)
+
+/** L'offre est finie : retirée par sa source ou date de fin passée (historique, section « Terminés »). */
+fun GameEntity.isEnded(now: Instant): Boolean = !available || isExpired(now)

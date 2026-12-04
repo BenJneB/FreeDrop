@@ -59,6 +59,9 @@ data class FetchResult(
     fun answered(source: Source): Boolean = source !in errors
 }
 
+/** Vrai si aucune source n'a répondu : la vérification n'a rien appris (ni notée, ni considérée comme réussie). */
+fun allSourcesFailed(errors: Map<Source, SourceError>): Boolean = errors.size == Source.entries.size
+
 /**
  * Interroge Epic et GamerPower en parallèle. Une source en panne n'empêche jamais l'autre de répondre.
  * [get] télécharge une URL et renvoie le corps (appel bloquant, remplaçable dans les tests).

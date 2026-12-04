@@ -1,7 +1,7 @@
 package fr.freedrop.app.ui
 
 import android.app.Application
-import android.util.Log
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -17,7 +17,6 @@ import fr.freedrop.app.data.db.isUpcoming
 import fr.freedrop.app.work.GameChecker
 import fr.freedrop.app.work.Notifier
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -88,46 +87,25 @@ class HomeViewModel(
         }
     }
 
-    fun refresh() {
-        if (refreshing.value) return
+    /** Vérification à l'ouverture ou en tirant l'écran : silencieuse si tout va bien. */
+    fun refresh() = launchCheck(
+        app, checker, refreshing,
+        done = null, partial = R.string.home_source_unavailable, failed = R.string.home_check_failed,
+    ) { messageChannel.send(HomeMessage(it)) }
+
+    fun markClaimed(game: GameEntity) = hide(game, repository::setClaimed, R.string.home_claimed)
+
+    fun dismiss(game: GameEntity) = hide(game, repository::setDismissed, R.string.home_dismissed)
+
+    /** Sort [game] de la liste avec [set] (récupéré ou ignoré), retire sa notification, et propose « Annuler ». */
+    private fun hide(game: GameEntity, set: suspend (String, Boolean) -> Unit, @StringRes message: Int) =
         viewModelScope.launch {
-            refreshing.value = true
-            try {
-                val errors = checker.check()
-                if (errors.isNotEmpty()) {
-                    val details = describeErrors(app.resources, errors)
-                    messageChannel.send(HomeMessage(app.getString(R.string.home_source_unavailable, details)))
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) { // base de données (disque plein, verrou…) : ne doit pas tuer l'appli
-                Log.w(TAG, "Échec de la mise à jour", e)
-                messageChannel.send(HomeMessage(app.getString(R.string.home_check_failed)))
-            } finally {
-                refreshing.value = false
-            }
+            set(game.id, true)
+            notifier.cancel(game.id) // sa notification (ou son rappel) n'a plus lieu d'être
+            messageChannel.send(HomeMessage(app.getString(message, game.title)) { viewModelScope.launch { set(game.id, false) } })
         }
-    }
-
-    fun markClaimed(game: GameEntity) = viewModelScope.launch {
-        repository.setClaimed(game.id, true)
-        notifier.cancel(game.id) // sa notification (ou son rappel) n'a plus lieu d'être
-        messageChannel.send(HomeMessage(app.getString(R.string.home_claimed, game.title)) { setClaimed(game.id, false) })
-    }
-
-    fun dismiss(game: GameEntity) = viewModelScope.launch {
-        repository.setDismissed(game.id, true)
-        notifier.cancel(game.id)
-        messageChannel.send(HomeMessage(app.getString(R.string.home_dismissed, game.title)) { setDismissed(game.id, false) })
-    }
-
-    private fun setClaimed(id: String, claimed: Boolean) = viewModelScope.launch { repository.setClaimed(id, claimed) }
-
-    private fun setDismissed(id: String, dismissed: Boolean) = viewModelScope.launch { repository.setDismissed(id, dismissed) }
 
     companion object {
-        private const val TAG = "HomeViewModel"
-
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY]!!

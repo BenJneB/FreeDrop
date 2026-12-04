@@ -9,7 +9,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import fr.freedrop.app.appContainer
 import fr.freedrop.app.data.GameRepository
 import fr.freedrop.app.data.db.GameEntity
-import fr.freedrop.app.data.db.isExpired
+import fr.freedrop.app.data.db.isEnded
 import fr.freedrop.app.data.db.isUpcoming
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -37,11 +37,10 @@ data class History(
  */
 internal fun splitHistory(games: List<GameEntity>, now: Instant): History {
     val recentFirst = games.sortedWith(compareByDescending<GameEntity> { it.endsAt ?: it.lastSeenAt })
-    val ended = { game: GameEntity -> !game.available || game.isExpired(now) }
     return History(
         claimed = recentFirst.filter { it.claimed },
-        dismissed = recentFirst.filter { !it.claimed && it.dismissed && !ended(it) },
-        ended = recentFirst.filter { !it.claimed && ended(it) && !it.isUpcoming(now) },
+        dismissed = recentFirst.filter { !it.claimed && it.dismissed && !it.isEnded(now) },
+        ended = recentFirst.filter { !it.claimed && it.isEnded(now) && !it.isUpcoming(now) },
         now = now,
     )
 }
