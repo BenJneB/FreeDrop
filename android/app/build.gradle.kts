@@ -21,6 +21,7 @@ if (keystore != null && !signingComplete) {
 }
 
 // Numéro de version : numéro du passage GitHub Actions, pour que chaque APK s'installe par-dessus le précédent.
+// Même calcul dans .github/workflows/android.yml (VERSION_CODE / VERSION_NAME).
 val buildNumber = env("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
 
 // Dépôt GitHub (« propriétaire/dépôt ») : URL du User-Agent, puis source des mises à jour (V3).
@@ -36,7 +37,7 @@ android {
         minSdk = 26
         targetSdk = 37
         versionCode = buildNumber
-        versionName = "0.1.$buildNumber"
+        versionName = "0.2.$buildNumber"
         buildConfigField("String", "GITHUB_REPOSITORY", "\"$githubRepository\"")
     }
 

@@ -82,11 +82,15 @@ Un commit par jalon (fait par l'utilisateur).
   **Pas fait** : rappels dans le groupe au lieu de `cancelOrphanSummary` — il faut d'abord observer sur MIUI ce que
   devient un résumé de groupe vidé (≥ 4 nouveaux jeux d'un coup, puis un rappel) ; `cancelOrphanSummary` est gardé.
 
-- [ ] **V2 — Release automatique**
+- [x] **V2 — Release automatique** (à confirmer à la 1re fusion sur `main`)
   `android.yml` : en plus des PR, déclenché sur `push` vers `main` (chemins `android/**`) → Release `android-v<versionName>`
   marquée « dernière version » (plus pré-version). Les PR gardent l'APK en artefact. `versionName` passe en `0.2.N`.
   Le corps de la Release contient le `versionCode` (lu par la mise à jour intégrée) et les changements (titres des commits).
   *Critère : une fusion sur `main` produit une Release installable depuis le téléphone.*
+  Fait (2026-12-04) : `push` sur `main` (chemins `android/**` + le workflow) → Release `--latest` ; lancement manuel
+  hors de `main` → pré-version ; corps = ligne `versionCode: N` puis « Changements » (commits sans fusion depuis la
+  dernière Release publiée, 20 derniers sinon). Une Release en cours n'est plus annulée (annulation gardée pour les PR).
+  **Reste à vérifier** : première fusion sur `main` (aujourd'hui « First commit » seul).
 
 - [ ] **V3 — Mise à jour intégrée**
   - Vérification de la dernière Release au plus une fois par jour (dans le Worker) et via un bouton « Rechercher une

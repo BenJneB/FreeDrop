@@ -47,9 +47,12 @@ Dans le dépôt : **Settings › Secrets and variables › Actions › New repos
 Le workflow se lance tout seul sur chaque **pull request** qui modifie le dossier `android/` : il lance les tests
 et dépose l'APK dans les **artefacts** du passage (fichier zip, visible une fois connecté à GitHub).
 
-Pour publier une version à installer : onglet **Actions › FreeDrop Android › Run workflow**, en choisissant la branche.
-Il crée alors une Release `android-v0.1.N` contenant `freedrop-0.1.N.apk`
-(marquée « pré-version » si elle ne vient pas de la branche `main`).
+Chaque **fusion sur `main`** qui modifie `android/` publie une Release `android-v0.2.N` contenant
+`freedrop-0.2.N.apk`, marquée « dernière version ». Son texte donne le `versionCode` (lu par la mise à jour
+intégrée) et les titres des commits depuis la Release précédente.
+
+Pour publier une version de test depuis une autre branche : onglet **Actions › FreeDrop Android › Run workflow**,
+en choisissant la branche ; la Release est alors marquée « pré-version » (et « dernière version » si c'est `main`).
 Sans les secrets, l'APK est seulement disponible dans les artefacts du passage, signé avec une clé de debug :
 il s'installe, mais ne pourra pas être mis à jour par les versions signées.
 
