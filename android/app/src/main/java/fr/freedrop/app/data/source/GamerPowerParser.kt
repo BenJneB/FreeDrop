@@ -11,30 +11,24 @@ import kotlinx.serialization.Serializable
  */
 private val AMAZON = Regex("""\b(amazon|luna|prime gaming)\b""")
 private val PRIME = Regex("""\bprime\b""")
-private val OTHER_STORES = listOf("gog" to "GOG", "steam" to "Steam", "ubisoft" to "Ubisoft", "epic" to "Epic Games Store")
-    .map { (key, label) -> Regex("""\b$key\b""") to label }
+private val OTHER_STORES = listOf("gog" to Store.GOG, "steam" to Store.STEAM, "ubisoft" to Store.UBISOFT, "epic" to Store.EPIC)
+    .map { (key, store) -> Regex("""\b$key\b""") to store }
 
 /**
  * Lit la réponse de GamerPower, même logique que `gamerpower_games()` de free_games.py :
- * offres actives seulement, Epic ignoré (déjà couvert par l'API officielle) sauf offre Amazon Prime / Luna,
- * puis seulement Steam, GOG, Amazon et Ubisoft.
+ * offres actives seulement, Epic écarté (voir [storeOf]), puis seulement Steam, GOG, Amazon et Ubisoft.
  */
 internal fun parseGamerPower(body: String): List<Game> =
     SourceJson.decodeFromString<List<GamerPowerGiveaway>>(body).mapNotNull { g ->
         if (g.status != "Active") return@mapNotNull null
         val id = g.id ?: return@mapNotNull null // sans id, deux offres s'écraseraient en base (`gp:null`)
-        val platforms = g.platforms.lowercase()
-        val platformsAndTitle = "$platforms ${g.title.orEmpty().lowercase()}"
-        val text = "$platformsAndTitle ${g.description.orEmpty().lowercase()}"
-        val isAmazon = AMAZON.containsMatchIn(text) || PRIME.containsMatchIn(platformsAndTitle)
-        if ("epic games store" in platforms && !isAmazon) return@mapNotNull null
-        val store = storeLabel(platforms, text, isAmazon) ?: return@mapNotNull null // ni Steam, GOG, Amazon, Ubisoft
-        if (store == "Epic Games Store") return@mapNotNull null
+        val store = storeOf(g) ?: return@mapNotNull null
         val url = g.openGiveawayUrl?.takeIf(String::isNotBlank)
             ?: g.gamerpowerUrl?.takeIf(String::isNotBlank)
             ?: return@mapNotNull null
         Game(
             id = "${Source.GAMERPOWER.idPrefix}$id",
+            source = Source.GAMERPOWER,
             title = (g.title ?: "Jeu gratuit").replace(" Giveaway", "").trim(),
             store = store,
             url = url,
@@ -45,13 +39,22 @@ internal fun parseGamerPower(body: String): List<Game> =
     }
 
 /**
- * Nom de la boutique (`store_label` de free_games.py), ou null si aucune boutique reconnue. Textes en minuscules.
- * Les plateformes priment sur le texte : une offre Steam qui cite GOG dans sa description reste Steam.
+ * Boutique de l'offre (`store_label` de free_games.py), ou null si l'offre est écartée :
+ * - Amazon Prime / Luna d'abord, même listée sur l'Epic Games Store ;
+ * - sinon, toute offre Epic est écartée (déjà couverte par l'API officielle) : « Epic Games Store » dans les
+ *   plateformes, ou « epic » comme seule boutique reconnue ;
+ * - sinon Steam, GOG ou Ubisoft, les plateformes primant sur le texte (une offre Steam qui cite GOG dans sa
+ *   description reste Steam) ; aucune boutique reconnue : écartée.
  */
-private fun storeLabel(platforms: String, text: String, isAmazon: Boolean): String? {
-    if (isAmazon) return "Amazon Prime (Luna)"
-    return OTHER_STORES.firstOrNull { (re, _) -> re.containsMatchIn(platforms) }?.second
+private fun storeOf(g: GamerPowerGiveaway): Store? {
+    val platforms = g.platforms.lowercase()
+    val platformsAndTitle = "$platforms ${g.title.orEmpty().lowercase()}"
+    val text = "$platformsAndTitle ${g.description.orEmpty().lowercase()}"
+    if (AMAZON.containsMatchIn(text) || PRIME.containsMatchIn(platformsAndTitle)) return Store.AMAZON
+    if ("epic games store" in platforms) return null
+    val store = OTHER_STORES.firstOrNull { (re, _) -> re.containsMatchIn(platforms) }?.second
         ?: OTHER_STORES.firstOrNull { (re, _) -> re.containsMatchIn(text) }?.second
+    return store.takeIf { it != Store.EPIC }
 }
 
 @Serializable

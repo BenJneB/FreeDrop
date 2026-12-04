@@ -7,17 +7,42 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverter
 import androidx.room.TypeConverters
+import androidx.room.migration.AutoMigrationSpec
+import androidx.sqlite.db.SupportSQLiteDatabase
+import fr.freedrop.app.data.source.Source
+import fr.freedrop.app.data.source.Store
 import java.time.Instant
 
-/** Version 2 (J6) : colonne `reminded`, ajoutée par migration automatique (schémas dans app/schemas). */
-@Database(entities = [GameEntity::class], version = 2, autoMigrations = [AutoMigration(from = 1, to = 2)])
-@TypeConverters(InstantConverter::class)
+/**
+ * Version 2 (J6) : colonne `reminded`. Version 3 (V1) : colonne `source`.
+ * Migrations automatiques, à partir des schémas versionnés dans app/schemas.
+ */
+@Database(
+    entities = [GameEntity::class],
+    version = 3,
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2),
+        AutoMigration(from = 2, to = 3, spec = AppDatabase.AddSource::class),
+    ],
+)
+@TypeConverters(InstantConverter::class, StoreConverter::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun gameDao(): GameDao
 
+    /** Remplit la nouvelle colonne `source` des jeux existants d'après le préfixe de leur id (`epic:`, `gp:`). */
+    class AddSource : AutoMigrationSpec {
+        override fun onPostMigrate(db: SupportSQLiteDatabase) {
+            for (source in Source.entries) {
+                db.execSQL("UPDATE games SET source = ? WHERE id LIKE ?", arrayOf(source.name, "${source.idPrefix}%"))
+            }
+        }
+    }
+
     companion object {
         fun create(context: Context): AppDatabase =
-            Room.databaseBuilder(context, AppDatabase::class.java, "freedrop.db").build()
+            Room.databaseBuilder(context, AppDatabase::class.java, DATABASE_NAME).build()
+
+        const val DATABASE_NAME = "freedrop.db"
     }
 }
 
@@ -28,4 +53,14 @@ class InstantConverter {
 
     @TypeConverter
     fun fromMillis(millis: Long?): Instant? = millis?.let(Instant::ofEpochMilli)
+}
+
+/** La boutique est stockée sous son libellé, comme avant l'enum (aucune donnée à migrer). */
+class StoreConverter {
+    @TypeConverter
+    fun toLabel(store: Store): String = store.label
+
+    @TypeConverter
+    fun fromLabel(label: String): Store =
+        requireNotNull(Store.fromLabel(label)) { "Boutique inconnue en base : $label" }
 }

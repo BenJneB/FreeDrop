@@ -21,7 +21,12 @@ if (keystore != null && !signingComplete) {
 }
 
 // Numéro de version : numéro du passage GitHub Actions, pour que chaque APK s'installe par-dessus le précédent.
+// Même calcul dans .github/workflows/android.yml (VERSION_CODE / VERSION_NAME).
 val buildNumber = env("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+
+// Dépôt GitHub (« propriétaire/dépôt ») : URL du User-Agent, puis source des mises à jour (V3).
+// Fourni par GitHub Actions ; en local, le dépôt public de l'appli.
+val githubRepository = env("GITHUB_REPOSITORY") ?: "BenJneB/FreeDrop"
 
 android {
     namespace = "fr.freedrop.app"
@@ -32,7 +37,8 @@ android {
         minSdk = 26
         targetSdk = 37
         versionCode = buildNumber
-        versionName = "0.1.$buildNumber"
+        versionName = "0.2.$buildNumber"
+        buildConfigField("String", "GITHUB_REPOSITORY", "\"$githubRepository\"")
     }
 
     signingConfigs {
@@ -47,6 +53,12 @@ android {
     }
 
     buildTypes {
+        // APK de développement (installé par USB) : autre paquet, nommé « FreeDrop dev » (src/debug/res), pour
+        // cohabiter avec l'APK release signé par la CI au lieu d'exiger une désinstallation à chaque changement.
+        debug {
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-dev"
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -62,7 +74,11 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
+
+    // Tests Robolectric (vraie base SQLite sur la JVM) : ils ont besoin des ressources de l'appli.
+    testOptions.unitTests.isIncludeAndroidResources = true
 }
 
 // Schémas de la base versionnés dans le dépôt, pour écrire les migrations des prochains jalons.
@@ -89,4 +105,6 @@ dependencies {
     implementation(libs.work.runtime)
     implementation(libs.datastore.preferences)
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
 }

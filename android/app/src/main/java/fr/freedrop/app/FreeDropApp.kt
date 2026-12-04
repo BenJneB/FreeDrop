@@ -2,6 +2,7 @@ package fr.freedrop.app
 
 import android.app.Application
 import android.content.Context
+import android.util.Log
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -16,6 +17,7 @@ import fr.freedrop.app.data.settingsDataStore
 import fr.freedrop.app.work.CheckWorker
 import fr.freedrop.app.work.GameChecker
 import fr.freedrop.app.work.Notifier
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -25,14 +27,14 @@ import kotlinx.coroutines.launch
 /** Application : porte le petit conteneur de dépendances, créé une seule fois par processus. */
 class FreeDropApp : Application(), SingletonImageLoader.Factory {
     val container by lazy { AppContainer(this) }
-    /** Tâches de l'appli qui ne dépendent d'aucun écran. */
-    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     override fun onCreate() {
         super.onCreate()
         container.notifier.createChannels()
         // La fréquence est un réglage : il faut le lire (DataStore) avant de planifier, hors du thread principal.
-        appScope.launch { CheckWorker.schedule(this@FreeDropApp, container.settings.prefs.first().checkIntervalHours) }
+        container.appScope.launch {
+            CheckWorker.schedule(this@FreeDropApp, container.settings.prefs.first().checkIntervalHours)
+        }
     }
 
     /** Coil télécharge les images avec le même client HTTP que les sources. */
@@ -43,6 +45,14 @@ class FreeDropApp : Application(), SingletonImageLoader.Factory {
 
 /** Conteneur manuel (pas de Hilt) : les objets partagés de l'appli. */
 class AppContainer(context: Context) {
+    /**
+     * Tâches de l'appli qui ne dépendent d'aucun écran (planification, action « Déjà récupéré »…). Une tâche qui
+     * échoue est seulement journalisée : sans ce gestionnaire, son exception tuerait l'appli.
+     */
+    val appScope = CoroutineScope(
+        SupervisorJob() + Dispatchers.Default +
+            CoroutineExceptionHandler { _, e -> Log.w("FreeDropApp", "Tâche de fond échouée", e) },
+    )
     private val database = AppDatabase.create(context)
     /** Construit au premier téléchargement (hors du thread principal), pas au démarrage. */
     val httpClient by lazy { newHttpClient() }

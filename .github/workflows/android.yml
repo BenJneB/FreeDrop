@@ -2,9 +2,15 @@
 # Le workflow de la v1 (jeux-gratuits.yml) est indépendant et n'est pas concerné.
 name: FreeDrop Android
 
-# Pull requests : tests + APK en artefact. Release : seulement en lancement manuel (Actions › Run workflow).
+# Pull requests : tests + APK en artefact. Fusion sur main : Release « dernière version ».
+# Lancement manuel (Actions › Run workflow) : Release, en « pré-version » hors de main.
 on:
   pull_request:
+    paths:
+      - "android/**"
+      - ".github/workflows/android.yml"
+  push:
+    branches: [main]
     paths:
       - "android/**"
       - ".github/workflows/android.yml"
@@ -13,9 +19,10 @@ on:
 permissions:
   contents: write # créer la Release
 
+# Une PR mise à jour annule son passage précédent ; une Release en cours n'est jamais interrompue.
 concurrency:
   group: android-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   apk:
@@ -25,9 +32,12 @@ jobs:
       run:
         working-directory: android
     env:
-      VERSION_NAME: 0.1.${{ github.run_number }} # même calcul que versionName dans app/build.gradle.kts
+      VERSION_CODE: ${{ github.run_number }} # même calcul que versionCode / versionName dans app/build.gradle.kts
+      VERSION_NAME: 0.2.${{ github.run_number }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # historique et tags : changements depuis la Release précédente
 
       - uses: actions/setup-java@v6
         with:
@@ -72,16 +82,39 @@ jobs:
           name: apk
           path: android/freedrop-*.apk
 
-      # Release seulement en lancement manuel (pas à chaque PR) ; « pré-version » hors de la branche main.
+      # Release sur une fusion dans main (« dernière version ») ou en lancement manuel (« pré-version » hors de main),
+      # jamais sur une PR. La ligne « versionCode: N » du corps est lue par la mise à jour intégrée (V3) : ne pas
+      # changer son format.
       - name: GitHub Release
-        if: github.event_name == 'workflow_dispatch' && steps.cle.outputs.presente == 'true'
+        if: github.event_name != 'pull_request' && steps.cle.outputs.presente == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          prerelease=""
-          [ "$GITHUB_REF_NAME" = "main" ] || prerelease="--prerelease"
+          if [ "$GITHUB_REF_NAME" = "main" ]; then
+            type="--latest"
+          else
+            type="--prerelease --latest=false"
+          fi
+          # Changements : titres des commits depuis la dernière Release publiée (hors pré-versions).
+          precedente=$(gh release list --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq '.[0].tagName // ""')
+          if [ -n "$precedente" ] && git rev-parse -q --verify "refs/tags/$precedente" > /dev/null; then
+            plage="$precedente..$GITHUB_SHA"
+          else
+            plage="-20 $GITHUB_SHA" # première Release : 20 derniers commits
+          fi
+          changements=$(git log --no-merges --format='- %s' $plage -- . ../.github/workflows/android.yml)
+          [ -n "$changements" ] || changements="- (aucun commit dans android/)"
+          {
+            echo "versionCode: $VERSION_CODE"
+            echo
+            echo "APK construit depuis \`$GITHUB_REF_NAME\` ($GITHUB_SHA). Installer : voir android/README.md."
+            echo
+            echo "## Changements"
+            echo
+            echo "$changements"
+          } > "$RUNNER_TEMP/notes.md"
           gh release create "android-v$VERSION_NAME" "freedrop-$VERSION_NAME.apk" \
             --target "$GITHUB_SHA" \
             --title "FreeDrop $VERSION_NAME" \
-            --notes "APK construit depuis \`$GITHUB_REF_NAME\` ($GITHUB_SHA). Installer : voir android/README.md." \
-            $prerelease
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            $type

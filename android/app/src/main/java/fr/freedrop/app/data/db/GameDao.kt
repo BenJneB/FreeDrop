@@ -48,8 +48,11 @@ abstract class GameDao {
     @Query("UPDATE games SET dismissed = :dismissed WHERE id = :id")
     abstract suspend fun setDismissed(id: String, dismissed: Boolean)
 
-    /** Supprime les jeux plus proposés dont la fin (ou, à défaut, la dernière apparition) est antérieure à [before]. */
-    @Query("DELETE FROM games WHERE available = 0 AND COALESCE(endsAt, lastSeenAt) < :before")
+    /**
+     * Supprime les jeux plus proposés dont la fin (ou, à défaut, la dernière apparition) est antérieure à [before].
+     * Les jeux récupérés sont gardés pour toujours : historique et total économisé.
+     */
+    @Query("DELETE FROM games WHERE available = 0 AND claimed = 0 AND COALESCE(endsAt, lastSeenAt) < :before")
     abstract suspend fun purgeOlderThan(before: Instant)
 
     /** Remplace les lignes par celles que calcule [merge] à partir de la base actuelle, puis purge, en une transaction. */

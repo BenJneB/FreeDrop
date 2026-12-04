@@ -1,32 +1,42 @@
 package fr.freedrop.app.ui
 
-import android.util.Log
+import android.app.Application
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import fr.freedrop.app.R
+import fr.freedrop.app.appContainer
+import fr.freedrop.app.data.AppSettings
 import fr.freedrop.app.data.GameRepository
 import fr.freedrop.app.data.db.GameEntity
-import fr.freedrop.app.data.source.describeErrors
 import fr.freedrop.app.data.db.isExpired
 import fr.freedrop.app.data.db.isUpcoming
-import fr.freedrop.app.appContainer
 import fr.freedrop.app.work.GameChecker
 import fr.freedrop.app.work.Notifier
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.Duration
 import java.time.Instant
+
+/** À l'ouverture, pas de vérification automatique si la dernière réussie date de moins que ça (tirer force toujours). */
+private val OPEN_CHECK_MIN_INTERVAL: Duration = Duration.ofMinutes(5)
+
+/** Vrai si l'ouverture de l'appli doit lancer une vérification : aucune réussie, ou la dernière est assez ancienne. */
+internal fun shouldCheckOnOpen(lastCheck: Instant?, now: Instant): Boolean =
+    lastCheck == null || !lastCheck.isAfter(now - OPEN_CHECK_MIN_INTERVAL)
 
 /** Ce qu'affiche l'écran « En cours ». [loaded] passe à vrai dès la première lecture de la base. */
 data class HomeState(
@@ -42,9 +52,11 @@ data class HomeState(
 data class HomeMessage(val text: String, val undo: (() -> Unit)? = null)
 
 class HomeViewModel(
+    private val app: Application,
     private val repository: GameRepository,
     private val checker: GameChecker,
     private val notifier: Notifier,
+    private val settings: AppSettings,
 ) : ViewModel() {
 
     private val refreshing = MutableStateFlow(false)
@@ -69,52 +81,36 @@ class HomeViewModel(
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeState())
 
     init {
-        refresh() // une vérification à chaque ouverture de l'appli
-    }
-
-    fun refresh() {
-        if (refreshing.value) return
+        // Une vérification à l'ouverture de l'appli, sauf si la dernière vient d'avoir lieu.
         viewModelScope.launch {
-            refreshing.value = true
-            try {
-                val errors = checker.check()
-                if (errors.isNotEmpty()) {
-                    messageChannel.send(HomeMessage("Source indisponible — ${describeErrors(errors)}"))
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) { // base de données (disque plein, verrou…) : ne doit pas tuer l'appli
-                Log.w(TAG, "Échec de la mise à jour", e)
-                messageChannel.send(HomeMessage("Mise à jour impossible, réessaie plus tard"))
-            } finally {
-                refreshing.value = false
-            }
+            if (shouldCheckOnOpen(settings.checkTimes.first().any, Instant.now())) refresh()
         }
     }
 
-    fun markClaimed(game: GameEntity) = viewModelScope.launch {
-        repository.setClaimed(game.id, true)
-        notifier.cancel(game.id) // sa notification (ou son rappel) n'a plus lieu d'être
-        messageChannel.send(HomeMessage("« ${game.title} » marqué comme récupéré") { setClaimed(game.id, false) })
-    }
+    /** Vérification à l'ouverture ou en tirant l'écran : silencieuse si tout va bien. */
+    fun refresh() = launchCheck(
+        app, checker, refreshing,
+        done = null, partial = R.string.home_source_unavailable, failed = R.string.home_check_failed,
+    ) { messageChannel.send(HomeMessage(it)) }
 
-    fun dismiss(game: GameEntity) = viewModelScope.launch {
-        repository.setDismissed(game.id, true)
-        notifier.cancel(game.id)
-        messageChannel.send(HomeMessage("« ${game.title} » ignoré") { setDismissed(game.id, false) })
-    }
+    fun markClaimed(game: GameEntity) = hide(game, repository::setClaimed, R.string.home_claimed)
 
-    private fun setClaimed(id: String, claimed: Boolean) = viewModelScope.launch { repository.setClaimed(id, claimed) }
+    fun dismiss(game: GameEntity) = hide(game, repository::setDismissed, R.string.home_dismissed)
 
-    private fun setDismissed(id: String, dismissed: Boolean) = viewModelScope.launch { repository.setDismissed(id, dismissed) }
+    /** Sort [game] de la liste avec [set] (récupéré ou ignoré), retire sa notification, et propose « Annuler ». */
+    private fun hide(game: GameEntity, set: suspend (String, Boolean) -> Unit, @StringRes message: Int) =
+        viewModelScope.launch {
+            set(game.id, true)
+            notifier.cancel(game.id) // sa notification (ou son rappel) n'a plus lieu d'être
+            messageChannel.send(HomeMessage(app.getString(message, game.title)) { viewModelScope.launch { set(game.id, false) } })
+        }
 
     companion object {
-        private const val TAG = "HomeViewModel"
-
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
-                val container = this[APPLICATION_KEY]!!.appContainer
-                HomeViewModel(container.repository, container.checker, container.notifier)
+                val app = this[APPLICATION_KEY]!!
+                val container = app.appContainer
+                HomeViewModel(app, container.repository, container.checker, container.notifier, container.settings)
             }
         }
     }

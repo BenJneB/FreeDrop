@@ -1,5 +1,6 @@
 package fr.freedrop.app.data.source
 
+import fr.freedrop.app.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -26,31 +27,40 @@ internal val SourceJson = Json {
     explicitNulls = false
 }
 
-/** Les sources interrogées. [idPrefix] est le début de l'id des jeux qu'elles renvoient. */
+/**
+ * Les sources interrogées. [idPrefix] est le début de l'id des jeux qu'elles renvoient.
+ * Le nom de la constante est enregistré en base (colonne `source`) : ne pas renommer.
+ */
 enum class Source(val label: String, val idPrefix: String) {
     EPIC("Epic", "epic:"),
     GAMERPOWER("GamerPower", "gp:"),
-    ;
-
-    companion object {
-        fun ofGameId(id: String): Source? = entries.firstOrNull { id.startsWith(it.idPrefix) }
-    }
 }
 
-/** « Epic : HTTP 503 ; GamerPower : pas de réseau », pour un message à l'utilisateur. */
-fun describeErrors(errors: Map<Source, String>): String =
-    errors.entries.joinToString(" ; ") { (source, message) -> "${source.label} : $message" }
+/** Pourquoi une source n'a pas répondu ; le texte affiché est choisi par l'interface (strings.xml). */
+sealed interface SourceError {
+    /** Réponse HTTP hors 2xx. */
+    data class Http(val code: Int) : SourceError
+    data object NoNetwork : SourceError
+    data object Timeout : SourceError
+    data object Network : SourceError
+    /** JSON inattendu (format changé, page de maintenance…). */
+    data object Unreadable : SourceError
+    data object Unexpected : SourceError
+}
 
 /** Résultat d'une vérification : jeux en cours dédoublonnés, jeux Epic à venir, et sources en erreur. */
 data class FetchResult(
     val games: List<Game>,
     val upcoming: List<Game>,
-    /** Message court par source en panne, ex. EPIC → "HTTP 503". Vide si tout va bien. */
-    val errors: Map<Source, String> = emptyMap(),
+    /** Erreur de chaque source en panne, ex. EPIC → Http(503). Vide si tout va bien. */
+    val errors: Map<Source, SourceError> = emptyMap(),
 ) {
     /** Vrai si [source] a répondu : seule sa liste fait foi pour savoir si un de ses jeux n'est plus proposé. */
-    fun answered(source: Source?): Boolean = source != null && source !in errors
+    fun answered(source: Source): Boolean = source !in errors
 }
+
+/** Vrai si aucune source n'a répondu : la vérification n'a rien appris (ni notée, ni considérée comme réussie). */
+fun allSourcesFailed(errors: Map<Source, SourceError>): Boolean = errors.size == Source.entries.size
 
 /**
  * Interroge Epic et GamerPower en parallèle. Une source en panne n'empêche jamais l'autre de répondre.
@@ -67,8 +77,8 @@ class GameSources(private val get: (url: String) -> String) {
             games = dedupeByTitle(epicResult.getOrNull()?.current.orEmpty() + gamerPowerResult.getOrNull().orEmpty()),
             upcoming = epicResult.getOrNull()?.upcoming.orEmpty(),
             errors = buildMap {
-                epicResult.exceptionOrNull()?.let { put(Source.EPIC, shortError(it)) }
-                gamerPowerResult.exceptionOrNull()?.let { put(Source.GAMERPOWER, shortError(it)) }
+                epicResult.exceptionOrNull()?.let { put(Source.EPIC, sourceError(it)) }
+                gamerPowerResult.exceptionOrNull()?.let { put(Source.GAMERPOWER, sourceError(it)) }
             },
         )
     }
@@ -84,20 +94,21 @@ class GameSources(private val get: (url: String) -> String) {
 private val log: Logger = Logger.getLogger("FreeDrop.GameSources")
 
 /** Réponse HTTP hors 2xx. */
-internal class HttpStatusException(code: Int) : IOException("HTTP $code")
+internal class HttpStatusException(val code: Int) : IOException("HTTP $code")
 
-/**
- * Libellé court d'une erreur de source, pour l'utilisateur. Le message brut d'une erreur JSON contient un extrait
- * de la réponse et ferait des centaines de caractères.
- */
-internal fun shortError(e: Throwable): String = when (e) {
-    is HttpStatusException -> e.message.orEmpty()
-    is UnknownHostException -> "pas de réseau"
-    is InterruptedIOException -> "délai dépassé" // SocketTimeoutException, callTimeout d'OkHttp
-    is IOException -> "erreur réseau"
-    is SerializationException, is IllegalArgumentException -> "réponse illisible"
-    else -> "erreur inattendue"
+/** Type d'une erreur de source (le message brut d'une erreur JSON contient un long extrait de la réponse). */
+internal fun sourceError(e: Throwable): SourceError = when (e) {
+    is HttpStatusException -> SourceError.Http(e.code)
+    is UnknownHostException -> SourceError.NoNetwork
+    is InterruptedIOException -> SourceError.Timeout // SocketTimeoutException, callTimeout d'OkHttp
+    is IOException -> SourceError.Network
+    is SerializationException, is IllegalArgumentException -> SourceError.Unreadable
+    else -> SourceError.Unexpected
 }
+
+/** User-Agent envoyé aux sources : nom, version et page du projet (usage habituel envers les API publiques). */
+internal fun userAgent(version: String, repository: String): String =
+    "FreeDrop/$version (Android; +https://github.com/$repository)"
 
 /** Le client HTTP de l'appli, partagé par les sources et par Coil (un seul pool de connexions). */
 fun newHttpClient(): OkHttpClient = OkHttpClient.Builder()
@@ -122,6 +133,6 @@ class OkHttpGet(private val client: () -> OkHttpClient) : (String) -> String {
     }
 
     private companion object {
-        const val USER_AGENT = "FreeDrop/1.0 (Android)"
+        val USER_AGENT = userAgent(BuildConfig.VERSION_NAME, BuildConfig.GITHUB_REPOSITORY)
     }
 }

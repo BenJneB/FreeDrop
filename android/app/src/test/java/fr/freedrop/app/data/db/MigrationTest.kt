@@ -1,0 +1,98 @@
+package fr.freedrop.app.data.db
+
+import android.content.Context
+import androidx.room.Room
+import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.sqlite.db.SupportSQLiteOpenHelper
+import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
+import androidx.test.core.app.ApplicationProvider
+import fr.freedrop.app.data.source.Source
+import fr.freedrop.app.data.source.Store
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import java.io.File
+
+/**
+ * Migrations de la base : une base d'une version précédente, créée d'après son schéma exporté (app/schemas), est
+ * ouverte par l'appli. Room applique les migrations puis vérifie que le schéma obtenu est celui attendu (sinon
+ * il lève une exception) ; les données doivent être gardées.
+ * (MigrationTestHelper n'est pas utilisable ici : sous Robolectric il ne trouve pas les schémas dans les assets.)
+ */
+@RunWith(RobolectricTestRunner::class)
+class MigrationTest {
+
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+    private var room: AppDatabase? = null
+
+    @After
+    fun tearDown() {
+        room?.close()
+        context.deleteDatabase(DB)
+    }
+
+    /** Crée la base telle qu'en [version], puis y exécute [fill]. */
+    private fun createDatabase(version: Int, fill: (SupportSQLiteDatabase) -> Unit) {
+        val schema = Json.parseToJsonElement(File("schemas/${AppDatabase::class.qualifiedName}/$version.json").readText())
+        val createSql = schema.jsonObject.getValue("database").jsonObject.getValue("entities").jsonArray
+            .single().jsonObject.getValue("createSql").jsonPrimitive.content.replace("\${TABLE_NAME}", "games")
+        val callback = object : SupportSQLiteOpenHelper.Callback(version) {
+            override fun onCreate(db: SupportSQLiteDatabase) = db.execSQL(createSql)
+            override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+        }
+        val config = SupportSQLiteOpenHelper.Configuration.builder(context).name(DB).callback(callback).build()
+        FrameworkSQLiteOpenHelperFactory().create(config).use { fill(it.writableDatabase) }
+    }
+
+    private fun insert(db: SupportSQLiteDatabase, id: String, store: String, claimed: Boolean) = db.execSQL(
+        "INSERT INTO games (id, title, store, url, imageUrl, startsAt, endsAt, firstSeenAt, lastSeenAt, available, " +
+            "notified, claimed, dismissed) VALUES (?, 'Jeu', ?, 'https://example.com', NULL, NULL, 1000, 1, 2, 1, 1, ?, 0)",
+        arrayOf<Any>(id, store, if (claimed) 1 else 0),
+    )
+
+    /** Ouvre la base avec l'appli (migrations + vérification du schéma) et renvoie les jeux par id. */
+    private fun openWithApp(): Map<String, GameEntity> = runBlocking {
+        val db = Room.databaseBuilder(context, AppDatabase::class.java, DB).build().also { room = it }
+        db.gameDao().getAll().associateBy { it.id }
+    }
+
+    @Test
+    fun `version 1 - reminded a faux, source remplie, etat garde`() {
+        createDatabase(1) {
+            insert(it, "gp:7", "Amazon Prime (Luna)", claimed = true)
+            insert(it, "epic:abc:2026-12-01", "Epic Games Store", claimed = false)
+        }
+        val games = openWithApp()
+        val amazon = games.getValue("gp:7")
+        assertEquals(Source.GAMERPOWER, amazon.source)
+        assertEquals(Store.AMAZON, amazon.store)
+        assertTrue(amazon.claimed && amazon.notified)
+        assertFalse(amazon.reminded)
+        assertEquals(Source.EPIC, games.getValue("epic:abc:2026-12-01").source)
+    }
+
+    @Test
+    fun `version 2 - source remplie d'apres le prefixe de l'id, rappel garde`() {
+        createDatabase(2) {
+            insert(it, "gp:1", "Steam", claimed = false)
+            it.execSQL("UPDATE games SET reminded = 1")
+        }
+        val game = openWithApp().getValue("gp:1")
+        assertEquals(Source.GAMERPOWER, game.source)
+        assertEquals(Store.STEAM, game.store)
+        assertTrue(game.reminded)
+    }
+
+    private companion object {
+        const val DB = "migration-test.db"
+    }
+}

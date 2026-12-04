@@ -4,6 +4,8 @@ import fr.freedrop.app.data.AppSettings
 import fr.freedrop.app.data.GameRepository
 import fr.freedrop.app.data.db.GameEntity
 import fr.freedrop.app.data.source.Source
+import fr.freedrop.app.data.source.SourceError
+import fr.freedrop.app.data.source.allSourcesFailed
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
@@ -19,18 +21,21 @@ import java.time.Instant
  */
 class GameChecker(
     private val repository: GameRepository,
-    private val notifier: Notifier,
+    private val notifier: GameNotifier,
     private val settings: AppSettings,
+    private val clock: () -> Instant = Instant::now,
 ) {
 
     private val mutex = Mutex()
 
     /** Renvoie les erreurs des sources en panne (vide si tout va bien). [background] : lancée par le Worker. */
-    suspend fun check(background: Boolean = false): Map<Source, String> = mutex.withLock {
-        // Toute première vérification : les jeux du moment s'affichent dans l'appli, inutile de les notifier.
-        val firstCheck = settings.checkTimes.first().any == null
+    suspend fun check(background: Boolean = false): Map<Source, SourceError> = mutex.withLock {
+        // Toute première vérification, faite dans l'appli : les jeux du moment s'y affichent, inutile de les notifier.
+        // En arrière-plan (Worker passé avant la première ouverture, mise à jour depuis une version sans réglages),
+        // l'utilisateur ne les a pas vus : ils sont notifiés normalement.
+        val firstCheck = !background && settings.checkTimes.first().any == null
         val errors = repository.refresh()
-        if (errors.size < Source.entries.size) settings.recordCheck(Instant.now(), background)
+        if (!allSourcesFailed(errors)) settings.recordCheck(clock(), background)
         notifyPendingLocked(silent = firstCheck)
         errors
     }
@@ -52,7 +57,7 @@ class GameChecker(
             show(toAnnounce, reminder = false) { repository.markNotified(it) }
         }
         if (prefs.remindersEnabled && notifier.canNotify(Notifier.CHANNEL_REMINDERS)) {
-            show(repository.gamesToRemind(), reminder = true) { repository.markReminded(it) }
+            show(repository.gamesToRemind().filter { prefs.follows(it.store) }, reminder = true) { repository.markReminded(it) }
         }
     }
 
@@ -74,7 +79,7 @@ class GameChecker(
                 }
                 if (grouped) notifier.showSummary(games)
                 // Un rappel sort sa notification du groupe : le résumé peut se retrouver seul.
-                if (reminder) notifier.cancelOrphanSummary()
+                if (reminder) notifier.cancelOrphanSummary(removed = shown)
             } finally {
                 if (shown.isNotEmpty()) mark(shown)
             }

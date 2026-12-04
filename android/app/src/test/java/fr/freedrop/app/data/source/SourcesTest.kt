@@ -1,9 +1,9 @@
 package fr.freedrop.app.data.source
 
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import java.io.IOException
 import java.time.Instant
@@ -14,6 +14,14 @@ private fun fixture(name: String): String =
     requireNotNull(SourcesTest::class.java.getResource("/$name")) { "fixture $name absente" }.readText()
 
 class SourcesTest {
+
+    @Test
+    fun `user-agent avec version et page du projet`() {
+        assertEquals(
+            "FreeDrop/0.2.7 (Android; +https://github.com/proprio/depot)",
+            userAgent("0.2.7", "proprio/depot"),
+        )
+    }
 
     private val epic = parseEpic(fixture("epic.json"), NOW)
     private val gamerPower = parseGamerPower(fixture("gamerpower.json"))
@@ -31,7 +39,7 @@ class SourcesTest {
     fun `epic offre a 0 pourcent complete`() {
         val game = epic.current.byTitle("Jeu Gratuit")
         assertEquals("epic:e1:2026-11-26T16:00:00.000Z", game.id)
-        assertEquals("Epic Games Store", game.store)
+        assertEquals(Store.EPIC, game.store)
         assertEquals("https://store.epicgames.com/fr/p/jeu-gratuit", game.url) // catalogNs avant offerMappings et productSlug
         assertEquals("https://img.example/e1-wide.jpg", game.imageUrl) // OfferImageWide avant Thumbnail
         assertEquals(Instant.parse("2026-12-10T16:00:00Z"), game.endsAt)
@@ -107,7 +115,7 @@ class SourcesTest {
             ).joinToString(",") + "]",
         )
         assertEquals(listOf("Primeval"), games.map { it.title })
-        assertEquals("Steam", games.single().store)
+        assertEquals(Store.STEAM, games.single().store)
     }
 
     @Test
@@ -122,7 +130,7 @@ class SourcesTest {
     fun `gamerpower offre steam complete`() {
         val game = gamerPower.byTitle("Jeu Steam (Steam)")
         assertEquals("gp:101", game.id)
-        assertEquals("Steam", game.store)
+        assertEquals(Store.STEAM, game.store)
         assertEquals("https://www.gamerpower.com/open/101", game.url)
         assertEquals("https://img.example/101.jpg", game.imageUrl)
         assertEquals(Instant.parse("2026-12-10T23:59:00Z"), game.endsAt)
@@ -131,7 +139,7 @@ class SourcesTest {
     @Test
     fun `gamerpower end_date N_A donne une fin inconnue`() {
         val game = gamerPower.byTitle("Jeu GOG")
-        assertEquals("GOG", game.store)
+        assertEquals(Store.GOG, game.store)
         assertNull(game.endsAt)
         assertEquals("https://img.example/102-thumb.jpg", game.imageUrl) // image vide : vignette
     }
@@ -139,25 +147,26 @@ class SourcesTest {
     @Test
     fun `gamerpower epic ignore sauf offre amazon prime`() {
         assertTrue(gamerPower.none { it.title == "Jeu Epic" })
-        assertEquals("Amazon Prime (Luna)", gamerPower.byTitle("Jeu Prime").store)
+        assertEquals(Store.AMAZON, gamerPower.byTitle("Jeu Prime").store)
     }
 
     @Test
     fun `gamerpower sans lien direct utilise la page gamerpower`() {
         val game = gamerPower.byTitle("Jeu Ubisoft")
-        assertEquals("Ubisoft", game.store)
+        assertEquals(Store.UBISOFT, game.store)
         assertEquals("https://www.gamerpower.com/108", game.url)
     }
 
     // --- Erreurs ---
 
     @Test
-    fun `erreurs de source en libelles courts`() {
-        assertEquals("HTTP 503", shortError(HttpStatusException(503)))
-        assertEquals("pas de réseau", shortError(java.net.UnknownHostException("store.epicgames.com")))
-        assertEquals("délai dépassé", shortError(java.net.SocketTimeoutException("timeout")))
-        assertEquals("erreur réseau", shortError(IOException("connection reset")))
-        assertEquals("réponse illisible", shortError(kotlinx.serialization.SerializationException("x".repeat(500))))
+    fun `erreurs de source typees`() {
+        assertEquals(SourceError.Http(503), sourceError(HttpStatusException(503)))
+        assertEquals(SourceError.NoNetwork, sourceError(java.net.UnknownHostException("store.epicgames.com")))
+        assertEquals(SourceError.Timeout, sourceError(java.net.SocketTimeoutException("timeout")))
+        assertEquals(SourceError.Network, sourceError(IOException("connection reset")))
+        assertEquals(SourceError.Unreadable, sourceError(kotlinx.serialization.SerializationException("x".repeat(500))))
+        assertEquals(SourceError.Unexpected, sourceError(IllegalStateException()))
     }
 
     // --- Dates ---
@@ -188,7 +197,7 @@ class SourcesTest {
         val result = GameSources(fakeHttp({ fixture("epic.json") }, { fixture("gamerpower.json") })).fetchAllBlocking()
         val gratuits = result.games.filter { it.title.lowercase() == "jeu gratuit" }
         assertEquals(1, gratuits.size)
-        assertEquals("Epic Games Store", gratuits.single().store)
+        assertEquals(Store.EPIC, gratuits.single().store)
         assertEquals(3 + 5 - 1, result.games.size)
         assertEquals(listOf("Jeu Futur"), result.upcoming.map { it.title })
         assertTrue(result.errors.isEmpty())
@@ -200,13 +209,13 @@ class SourcesTest {
             fakeHttp({ throw HttpStatusException(503) }, { fixture("gamerpower.json") }),
         ).fetchAllBlocking()
         assertEquals(5, result.games.size)
-        assertEquals(mapOf(Source.EPIC to "HTTP 503"), result.errors)
+        assertEquals(mapOf(Source.EPIC to SourceError.Http(503)), result.errors)
     }
 
     @Test
     fun `un json inattendu est une erreur de source, pas un plantage`() {
         val result = GameSources(fakeHttp({ fixture("epic.json") }, { "<html>maintenance</html>" })).fetchAllBlocking()
         assertEquals(3, result.games.size)
-        assertEquals(mapOf(Source.GAMERPOWER to "réponse illisible"), result.errors)
+        assertEquals(mapOf(Source.GAMERPOWER to SourceError.Unreadable), result.errors)
     }
 }

@@ -4,6 +4,8 @@ import fr.freedrop.app.data.db.GameEntity
 import fr.freedrop.app.data.source.FetchResult
 import fr.freedrop.app.data.source.Game
 import fr.freedrop.app.data.source.Source
+import fr.freedrop.app.data.source.SourceError
+import fr.freedrop.app.data.source.Store
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -16,10 +18,10 @@ class MergeFetchTest {
     private val now = Instant.parse("2026-12-03T10:00:00Z")
 
     private fun game(id: String, title: String = id, startsAt: Instant? = null) =
-        Game(id, title, "Steam", "https://example.com/$id", null, startsAt, endsAt = null)
+        Game(id, sourceOf(id), title, Store.STEAM, "https://example.com/$id", null, startsAt, endsAt = null)
 
     private fun entity(id: String, available: Boolean = true) = GameEntity(
-        id = id, title = "Ancien titre", store = "Steam", url = "https://old", imageUrl = null,
+        id = id, source = sourceOf(id), title = "Ancien titre", store = Store.STEAM, url = "https://old", imageUrl = null,
         startsAt = null, endsAt = null, firstSeenAt = before, lastSeenAt = before, available = available,
         notified = true, claimed = true, dismissed = false, reminded = true,
     )
@@ -51,7 +53,7 @@ class MergeFetchTest {
 
     @Test
     fun `source en panne ne retire pas ses jeux`() {
-        val result = FetchResult(listOf(game("epic:9:x")), emptyList(), mapOf(Source.GAMERPOWER to "HTTP 503"))
+        val result = FetchResult(listOf(game("epic:9:x")), emptyList(), mapOf(Source.GAMERPOWER to SourceError.Http(503)))
         val rows = mergeFetch(listOf(entity("gp:1")), result, now)
         assertEquals(listOf("epic:9:x"), rows.map { it.id }) // gp:1 n'est pas touché
     }
@@ -63,3 +65,6 @@ class MergeFetchTest {
         assertEquals(start, rows.single().startsAt)
     }
 }
+
+/** Source d'après le préfixe d'un id de test (`epic:`, `gp:`). */
+private fun sourceOf(id: String): Source = Source.entries.first { id.startsWith(it.idPrefix) }

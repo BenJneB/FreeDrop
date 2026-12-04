@@ -1,7 +1,6 @@
 package fr.freedrop.app.ui
 
 import android.app.Application
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
@@ -12,11 +11,10 @@ import fr.freedrop.app.R
 import fr.freedrop.app.appContainer
 import fr.freedrop.app.data.AppSettings
 import fr.freedrop.app.data.UserPrefs
-import fr.freedrop.app.data.source.describeErrors
+import fr.freedrop.app.data.source.Store
 import fr.freedrop.app.work.CheckWorker
 import fr.freedrop.app.work.GameChecker
 import fr.freedrop.app.work.Notifier
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -43,7 +41,7 @@ class SettingsViewModel(
     private val messageChannel = Channel<String>(Channel.BUFFERED)
     val messages = messageChannel.receiveAsFlow()
 
-    fun setStoreFollowed(store: String, followed: Boolean) = viewModelScope.launch {
+    fun setStoreFollowed(store: Store, followed: Boolean) = viewModelScope.launch {
         settings.setStoreFollowed(store, followed)
     }
 
@@ -55,33 +53,15 @@ class SettingsViewModel(
         CheckWorker.schedule(app, hours, replace = true)
     }
 
-    fun checkNow() {
-        if (_checking.value) return
-        viewModelScope.launch {
-            _checking.value = true
-            try {
-                val errors = checker.check()
-                messageChannel.send(
-                    if (errors.isEmpty()) app.getString(R.string.check_done)
-                    else app.getString(R.string.check_partial, describeErrors(errors)),
-                )
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.w(TAG, "Échec de la vérification", e)
-                messageChannel.send(app.getString(R.string.check_failed))
-            } finally {
-                _checking.value = false
-            }
-        }
-    }
+    fun checkNow() = launchCheck(
+        app, checker, _checking,
+        done = R.string.check_done, partial = R.string.check_partial, failed = R.string.check_failed,
+    ) { messageChannel.send(it) }
 
     /** Envoie la notification de test ; faux si les notifications sont bloquées. */
     fun sendTestNotification(): Boolean = notifier.notifyTest()
 
     companion object {
-        private const val TAG = "SettingsViewModel"
-
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY]!!

@@ -1,6 +1,8 @@
 package fr.freedrop.app.ui
 
 import fr.freedrop.app.data.db.GameEntity
+import fr.freedrop.app.data.source.Source
+import fr.freedrop.app.data.source.Store
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.Instant
@@ -10,7 +12,7 @@ class SplitGamesTest {
     private val now = Instant.parse("2026-12-03T10:00:00Z")
 
     private fun entity(id: String, startsAt: String? = null, endsAt: String? = null) = GameEntity(
-        id = id, title = id, store = "Steam", url = "https://example.com", imageUrl = null,
+        id = id, title = id, source = Source.GAMERPOWER, store = Store.STEAM, url = "https://example.com", imageUrl = null,
         startsAt = startsAt?.let(Instant::parse), endsAt = endsAt?.let(Instant::parse),
         firstSeenAt = now, lastSeenAt = now, available = true,
     )

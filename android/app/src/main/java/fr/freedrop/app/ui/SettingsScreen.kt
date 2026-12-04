@@ -37,8 +37,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import fr.freedrop.app.R
 import fr.freedrop.app.data.CHECK_INTERVALS
-import fr.freedrop.app.data.STORES
 import fr.freedrop.app.data.UserPrefs
+import fr.freedrop.app.data.source.Store
 import fr.freedrop.app.work.Notifier
 import kotlinx.coroutines.launch
 
@@ -120,11 +120,11 @@ private fun LabeledRow(text: String, modifier: Modifier, control: @Composable ()
 }
 
 @Composable
-private fun Stores(prefs: UserPrefs, onChange: (String, Boolean) -> Unit) {
-    for (store in STORES) {
+private fun Stores(prefs: UserPrefs, onChange: (Store, Boolean) -> Unit) {
+    for (store in Store.entries) {
         val followed = prefs.follows(store)
         LabeledRow(
-            text = store,
+            text = store.label,
             modifier = Modifier.toggleable(value = followed, role = Role.Checkbox, onValueChange = { onChange(store, it) }),
         ) { Checkbox(checked = followed, onCheckedChange = null) }
     }

@@ -3,6 +3,10 @@ package fr.freedrop.app.data.db
 import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import fr.freedrop.app.data.source.Source
+import fr.freedrop.app.data.source.Store
+import fr.freedrop.app.data.source.isExpired
+import fr.freedrop.app.data.source.isUpcoming
 import java.time.Instant
 
 /**
@@ -12,8 +16,10 @@ import java.time.Instant
 @Entity(tableName = "games")
 data class GameEntity(
     @PrimaryKey val id: String,
+    /** Source qui a renvoyé le jeu (ajoutée en version 3 de la base, remplie d'après le préfixe de l'id). */
+    @ColumnInfo(defaultValue = "") val source: Source,
     val title: String,
-    val store: String,
+    val store: Store,
     val url: String,
     val imageUrl: String?,
     val startsAt: Instant?,
@@ -31,7 +37,10 @@ data class GameEntity(
 )
 
 /** L'offre n'a pas encore commencé (jeu Epic « à venir »). */
-fun GameEntity.isUpcoming(now: Instant): Boolean = startsAt != null && startsAt > now
+fun GameEntity.isUpcoming(now: Instant): Boolean = isUpcoming(startsAt, now)
 
 /** L'offre est terminée, même si la source ne l'a pas encore retirée. */
-fun GameEntity.isExpired(now: Instant): Boolean = endsAt != null && endsAt <= now
+fun GameEntity.isExpired(now: Instant): Boolean = isExpired(endsAt, now)
+
+/** L'offre est finie : retirée par sa source ou date de fin passée (historique, section « Terminés »). */
+fun GameEntity.isEnded(now: Instant): Boolean = !available || isExpired(now)

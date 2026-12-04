@@ -2,7 +2,6 @@ package fr.freedrop.app.work
 
 import android.Manifest
 import android.annotation.SuppressLint
-import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -31,10 +30,25 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 
 /**
+ * Ce dont [GameChecker] a besoin pour notifier : une interface, pour le tester avec un faux sur la JVM.
+ * Voir [Notifier] pour le détail de chaque méthode.
+ */
+interface GameNotifier {
+    fun canNotify(channel: String): Boolean
+    suspend fun prepare(games: List<GameEntity>): List<Prepared>
+    fun show(item: Prepared, reminder: Boolean, grouped: Boolean)
+    fun showSummary(games: List<GameEntity>)
+    fun cancelOrphanSummary(removed: Collection<String>)
+}
+
+/** Notification d'un jeu prête à afficher : l'image (téléchargement lent, annulable) est déjà chargée. */
+class Prepared(val game: GameEntity, internal val image: Bitmap?)
+
+/**
  * Notifications « nouveau jeu gratuit » (une par jeu, regroupées au-delà de [GROUP_THRESHOLD]) et rappels avant
  * la fin d'un jeu. Les deux ont leur propre canal, réglable dans Android ; le rappel remplace la notification du jeu.
  */
-class Notifier(private val context: Context) {
+class Notifier(private val context: Context) : GameNotifier {
 
     private val manager = NotificationManagerCompat.from(context)
 
@@ -59,14 +73,11 @@ class Notifier(private val context: Context) {
      * Vrai si une notification du [channel] s'afficherait : [canNotify], et canal non coupé dans les réglages
      * d'Android. Sinon on ne marque rien, pour que les jeux soient annoncés quand le canal sera réactivé.
      */
-    fun canNotify(channel: String): Boolean =
+    override fun canNotify(channel: String): Boolean =
         canNotify() && manager.getNotificationChannelCompat(channel)?.importance != NotificationManagerCompat.IMPORTANCE_NONE
 
-    /** Notification d'un jeu prête à afficher : l'image (téléchargement lent, annulable) est déjà chargée. */
-    class Prepared internal constructor(val game: GameEntity, internal val image: Bitmap?)
-
     /** Télécharge en parallèle les images des notifications. Annulable sans conséquence : rien n'est affiché. */
-    suspend fun prepare(games: List<GameEntity>): List<Prepared> = coroutineScope {
+    override suspend fun prepare(games: List<GameEntity>): List<Prepared> = coroutineScope {
         games.map { game -> async { Prepared(game, loadImage(game.imageUrl)) } }.awaitAll()
     }
 
@@ -75,14 +86,14 @@ class Notifier(private val context: Context) {
      * [reminder] « se termine bientôt », qui remplace la première si elle est encore là.
      */
     @SuppressLint("MissingPermission") // vérifiée par canNotify(channel) chez l'appelant ; sans elle, notify ne fait rien
-    fun show(item: Prepared, reminder: Boolean, grouped: Boolean = false) {
+    override fun show(item: Prepared, reminder: Boolean, grouped: Boolean) {
         val game = item.game
         val notification = if (reminder) {
-            val text = game.endsAt?.let { context.getString(R.string.notif_reminder_text, game.store, formatDateTime(it)) }
-                ?: context.getString(R.string.notif_game_text, game.store)
+            val text = game.endsAt?.let { context.getString(R.string.notif_reminder_text, game.store.label, formatDateTime(it)) }
+                ?: context.getString(R.string.notif_game_text, game.store.label)
             gameBuilder(game, CHANNEL_REMINDERS, context.getString(R.string.notif_reminder_title, game.title), text, item.image)
         } else {
-            gameBuilder(game, CHANNEL_NEW_GAMES, game.title, context.getString(R.string.notif_game_text, game.store), item.image)
+            gameBuilder(game, CHANNEL_NEW_GAMES, game.title, context.getString(R.string.notif_game_text, game.store.label), item.image)
                 .apply { if (grouped) setGroup(GROUP_NEW_GAMES) }
         }
         manager.notify(game.id, ID_GAME, notification.build())
@@ -90,12 +101,17 @@ class Notifier(private val context: Context) {
 
     /** Résumé « N nouveaux jeux » du groupe, à afficher après ses notifications. */
     @SuppressLint("MissingPermission")
-    fun showSummary(games: List<GameEntity>) = manager.notify(ID_SUMMARY, summary(games))
+    override fun showSummary(games: List<GameEntity>) = manager.notify(ID_SUMMARY, summary(games))
 
-    /** Retire le résumé « N nouveaux jeux » quand plus aucune notification de son groupe n'est affichée. */
-    fun cancelOrphanSummary() {
-        val active = context.getSystemService(NotificationManager::class.java)?.activeNotifications ?: return
-        val children = active.count { it.notification.group == GROUP_NEW_GAMES && it.id != ID_SUMMARY }
+    /**
+     * Retire le résumé « N nouveaux jeux » quand plus aucune notification de son groupe n'est affichée.
+     * [removed] : jeux dont la notification vient d'être retirée ou remplacée (rappel). Android applique notify et
+     * cancel de façon asynchrone : la liste des notifications actives peut encore les montrer dans le groupe.
+     */
+    override fun cancelOrphanSummary(removed: Collection<String>) {
+        val children = manager.activeNotifications.count {
+            it.notification.group == GROUP_NEW_GAMES && it.id != ID_SUMMARY && it.tag !in removed
+        }
         if (children == 0) manager.cancel(ID_SUMMARY)
     }
 
@@ -117,9 +133,8 @@ class Notifier(private val context: Context) {
     /** Retire la notification d'un jeu (ex. après « Déjà récupéré »), et le résumé s'il ne résume plus rien. */
     fun cancel(gameId: String) {
         manager.cancel(gameId, ID_GAME)
-        cancelOrphanSummary()
+        cancelOrphanSummary(removed = listOf(gameId))
     }
-
 
     private fun gameBuilder(
         game: GameEntity,

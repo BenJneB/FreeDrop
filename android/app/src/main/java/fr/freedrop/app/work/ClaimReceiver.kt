@@ -7,7 +7,6 @@ import android.content.Intent
 import android.util.Log
 import androidx.core.net.toUri
 import fr.freedrop.app.appContainer
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
@@ -19,7 +18,7 @@ class ClaimReceiver : BroadcastReceiver() {
         val container = context.appContainer
         container.notifier.cancel(gameId)
         val pending = goAsync()
-        CoroutineScope(Dispatchers.IO).launch {
+        container.appScope.launch(Dispatchers.IO) {
             try {
                 container.repository.setClaimed(gameId, true)
             } catch (e: Exception) {

@@ -7,15 +7,15 @@ import fr.freedrop.app.data.db.isUpcoming
 import fr.freedrop.app.data.source.FetchResult
 import fr.freedrop.app.data.source.GameSources
 import fr.freedrop.app.data.source.Source
+import fr.freedrop.app.data.source.SourceError
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.time.Duration
 import java.time.Instant
 
-/** Les jeux expirés depuis plus longtemps que ça sont supprimés de la base. */
+/** Les jeux expirés depuis plus longtemps que ça sont supprimés de la base (sauf les jeux récupérés). */
 private val PURGE_AFTER: Duration = Duration.ofDays(180)
 
 /** Un rappel part quand il reste moins que ça avant la fin d'un jeu non récupéré. */
@@ -25,21 +25,23 @@ val REMIND_BEFORE: Duration = Duration.ofHours(24)
 class GameRepository(
     private val dao: GameDao,
     private val sources: GameSources,
-    /** Réglages : seuls les jeux des boutiques suivies sont montrés et rappelés. */
+    /** Réglages : seuls les jeux des boutiques suivies sont montrés. */
     private val prefs: Flow<UserPrefs>,
     private val clock: () -> Instant = Instant::now,
 ) {
     /** Jeux encore proposés, ni récupérés ni ignorés, des boutiques suivies. Suit la base et les réglages. */
-    val visibleGames: Flow<List<GameEntity>> = dao.observeVisible().followedOnly()
+    val visibleGames: Flow<List<GameEntity>> =
+        combine(dao.observeVisible(), prefs) { games, prefs -> games.filter { prefs.follows(it.store) } }
 
-    /** Tous les jeux de la base des boutiques suivies, pour l'historique. */
-    val allGames: Flow<List<GameEntity>> = dao.observeAll().followedOnly()
-
-    private fun Flow<List<GameEntity>>.followedOnly(): Flow<List<GameEntity>> =
-        combine(this, prefs) { games, prefs -> games.filter { prefs.follows(it.store) } }
+    /**
+     * Jeux de la base pour l'historique : ceux des boutiques suivies, plus les jeux récupérés de toutes les boutiques
+     * (un jeu récupéré reste acquis même si l'on ne suit plus sa boutique).
+     */
+    val allGames: Flow<List<GameEntity>> =
+        combine(dao.observeAll(), prefs) { games, prefs -> games.filter(prefs::showsInHistory) }
 
     /** Interroge les sources et met la base à jour. Renvoie les erreurs des sources en panne (vide si tout va bien). */
-    suspend fun refresh(): Map<Source, String> = withContext(Dispatchers.IO) {
+    suspend fun refresh(): Map<Source, SourceError> = withContext(Dispatchers.IO) {
         val now = clock()
         val result = sources.fetchAll(now)
         dao.mergeAndPurge(purgeBefore = now - PURGE_AFTER) { existing -> mergeFetch(existing, result, now) }
@@ -52,11 +54,8 @@ class GameRepository(
     /** Marque notifiés ; un jeu qui se termine dans moins de [REMIND_BEFORE] n'aura pas en plus de rappel. */
     suspend fun markNotified(ids: List<String>) = dao.markNotified(ids, remindCutoff = clock() + REMIND_BEFORE)
 
-    /** Jeux en cours des boutiques suivies qui se terminent dans moins de [REMIND_BEFORE], sans rappel envoyé. */
-    suspend fun gamesToRemind(): List<GameEntity> {
-        val prefs = prefs.first()
-        return selectToRemind(dao.getNotReminded(), clock()).filter { prefs.follows(it.store) }
-    }
+    /** Jeux en cours, de toutes les boutiques, qui se terminent dans moins de [REMIND_BEFORE], sans rappel envoyé. */
+    suspend fun gamesToRemind(): List<GameEntity> = selectToRemind(dao.getNotReminded(), clock())
 
     suspend fun markReminded(ids: List<String>) = dao.markReminded(ids)
 
@@ -73,7 +72,7 @@ internal fun selectToNotify(games: List<GameEntity>, now: Instant): List<GameEnt
 internal fun selectToRemind(games: List<GameEntity>, now: Instant): List<GameEntity> =
     games.filter { game ->
         val end = game.endsAt ?: return@filter false
-        !game.isUpcoming(now) && end > now && end <= now + REMIND_BEFORE
+        !game.isUpcoming(now) && !game.isExpired(now) && end <= now + REMIND_BEFORE
     }
 
 /**
@@ -90,6 +89,7 @@ internal fun mergeFetch(existing: List<GameEntity>, result: FetchResult, now: In
     val upserts = fetched.map { game ->
         val fresh = GameEntity(
             id = game.id,
+            source = game.source,
             title = game.title,
             store = game.store,
             url = game.url,
@@ -112,7 +112,7 @@ internal fun mergeFetch(existing: List<GameEntity>, result: FetchResult, now: In
         } ?: fresh
     }
     val gone = existing
-        .filter { it.available && it.id !in fetchedIds && result.answered(Source.ofGameId(it.id)) }
+        .filter { it.available && it.id !in fetchedIds && result.answered(it.source) }
         .map { it.copy(available = false) }
     return upserts + gone
 }
