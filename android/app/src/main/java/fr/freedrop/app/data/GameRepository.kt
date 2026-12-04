@@ -15,7 +15,7 @@ import kotlinx.coroutines.withContext
 import java.time.Duration
 import java.time.Instant
 
-/** Les jeux expirés depuis plus longtemps que ça sont supprimés de la base. */
+/** Les jeux expirés depuis plus longtemps que ça sont supprimés de la base (sauf les jeux récupérés). */
 private val PURGE_AFTER: Duration = Duration.ofDays(180)
 
 /** Un rappel part quand il reste moins que ça avant la fin d'un jeu non récupéré. */
@@ -32,8 +32,12 @@ class GameRepository(
     /** Jeux encore proposés, ni récupérés ni ignorés, des boutiques suivies. Suit la base et les réglages. */
     val visibleGames: Flow<List<GameEntity>> = dao.observeVisible().followedOnly()
 
-    /** Tous les jeux de la base des boutiques suivies, pour l'historique. */
-    val allGames: Flow<List<GameEntity>> = dao.observeAll().followedOnly()
+    /**
+     * Jeux de la base pour l'historique : ceux des boutiques suivies, plus les jeux récupérés de toutes les boutiques
+     * (un jeu récupéré reste acquis même si l'on ne suit plus sa boutique).
+     */
+    val allGames: Flow<List<GameEntity>> =
+        combine(dao.observeAll(), prefs) { games, prefs -> games.filter(prefs::showsInHistory) }
 
     private fun Flow<List<GameEntity>>.followedOnly(): Flow<List<GameEntity>> =
         combine(this, prefs) { games, prefs -> games.filter { prefs.follows(it.store) } }

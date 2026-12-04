@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import fr.freedrop.app.data.AppSettings
 import fr.freedrop.app.data.GameRepository
 import fr.freedrop.app.data.db.GameEntity
 import fr.freedrop.app.data.source.describeErrors
@@ -22,11 +23,20 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.Duration
 import java.time.Instant
+
+/** À l'ouverture, pas de vérification automatique si la dernière réussie date de moins que ça (tirer force toujours). */
+private val OPEN_CHECK_MIN_INTERVAL: Duration = Duration.ofMinutes(5)
+
+/** Vrai si l'ouverture de l'appli doit lancer une vérification : aucune réussie, ou la dernière est assez ancienne. */
+internal fun shouldCheckOnOpen(lastCheck: Instant?, now: Instant): Boolean =
+    lastCheck == null || !lastCheck.isAfter(now - OPEN_CHECK_MIN_INTERVAL)
 
 /** Ce qu'affiche l'écran « En cours ». [loaded] passe à vrai dès la première lecture de la base. */
 data class HomeState(
@@ -45,6 +55,7 @@ class HomeViewModel(
     private val repository: GameRepository,
     private val checker: GameChecker,
     private val notifier: Notifier,
+    private val settings: AppSettings,
 ) : ViewModel() {
 
     private val refreshing = MutableStateFlow(false)
@@ -69,7 +80,10 @@ class HomeViewModel(
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeState())
 
     init {
-        refresh() // une vérification à chaque ouverture de l'appli
+        // Une vérification à l'ouverture de l'appli, sauf si la dernière vient d'avoir lieu.
+        viewModelScope.launch {
+            if (shouldCheckOnOpen(settings.checkTimes.first().any, Instant.now())) refresh()
+        }
     }
 
     fun refresh() {
@@ -114,7 +128,7 @@ class HomeViewModel(
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val container = this[APPLICATION_KEY]!!.appContainer
-                HomeViewModel(container.repository, container.checker, container.notifier)
+                HomeViewModel(container.repository, container.checker, container.notifier, container.settings)
             }
         }
     }

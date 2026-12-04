@@ -1,5 +1,6 @@
 package fr.freedrop.app.data.source
 
+import fr.freedrop.app.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -99,6 +100,10 @@ internal fun shortError(e: Throwable): String = when (e) {
     else -> "erreur inattendue"
 }
 
+/** User-Agent envoyé aux sources : nom, version et page du projet (usage habituel envers les API publiques). */
+internal fun userAgent(version: String, repository: String): String =
+    "FreeDrop/$version (Android; +https://github.com/$repository)"
+
 /** Le client HTTP de l'appli, partagé par les sources et par Coil (un seul pool de connexions). */
 fun newHttpClient(): OkHttpClient = OkHttpClient.Builder()
     .callTimeout(30, TimeUnit.SECONDS)
@@ -122,6 +127,6 @@ class OkHttpGet(private val client: () -> OkHttpClient) : (String) -> String {
     }
 
     private companion object {
-        const val USER_AGENT = "FreeDrop/1.0 (Android)"
+        val USER_AGENT = userAgent(BuildConfig.VERSION_NAME, BuildConfig.GITHUB_REPOSITORY)
     }
 }

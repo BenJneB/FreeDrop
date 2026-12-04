@@ -8,3 +8,5 @@ captures/
 # Clés de signature : jamais dans le dépôt.
 *.jks
 *.keystore
+# Clés locales (clé IsThereAnyDeal, signature) : jamais dans le dépôt.
+.env

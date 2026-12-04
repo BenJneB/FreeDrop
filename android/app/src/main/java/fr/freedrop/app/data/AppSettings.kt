@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import fr.freedrop.app.data.db.GameEntity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
@@ -38,6 +39,9 @@ data class UserPrefs(
     val remindersEnabled: Boolean = true,
 ) {
     fun follows(store: String): Boolean = store !in hiddenStores
+
+    /** Historique : boutiques suivies, plus les jeux récupérés de toutes les boutiques (un jeu récupéré reste acquis). */
+    fun showsInHistory(game: GameEntity): Boolean = game.claimed || follows(game.store)
 }
 
 /** Petits réglages et états de l'appli, hors de la base des jeux. */

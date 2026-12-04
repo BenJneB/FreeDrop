@@ -61,7 +61,10 @@ internal fun splitHistory(games: List<GameEntity>, now: Instant): History {
     )
 }
 
-/** Écran Historique : jeux récupérés, ignorés et terminés des boutiques suivies. La base garde les jeux terminés 180 jours. */
+/**
+ * Écran Historique : jeux récupérés (toutes boutiques), ignorés et terminés (boutiques suivies).
+ * La base garde les jeux terminés 180 jours, et les jeux récupérés pour toujours.
+ */
 @Composable
 fun HistoryScreen(onBack: () -> Unit) {
     val repository = LocalContext.current.appContainer.repository

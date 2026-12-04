@@ -42,10 +42,10 @@
     <!-- Réglages -->
     <string name="settings_title">Réglages</string>
     <string name="settings_stores">Boutiques suivies</string>
-    <string name="settings_stores_help">Les jeux des boutiques décochées ne sont ni affichés ni notifiés.</string>
+    <string name="settings_stores_help">Les jeux des boutiques décochées ne sont ni affichés ni notifiés. Ceux que vous avez récupérés restent dans l\'historique.</string>
     <string name="settings_frequency">Vérification en arrière-plan</string>
     <string name="settings_frequency_hours">Toutes les %d h</string>
-    <string name="settings_frequency_help">Android peut retarder une vérification (batterie faible, pas de réseau). L\'appli vérifie aussi à chaque ouverture.</string>
+    <string name="settings_frequency_help">Android peut retarder une vérification (batterie faible, pas de réseau). L\'appli vérifie aussi à l\'ouverture (au plus toutes les 5 min ; tirez l\'accueil vers le bas pour forcer).</string>
     <string name="settings_reminder">Rappel</string>
     <string name="settings_reminder_text">Prévenir 24 h avant la fin d\'un jeu pas encore récupéré</string>
     <string name="settings_tools">Outils</string>
@@ -76,7 +76,7 @@
     <string name="last_check_background">Dont en arrière-plan : %s</string>
     <string name="last_check_never">jamais</string>
     <string name="last_check_at">%1$s (%2$s)</string>
-    <string name="last_check_help">L\'appli vérifie à chaque ouverture, et en arrière-plan environ toutes les %d h (fréquence réglable dans les Réglages ; la première fois une période après l\'installation). Si la dernière vérification en arrière-plan date de plus d\'une journée, le téléphone la bloque sans doute : refaites les réglages ci-dessous.</string>
+    <string name="last_check_help">L\'appli vérifie à l\'ouverture (au plus toutes les 5 min), et en arrière-plan environ toutes les %d h (fréquence réglable dans les Réglages ; la première fois une période après l\'installation). Si la dernière vérification en arrière-plan date de plus d\'une journée, le téléphone la bloque sans doute : refaites les réglages ci-dessous.</string>
     <string name="ago_now">à l\'instant</string>
     <string name="ago_minutes">il y a %d min</string>
     <string name="ago_hours">il y a %d h</string>

@@ -15,6 +15,14 @@ private fun fixture(name: String): String =
 
 class SourcesTest {
 
+    @Test
+    fun `user-agent avec version et page du projet`() {
+        assertEquals(
+            "FreeDrop/0.2.7 (Android; +https://github.com/proprio/depot)",
+            userAgent("0.2.7", "proprio/depot"),
+        )
+    }
+
     private val epic = parseEpic(fixture("epic.json"), NOW)
     private val gamerPower = parseGamerPower(fixture("gamerpower.json"))
 
