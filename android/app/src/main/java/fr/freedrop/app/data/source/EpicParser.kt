@@ -49,16 +49,31 @@ private fun EpicElement.toGame(offer: EpicOffer, start: Instant?, end: Instant?)
     val image = listOf("OfferImageWide", "DieselStoreFrontWide", "Thumbnail")
         .firstNotNullOfOrNull { type -> keyImages.firstOrNull { it.type == type && !it.url.isNullOrBlank() }?.url }
         ?: keyImages.firstOrNull { !it.url.isNullOrBlank() }?.url
+    val gameTitle = title?.takeIf(String::isNotBlank) ?: "Jeu Epic"
     return Game(
         id = "${Source.EPIC.idPrefix}$epicId:${offer.startDate ?: offer.endDate ?: "sans-date"}",
         source = Source.EPIC,
-        title = title?.takeIf(String::isNotBlank) ?: "Jeu Epic",
+        title = gameTitle,
         store = Store.EPIC,
         url = if (slug != null) "https://store.epicgames.com/fr/p/$slug" else "https://store.epicgames.com/fr/free-games",
         imageUrl = image,
         startsAt = start,
         endsAt = end,
+        worth = price?.totalPrice?.toWorth(),
+        description = cleanDescription(description, gameTitle),
     )
+}
+
+/**
+ * Prix habituel (`originalPrice`, avant la promotion) : texte d'Epic (« 19,99 € ») et montant en centimes.
+ * Rien si le prix est nul ou absent (offres « mystère », jeux gratuits pour toujours).
+ */
+private fun EpicTotalPrice.toWorth(): Worth? {
+    val amount = originalPrice?.takeIf { it > 0 } ?: return null
+    val text = fmtPrice?.originalPrice?.trim()?.takeIf { it.isNotEmpty() && it != "0" } ?: return null
+    // Montant en unités de la plus petite division de la devise ; seuls les centimes (2 décimales) sont additionnés.
+    val cents = amount.takeIf { (currencyInfo?.decimals ?: 2) == 2 }
+    return Worth(text, cents, currencyCode?.takeIf { cents != null && it.isNotBlank() })
 }
 
 // --- Format JSON d'Epic (seuls les champs utiles ; tout est facultatif pour résister aux changements) ---
@@ -79,12 +94,31 @@ private class EpicSearchStore(val elements: List<EpicElement> = emptyList())
 private class EpicElement(
     val id: String? = null,
     val title: String? = null,
+    val description: String? = null,
     val productSlug: String? = null,
     val catalogNs: EpicCatalogNs? = null,
     val offerMappings: List<EpicMapping>? = null,
     val keyImages: List<EpicImage> = emptyList(),
     val promotions: EpicPromotions? = null,
+    val price: EpicPrice? = null,
 )
+
+@Serializable
+private class EpicPrice(val totalPrice: EpicTotalPrice? = null)
+
+@Serializable
+private class EpicTotalPrice(
+    val originalPrice: Long? = null,
+    val currencyCode: String? = null,
+    val currencyInfo: EpicCurrencyInfo? = null,
+    val fmtPrice: EpicFmtPrice? = null,
+)
+
+@Serializable
+private class EpicCurrencyInfo(val decimals: Int? = null)
+
+@Serializable
+private class EpicFmtPrice(val originalPrice: String? = null)
 
 @Serializable
 private class EpicCatalogNs(val mappings: List<EpicMapping>? = null)

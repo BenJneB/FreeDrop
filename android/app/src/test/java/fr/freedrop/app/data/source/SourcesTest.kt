@@ -46,6 +46,21 @@ class SourcesTest {
     }
 
     @Test
+    fun `epic prix habituel et description`() {
+        val game = epic.current.byTitle("Jeu Gratuit")
+        assertEquals(Worth("19,99\u00A0€", 1999, "EUR"), game.worth)
+        assertEquals("Un jeu de réflexion.", game.description)
+    }
+
+    @Test
+    fun `epic prix nul ou absent et description egale au titre ignores`() {
+        val sansSlug = epic.current.byTitle("Sans Slug")
+        assertNull(sansSlug.worth)
+        assertNull(sansSlug.description) // « Sans Slug » avec une espace insécable : même texte que le titre
+        assertNull(epic.upcoming.single().worth)
+    }
+
+    @Test
     fun `epic offre a -50 pourcent ignoree`() {
         assertTrue(epic.current.none { it.title == "Jeu Soldé" })
         assertTrue(epic.upcoming.none { it.title == "Jeu Soldé" })
@@ -134,6 +149,25 @@ class SourcesTest {
         assertEquals("https://www.gamerpower.com/open/101", game.url)
         assertEquals("https://img.example/101.jpg", game.imageUrl)
         assertEquals(Instant.parse("2026-12-10T23:59:00Z"), game.endsAt)
+    }
+
+    @Test
+    fun `gamerpower valeur et description`() {
+        val game = gamerPower.byTitle("Jeu Steam (Steam)")
+        assertEquals(Worth("$19.99", 1999, "USD"), game.worth)
+        assertEquals("Grab it for free on Steam!", game.description)
+        assertNull(gamerPower.byTitle("Jeu GOG").worth) // champ absent
+    }
+
+    @Test
+    fun `gamerpower valeur lue en dollars, N_A ignore, autre format affiche sans montant`() {
+        assertNull(parseWorth("N/A"))
+        assertNull(parseWorth(""))
+        assertNull(parseWorth("$0.00"))
+        assertEquals(Worth("$4.99", 499, "USD"), parseWorth(" $4.99 "))
+        assertEquals(Worth("$20", 2000, "USD"), parseWorth("$20"))
+        assertEquals(Worth("$2.5", 250, "USD"), parseWorth("$2.5"))
+        assertEquals(Worth("€9.99"), parseWorth("€9.99"))
     }
 
     @Test

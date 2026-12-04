@@ -6,6 +6,7 @@ import fr.freedrop.app.data.source.Game
 import fr.freedrop.app.data.source.Source
 import fr.freedrop.app.data.source.SourceError
 import fr.freedrop.app.data.source.Store
+import fr.freedrop.app.data.source.Worth
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -43,6 +44,16 @@ class MergeFetchTest {
         assertEquals(before, row.firstSeenAt)
         assertEquals(now, row.lastSeenAt)
         assertTrue(row.notified && row.claimed && row.reminded)
+    }
+
+    @Test
+    fun `prix et description recopies depuis la source`() {
+        val fetched = game("gp:1").copy(worth = Worth("$4.99", 499, "USD"), description = "Un jeu.")
+        val row = mergeFetch(listOf(entity("gp:1")), FetchResult(listOf(fetched), emptyList()), now).single()
+        assertEquals("$4.99", row.worth)
+        assertEquals(499L, row.worthCents)
+        assertEquals("USD", row.currency)
+        assertEquals("Un jeu.", row.description)
     }
 
     @Test

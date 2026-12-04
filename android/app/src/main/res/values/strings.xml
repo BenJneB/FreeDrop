@@ -19,6 +19,11 @@
     <string name="menu_test_notification">Envoyer une notification de test</string>
     <string name="channel_new_games">Nouveaux jeux gratuits</string>
     <string name="notif_game_text">Gratuit sur %s</string>
+    <string name="notif_game_text_worth">Gratuit sur %1$s au lieu de %2$s</string>
+    <string name="worth_free">gratuit</string>
+    <string name="worth_was">Prix habituel %s, gratuit</string>
+    <string name="description_more">Lire la suite</string>
+    <string name="description_less">Réduire</string>
     <string name="notif_summary_title">%d nouveaux jeux gratuits</string>
     <string name="notif_test_title">Notification de test</string>
     <string name="notif_test_text">Les notifications de FreeDrop fonctionnent.</string>
@@ -48,6 +53,8 @@
     <string name="history_title">Historique</string>
     <string name="history_empty">Rien pour l\'instant.\nLes jeux récupérés, ignorés ou terminés apparaîtront ici.</string>
     <string name="history_claimed">Récupérés</string>
+    <string name="history_saved">Économisé : %s</string>
+    <string name="history_saved_sum_separator">" + "</string>
     <string name="history_dismissed">Ignorés</string>
     <string name="history_ended">Terminés sans être récupérés</string>
     <string name="history_until">jusqu\'au %s</string>

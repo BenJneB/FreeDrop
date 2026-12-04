@@ -10,12 +10,29 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.text.NumberFormat
+import java.util.Currency
 import java.util.Locale
 
 private val DATE_TIME = DateTimeFormatter.ofPattern("d MMMM 'à' HH'h'mm", Locale.FRENCH)
 
 /** « 3 décembre à 14h05 », dans le fuseau du téléphone. */
 fun formatDateTime(instant: Instant): String = DATE_TIME.format(instant.atZone(ZoneId.systemDefault()))
+
+/**
+ * Montant en centimes : « 84,95 € » pour l'euro (format français), « $32.97 » pour le dollar (format des
+ * valeurs de GamerPower), format français pour les autres devises (« 12,00 £ ») ; code brut si la devise est inconnue.
+ */
+fun formatMoney(cents: Long, currency: String): String {
+    val locale = if (currency == "USD") Locale.US else Locale.FRANCE
+    val format = NumberFormat.getCurrencyInstance(locale)
+    try {
+        format.currency = Currency.getInstance(currency)
+    } catch (_: IllegalArgumentException) {
+        return "%.2f %s".format(Locale.FRANCE, cents / 100.0, currency)
+    }
+    return format.format(cents / 100.0)
+}
 
 /** « à l'instant », « il y a 12 min », « il y a 3 h », « il y a 2 j ». */
 @Composable

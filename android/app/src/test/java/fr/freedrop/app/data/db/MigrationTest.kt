@@ -17,6 +17,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -44,10 +45,14 @@ class MigrationTest {
     /** Crée la base telle qu'en [version], puis y exécute [fill]. */
     private fun createDatabase(version: Int, fill: (SupportSQLiteDatabase) -> Unit) {
         val schema = Json.parseToJsonElement(File("schemas/${AppDatabase::class.qualifiedName}/$version.json").readText())
-        val createSql = schema.jsonObject.getValue("database").jsonObject.getValue("entities").jsonArray
-            .single().jsonObject.getValue("createSql").jsonPrimitive.content.replace("\${TABLE_NAME}", "games")
+        // Toutes les tables de cette version (« games », puis « check_log » à partir de la version 4).
+        val createSql = schema.jsonObject.getValue("database").jsonObject.getValue("entities").jsonArray.map {
+            val entity = it.jsonObject
+            entity.getValue("createSql").jsonPrimitive.content
+                .replace("\${TABLE_NAME}", entity.getValue("tableName").jsonPrimitive.content)
+        }
         val callback = object : SupportSQLiteOpenHelper.Callback(version) {
-            override fun onCreate(db: SupportSQLiteDatabase) = db.execSQL(createSql)
+            override fun onCreate(db: SupportSQLiteDatabase) = createSql.forEach(db::execSQL)
             override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
         }
         val config = SupportSQLiteOpenHelper.Configuration.builder(context).name(DB).callback(callback).build()
@@ -103,6 +108,19 @@ class MigrationTest {
         assertTrue(game.claimed)
         assertEquals(Source.GAMERPOWER, game.source)
         assertEquals(0, runBlocking { room!!.checkLogDao().observeAll().first() }.size)
+    }
+
+    @Test
+    fun `version 4 - jeux gardes, prix et description vides jusqu'a la prochaine verification`() {
+        createDatabase(4) {
+            insert(it, "epic:e1:2026-12-01", "Epic Games Store", claimed = true)
+            it.execSQL("UPDATE games SET source = 'EPIC'")
+        }
+        val game = openWithApp().getValue("epic:e1:2026-12-01")
+        assertTrue(game.claimed)
+        assertNull(game.worth)
+        assertNull(game.worthCents)
+        assertNull(game.description)
     }
 
     private companion object {

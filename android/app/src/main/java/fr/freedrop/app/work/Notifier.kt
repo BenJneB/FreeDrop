@@ -98,7 +98,9 @@ class Notifier(private val context: Context) : GameNotifier {
                 ?: context.getString(R.string.notif_game_text, game.store.label)
             gameBuilder(game, CHANNEL_REMINDERS, context.getString(R.string.notif_reminder_title, game.title), text, item.image)
         } else {
-            gameBuilder(game, CHANNEL_NEW_GAMES, game.title, context.getString(R.string.notif_game_text, game.store.label), item.image)
+            val text = game.worth?.let { context.getString(R.string.notif_game_text_worth, game.store.label, it) }
+                ?: context.getString(R.string.notif_game_text, game.store.label)
+            gameBuilder(game, CHANNEL_NEW_GAMES, game.title, text, item.image)
                 .apply { if (grouped) setGroup(GROUP_NEW_GAMES) }
         }
         manager.notify(game.id, ID_GAME, notification.build())

@@ -26,17 +26,35 @@ internal fun parseGamerPower(body: String): List<Game> =
         val url = g.openGiveawayUrl?.takeIf(String::isNotBlank)
             ?: g.gamerpowerUrl?.takeIf(String::isNotBlank)
             ?: return@mapNotNull null
+        val title = (g.title ?: "Jeu gratuit").replace(" Giveaway", "").trim()
         Game(
             id = "${Source.GAMERPOWER.idPrefix}$id",
             source = Source.GAMERPOWER,
-            title = (g.title ?: "Jeu gratuit").replace(" Giveaway", "").trim(),
+            title = title,
             store = store,
             url = url,
             imageUrl = g.image?.takeIf(String::isNotBlank) ?: g.thumbnail?.takeIf(String::isNotBlank),
             startsAt = null,
             endsAt = parseDate(g.endDate),
+            worth = parseWorth(g.worth),
+            description = cleanDescription(g.description, title),
         )
     }
+
+/** « $19.99 » : un montant en dollars, avec ou sans centimes. */
+private val DOLLARS = Regex("""^\$(\d+)(?:\.(\d{1,2}))?$""")
+
+/**
+ * Champ `worth` de GamerPower : « $19.99 », ou « N/A » (rien). Un autre format est affiché tel quel, sans compter
+ * dans le total économisé.
+ */
+internal fun parseWorth(worth: String?): Worth? {
+    val text = worth?.trim()?.takeIf { it.isNotEmpty() && !it.equals("N/A", ignoreCase = true) } ?: return null
+    val match = DOLLARS.matchEntire(text) ?: return Worth(text)
+    val (units, decimals) = match.destructured
+    val cents = units.toLong() * 100 + decimals.padEnd(2, '0').toLong()
+    return if (cents > 0) Worth(text, cents, "USD") else null
+}
 
 /**
  * Boutique de l'offre (`store_label` de free_games.py), ou null si l'offre est écartée :
@@ -62,6 +80,7 @@ private class GamerPowerGiveaway(
     val id: Long? = null,
     val title: String? = null,
     val description: String? = null,
+    val worth: String? = null,
     val platforms: String = "",
     val status: String = "Active",
     val image: String? = null,

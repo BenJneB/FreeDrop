@@ -15,15 +15,17 @@ import java.time.Instant
 
 /**
  * Version 2 (J6) : colonne `reminded`. Version 3 (V1) : colonne `source`. Version 4 (V4) : table `check_log`.
+ * Version 5 (V5) : prix habituel et description des jeux.
  * Migrations automatiques, à partir des schémas versionnés dans app/schemas.
  */
 @Database(
     entities = [GameEntity::class, CheckLogEntry::class],
-    version = 4,
+    version = 5,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3, spec = AppDatabase.AddSource::class),
         AutoMigration(from = 3, to = 4),
+        AutoMigration(from = 4, to = 5),
     ],
 )
 @TypeConverters(InstantConverter::class, StoreConverter::class, SourceErrorsConverter::class)

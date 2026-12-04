@@ -130,7 +130,7 @@ Un commit par jalon (fait par l'utilisateur).
   l'anti-rafale non notée, retours Journal → Fiabilité → Réglages.
   **Reste à vérifier** : une nuit avec l'APK installé, pour voir les lignes « En arrière-plan ».
 
-- [ ] **V5 — Infos et statistiques**
+- [x] **V5 — Infos et statistiques** (2026-12-04 ; reste : notification avec la valeur, voir ci-dessous)
   - Modèle : `worth` (texte affiché, ex. « 19,99 € ») + `worthCents` / `currency` quand ils sont lisibles ;
     `description` courte (masquée si vide ou égale au titre) ;
   - Accueil : valeur barrée sur la carte (« ~~19,99 €~~ gratuit »), description repliable ;
@@ -138,6 +138,20 @@ Un commit par jalon (fait par l'utilisateur).
     décochées (A10) ; les récupérés ne sont jamais purgés (A13)) ;
   - Notification : valeur dans le texte quand elle est connue.
   *Critère : la valeur s'affiche pour Epic et GamerPower, et le total suit les jeux marqués récupérés.*
+  Fait : `Worth` (texte de la source, centimes et devise ISO si lisibles) ; Epic : `price.totalPrice.originalPrice`
+  + `fmtPrice.originalPrice` (rien si prix nul : offres « mystère »), GamerPower : `worth` « $X.YY » → USD, « N/A »
+  ignoré, autre format affiché sans compter dans le total ; `cleanDescription` (vide ou égale au titre → rien,
+  espaces insécables compris). Base v5 (AutoMigration 4→5 : colonnes `worth`, `worthCents`, `currency`,
+  `description`, remplies à la vérification suivante). Accueil : « ~~19,99 €~~ **gratuit** » (TalkBack lit
+  « Prix habituel 19,99 €, gratuit ») et description sur 2 lignes avec « Lire la suite » / « Réduire ».
+  Historique : « Économisé : 16,19 € + $9.99 » en tête (euro d'abord), valeur sur chaque jeu récupéré.
+  Notification : « Gratuit sur Steam au lieu de $9.99 ». Tests : parseurs, `parseWorth`, `savings`,
+  `formatMoney`, `mergeFetch`, `MigrationTest` (v4 ; le test crée maintenant toutes les tables du schéma).
+  Testé sur le téléphone (APK dev) : migration, valeur et description Epic / GamerPower, « Lire la suite »,
+  total à deux devises qui suit « Déjà récupéré » / « Annuler ».
+  **Epic mobile** (constat de §3) : vérifié, `freeGamesPromotions` ne renvoie que des jeux PC (aucune catégorie ni
+  étiquette mobile) → V6 s'appuie sur GamerPower `platform=android`.
+  **Reste à vérifier** : la notification avec la valeur, au prochain nouveau jeu.
 
 - [ ] **V6 — Plus de jeux et de sources**
   - **Boutiques « petites »** : itch.io, IndieGala et autres offres DRM-Free (déjà reçues de GamerPower, aujourd'hui
@@ -189,23 +203,23 @@ Un commit par jalon (fait par l'utilisateur).
 
 Choix encore discutables (les autres sont considérés comme acquis). Pour chacun : garder, changer, ou à revoir plus tard.
 
-| # | Thème | Choix actuel | Décision (V0, 2026-12-04) |
-|---|---|---|---|
-| A1 | CI | Workflow seulement sur PR et lancement manuel (rien à la fusion) | **Changé** : Release auto sur `main` (V2) |
-| A2 | Signature | Clé et alias `jeuxgratuits` gardés après le renommage en FreeDrop | **Gardé** (alias invisible, changer de clé obligerait à désinstaller) |
-| A3 | Installation | APK de développement signé debug (incompatible avec l'APK de la CI : désinstaller pour changer) | **Changé (V0)** : build debug en `fr.freedrop.app.debug`, nommé « FreeDrop dev », installé **à côté** de l'APK release (données séparées) ; tests adb autorisés sur les deux paquets |
-| A4 | Notifications | 1re vérification silencieuse : aucun jeu du moment notifié ni rappelé à l'installation | **Gardé** |
-| A5 | Notifications | Jeux à venir notifiés seulement quand ils démarrent (pas d'« annonce » à l'avance) | **Gardé** |
-| A6 | Notifications | Rappel 24 h activé par défaut, canal à part, remplace la notification du jeu | **Gardé** |
-| A7 | Notifications | Recocher une boutique n'annonce pas ses offres en cours (marquées sans notification) | **Gardé** |
-| A8 | Arrière-plan | Vérification à chaque ouverture de l'appli, en plus du Worker ; Worker toutes les 6 h par défaut, 1er passage après une période | **Gardé + anti-rafale (V0)** : pas de vérification automatique à l'ouverture si la dernière réussie a moins de 5 min ; tirer pour rafraîchir et « Vérifier maintenant » forcent toujours |
-| A9 | Arrière-plan | « Vérification réussie » = au moins une source a répondu | **Gardé** (détail par source en V4 et V6) |
-| A10 | Réglages | Boutiques décochées : masquées partout (accueil, historique, notifications) mais gardées en base | **Changé en partie (V0)** : accueil et notifications filtrés ; les jeux **récupérés** restent dans l'historique (et dans le total de V5) quelle que soit la boutique |
-| A11 | Navigation | Navigation maison (enum + `BackHandler`) plutôt que `navigation-compose` | **Gardé** (à revoir seulement si des liens profonds deviennent nécessaires) |
-| A12 | Liens | Custom Tab forcé sur Chrome s'il est installé (navigateur Mi par défaut sur Xiaomi) | **Gardé** |
-| A13 | Base | Purge des jeux terminés après 180 jours (l'historique et les statistiques de V5 ne remontent pas plus loin) | **Changé (V0)** : les jeux récupérés ne sont jamais purgés ; les autres le sont après 180 jours |
-| A14 | Réseau | User-Agent « FreeDrop/1.0 (Android) » sans URL du dépôt ; une fiche GamerPower sans URL est ignorée | **Changé (V0)** : User-Agent `FreeDrop/<versionName> (Android; +https://github.com/<owner>/<repo>)`, dépôt dans `BuildConfig.GITHUB_REPOSITORY` (variable `GITHUB_REPOSITORY` en CI, `BenJneB/FreeDrop` par défaut), réutilisé par la mise à jour de V3 ; fiches sans URL toujours ignorées |
-| A15 | Dépendances | Kotlin 2.4.21 gardé alors que 2.5.0 est sortie | **Changé (V0)** : Kotlin 2.5.0 ; Dependabot (V1) suit ensuite |
+| Choix actuel | Décision (V0, 2026-12-04) |
+|---|---|
+| **A1 · CI** — Workflow seulement sur PR et lancement manuel (rien à la fusion) | **Changé** : Release auto sur `main` (V2) |
+| **A2 · Signature** — Clé et alias `jeuxgratuits` gardés après le renommage en FreeDrop | **Gardé** (alias invisible, changer de clé obligerait à désinstaller) |
+| **A3 · Installation** — APK de développement signé debug (incompatible avec l'APK de la CI : désinstaller pour changer) | **Changé (V0)** : build debug en `fr.freedrop.app.debug`, nommé « FreeDrop dev », installé **à côté** de l'APK release (données séparées) ; tests adb autorisés sur les deux paquets |
+| **A4 · Notifications** — 1re vérification silencieuse : aucun jeu du moment notifié ni rappelé à l'installation | **Gardé** |
+| **A5 · Notifications** — Jeux à venir notifiés seulement quand ils démarrent (pas d'« annonce » à l'avance) | **Gardé** |
+| **A6 · Notifications** — Rappel 24 h activé par défaut, canal à part, remplace la notification du jeu | **Gardé** |
+| **A7 · Notifications** — Recocher une boutique n'annonce pas ses offres en cours (marquées sans notification) | **Gardé** |
+| **A8 · Arrière-plan** — Vérification à chaque ouverture de l'appli, en plus du Worker ; Worker toutes les 6 h par défaut, 1er passage après une période | **Gardé + anti-rafale (V0)** : pas de vérification automatique à l'ouverture si la dernière réussie a moins de 5 min ; tirer pour rafraîchir et « Vérifier maintenant » forcent toujours |
+| **A9 · Arrière-plan** — « Vérification réussie » = au moins une source a répondu | **Gardé** (détail par source en V4 et V6) |
+| **A10 · Réglages** — Boutiques décochées : masquées partout (accueil, historique, notifications) mais gardées en base | **Changé en partie (V0)** : accueil et notifications filtrés ; les jeux **récupérés** restent dans l'historique (et dans le total de V5) quelle que soit la boutique |
+| **A11 · Navigation** — Navigation maison (enum + `BackHandler`) plutôt que `navigation-compose` | **Gardé** (à revoir seulement si des liens profonds deviennent nécessaires) |
+| **A12 · Liens** — Custom Tab forcé sur Chrome s'il est installé (navigateur Mi par défaut sur Xiaomi) | **Gardé** |
+| **A13 · Base** — Purge des jeux terminés après 180 jours (l'historique et les statistiques de V5 ne remontent pas plus loin) | **Changé (V0)** : les jeux récupérés ne sont jamais purgés ; les autres le sont après 180 jours |
+| **A14 · Réseau** — User-Agent « FreeDrop/1.0 (Android) » sans URL du dépôt ; une fiche GamerPower sans URL est ignorée | **Changé (V0)** : User-Agent `FreeDrop/<versionName> (Android; +https://github.com/<owner>/<repo>)`, dépôt dans `BuildConfig.GITHUB_REPOSITORY` (variable `GITHUB_REPOSITORY` en CI, `BenJneB/FreeDrop` par défaut), réutilisé par la mise à jour de V3 ; fiches sans URL toujours ignorées |
+| **A15 · Dépendances** — Kotlin 2.4.21 gardé alors que 2.5.0 est sortie | **Changé (V0)** : Kotlin 2.5.0 ; Dependabot (V1) suit ensuite |
 
 ## Annexe B — Points reportés des revues (/simplify et /code-review)
 

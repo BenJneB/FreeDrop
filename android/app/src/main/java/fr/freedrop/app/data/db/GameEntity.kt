@@ -34,6 +34,14 @@ data class GameEntity(
     val dismissed: Boolean = false,
     /** Rappel « se termine bientôt » déjà envoyé (ajouté en version 2 de la base). */
     @ColumnInfo(defaultValue = "0") val reminded: Boolean = false,
+    /** Prix habituel tel que la source l'affiche (« 19,99 € », « $19.99 ») ; colonnes ajoutées en version 5. */
+    val worth: String? = null,
+    /** Prix habituel en centimes de [currency], quand il est lisible (sert au total économisé). */
+    val worthCents: Long? = null,
+    /** Code ISO de la devise de [worthCents] (« EUR », « USD »). */
+    val currency: String? = null,
+    /** Courte présentation du jeu, null si la source n'en donne pas d'utile. */
+    val description: String? = null,
 )
 
 /** L'offre n'a pas encore commencé (jeu Epic « à venir »). */

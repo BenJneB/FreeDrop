@@ -27,6 +27,8 @@ data class History(
     val ended: List<GameEntity> = emptyList(),
     /** Heure du calcul, pour les textes « jusqu'au » / « terminé le ». */
     val now: Instant = Instant.EPOCH,
+    /** Total économisé par devise (centimes), voir [savings]. */
+    val saved: Map<String, Long> = emptyMap(),
 ) {
     fun isEmpty() = claimed.isEmpty() && dismissed.isEmpty() && ended.isEmpty()
 }
@@ -37,13 +39,26 @@ data class History(
  */
 internal fun splitHistory(games: List<GameEntity>, now: Instant): History {
     val recentFirst = games.sortedWith(compareByDescending<GameEntity> { it.endsAt ?: it.lastSeenAt })
+    val claimed = recentFirst.filter { it.claimed }
     return History(
-        claimed = recentFirst.filter { it.claimed },
+        claimed = claimed,
         dismissed = recentFirst.filter { !it.claimed && it.dismissed && !it.isEnded(now) },
         ended = recentFirst.filter { !it.claimed && it.isEnded(now) && !it.isUpcoming(now) },
         now = now,
+        saved = savings(claimed),
     )
 }
+
+/**
+ * Somme des prix habituels des [claimed], par devise (pas de conversion) : l'euro d'abord, puis les autres par code.
+ * Les jeux sans prix lisible ne comptent pas. Les jeux récupérés de toutes les boutiques sont là (A10) et ne sont
+ * jamais purgés (A13).
+ */
+internal fun savings(claimed: List<GameEntity>): Map<String, Long> =
+    claimed.mapNotNull { game -> game.worthCents?.let { cents -> game.currency?.let { it to cents } } }
+        .groupBy(keySelector = { it.first }, valueTransform = { it.second })
+        .mapValues { (_, amounts) -> amounts.sum() }
+        .toSortedMap(compareBy<String> { it != "EUR" }.thenBy { it })
 
 /** Écran Historique : la liste suit la base et les réglages ; « Annuler » / « Rétablir » remettent un jeu en cours. */
 class HistoryViewModel(private val repository: GameRepository) : ViewModel() {

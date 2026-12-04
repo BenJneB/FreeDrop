@@ -1,5 +1,6 @@
 package fr.freedrop.app.ui
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -32,6 +33,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -42,6 +44,14 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -162,14 +172,54 @@ private fun GameCard(game: GameEntity, subtitle: String, actions: @Composable ()
         }
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(game.title, style = MaterialTheme.typography.titleLarge)
+            game.worth?.let { WorthText(it) }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StoreBadge(game.store)
                 Text(subtitle, style = MaterialTheme.typography.bodyMedium)
             }
+            game.description?.let { CollapsibleDescription(it) }
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) { actions() }
+        }
+    }
+}
+
+/** « ~~19,99 €~~ gratuit ». Le texte barré n'est pas lu par TalkBack : il entend « Prix habituel 19,99 €, gratuit ». */
+@Composable
+fun WorthText(worth: String, modifier: Modifier = Modifier) {
+    val spoken = stringResource(R.string.worth_was, worth)
+    val free = stringResource(R.string.worth_free)
+    Text(
+        buildAnnotatedString {
+            withStyle(SpanStyle(textDecoration = TextDecoration.LineThrough)) { append(worth) }
+            append(" ")
+            withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)) { append(free) }
+        },
+        style = MaterialTheme.typography.bodyMedium,
+        modifier = modifier.semantics { contentDescription = spoken },
+    )
+}
+
+/** Description limitée à deux lignes, avec « Lire la suite » / « Réduire » quand elle est plus longue. */
+@Composable
+private fun CollapsibleDescription(text: String) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    var overflows by remember { mutableStateOf(false) }
+    Column(modifier = Modifier.animateContentSize()) {
+        Text(
+            text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = if (expanded) Int.MAX_VALUE else 2,
+            overflow = TextOverflow.Ellipsis,
+            onTextLayout = { if (!expanded) overflows = it.hasVisualOverflow },
+        )
+        if (expanded || overflows) {
+            TextButton(onClick = { expanded = !expanded }, contentPadding = PaddingValues(horizontal = 0.dp)) {
+                Text(stringResource(if (expanded) R.string.description_less else R.string.description_more))
+            }
         }
     }
 }
