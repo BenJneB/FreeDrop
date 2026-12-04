@@ -7,6 +7,7 @@ import fr.freedrop.app.data.db.isUpcoming
 import fr.freedrop.app.data.source.FetchResult
 import fr.freedrop.app.data.source.GameSources
 import fr.freedrop.app.data.source.Source
+import fr.freedrop.app.data.source.SourceError
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -43,7 +44,7 @@ class GameRepository(
         combine(this, prefs) { games, prefs -> games.filter { prefs.follows(it.store) } }
 
     /** Interroge les sources et met la base à jour. Renvoie les erreurs des sources en panne (vide si tout va bien). */
-    suspend fun refresh(): Map<Source, String> = withContext(Dispatchers.IO) {
+    suspend fun refresh(): Map<Source, SourceError> = withContext(Dispatchers.IO) {
         val now = clock()
         val result = sources.fetchAll(now)
         dao.mergeAndPurge(purgeBefore = now - PURGE_AFTER) { existing -> mergeFetch(existing, result, now) }
@@ -94,6 +95,7 @@ internal fun mergeFetch(existing: List<GameEntity>, result: FetchResult, now: In
     val upserts = fetched.map { game ->
         val fresh = GameEntity(
             id = game.id,
+            source = game.source,
             title = game.title,
             store = game.store,
             url = game.url,
@@ -116,7 +118,7 @@ internal fun mergeFetch(existing: List<GameEntity>, result: FetchResult, now: In
         } ?: fresh
     }
     val gone = existing
-        .filter { it.available && it.id !in fetchedIds && result.answered(Source.ofGameId(it.id)) }
+        .filter { it.available && it.id !in fetchedIds && result.answered(it.source) }
         .map { it.copy(available = false) }
     return upserts + gone
 }

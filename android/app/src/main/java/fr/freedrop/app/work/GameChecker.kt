@@ -4,6 +4,7 @@ import fr.freedrop.app.data.AppSettings
 import fr.freedrop.app.data.GameRepository
 import fr.freedrop.app.data.db.GameEntity
 import fr.freedrop.app.data.source.Source
+import fr.freedrop.app.data.source.SourceError
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
@@ -19,18 +20,19 @@ import java.time.Instant
  */
 class GameChecker(
     private val repository: GameRepository,
-    private val notifier: Notifier,
+    private val notifier: GameNotifier,
     private val settings: AppSettings,
+    private val clock: () -> Instant = Instant::now,
 ) {
 
     private val mutex = Mutex()
 
     /** Renvoie les erreurs des sources en panne (vide si tout va bien). [background] : lancée par le Worker. */
-    suspend fun check(background: Boolean = false): Map<Source, String> = mutex.withLock {
+    suspend fun check(background: Boolean = false): Map<Source, SourceError> = mutex.withLock {
         // Toute première vérification : les jeux du moment s'affichent dans l'appli, inutile de les notifier.
         val firstCheck = settings.checkTimes.first().any == null
         val errors = repository.refresh()
-        if (errors.size < Source.entries.size) settings.recordCheck(Instant.now(), background)
+        if (errors.size < Source.entries.size) settings.recordCheck(clock(), background)
         notifyPendingLocked(silent = firstCheck)
         errors
     }

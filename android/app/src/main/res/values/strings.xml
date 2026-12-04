@@ -28,6 +28,22 @@
     <string name="notif_reminder_title">Dernier jour : %s</string>
     <string name="notif_reminder_text">Gratuit sur %1$s jusqu\'au %2$s</string>
 
+    <!-- Messages de l'accueil -->
+    <string name="home_source_unavailable">Source indisponible — %s</string>
+    <string name="home_check_failed">Mise à jour impossible, réessayez plus tard</string>
+    <string name="home_claimed">« %s » marqué comme récupéré</string>
+    <string name="home_dismissed">« %s » ignoré</string>
+
+    <!-- Erreurs des sources (« Epic : HTTP 503 ; GamerPower : pas de réseau ») -->
+    <string name="source_error_item">%1$s : %2$s</string>
+    <string name="source_error_separator">" ; "</string>
+    <string name="source_error_http">HTTP %d</string>
+    <string name="source_error_no_network">pas de réseau</string>
+    <string name="source_error_timeout">délai dépassé</string>
+    <string name="source_error_network">erreur réseau</string>
+    <string name="source_error_unreadable">réponse illisible</string>
+    <string name="source_error_unexpected">erreur inattendue</string>
+
     <!-- Historique -->
     <string name="history_title">Historique</string>
     <string name="history_empty">Rien pour l\'instant.\nLes jeux récupérés, ignorés ou terminés apparaîtront ici.</string>

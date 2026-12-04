@@ -25,14 +25,14 @@ import kotlinx.coroutines.launch
 /** Application : porte le petit conteneur de dépendances, créé une seule fois par processus. */
 class FreeDropApp : Application(), SingletonImageLoader.Factory {
     val container by lazy { AppContainer(this) }
-    /** Tâches de l'appli qui ne dépendent d'aucun écran. */
-    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     override fun onCreate() {
         super.onCreate()
         container.notifier.createChannels()
         // La fréquence est un réglage : il faut le lire (DataStore) avant de planifier, hors du thread principal.
-        appScope.launch { CheckWorker.schedule(this@FreeDropApp, container.settings.prefs.first().checkIntervalHours) }
+        container.appScope.launch {
+            CheckWorker.schedule(this@FreeDropApp, container.settings.prefs.first().checkIntervalHours)
+        }
     }
 
     /** Coil télécharge les images avec le même client HTTP que les sources. */
@@ -43,6 +43,8 @@ class FreeDropApp : Application(), SingletonImageLoader.Factory {
 
 /** Conteneur manuel (pas de Hilt) : les objets partagés de l'appli. */
 class AppContainer(context: Context) {
+    /** Tâches de l'appli qui ne dépendent d'aucun écran (planification, action « Déjà récupéré »…). */
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val database = AppDatabase.create(context)
     /** Construit au premier téléchargement (hors du thread principal), pas au démarrage. */
     val httpClient by lazy { newHttpClient() }

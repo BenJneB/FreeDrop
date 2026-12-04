@@ -12,7 +12,7 @@ import fr.freedrop.app.R
 import fr.freedrop.app.appContainer
 import fr.freedrop.app.data.AppSettings
 import fr.freedrop.app.data.UserPrefs
-import fr.freedrop.app.data.source.describeErrors
+import fr.freedrop.app.data.source.Store
 import fr.freedrop.app.work.CheckWorker
 import fr.freedrop.app.work.GameChecker
 import fr.freedrop.app.work.Notifier
@@ -43,7 +43,7 @@ class SettingsViewModel(
     private val messageChannel = Channel<String>(Channel.BUFFERED)
     val messages = messageChannel.receiveAsFlow()
 
-    fun setStoreFollowed(store: String, followed: Boolean) = viewModelScope.launch {
+    fun setStoreFollowed(store: Store, followed: Boolean) = viewModelScope.launch {
         settings.setStoreFollowed(store, followed)
     }
 
@@ -63,7 +63,7 @@ class SettingsViewModel(
                 val errors = checker.check()
                 messageChannel.send(
                     if (errors.isEmpty()) app.getString(R.string.check_done)
-                    else app.getString(R.string.check_partial, describeErrors(errors)),
+                    else app.getString(R.string.check_partial, describeErrors(app.resources, errors)),
                 )
             } catch (e: CancellationException) {
                 throw e

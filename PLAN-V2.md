@@ -63,7 +63,7 @@ Un commit par jalon (fait par l'utilisateur).
   Changements faits dans V0 même : A3 (paquet `.debug`), A8 (anti-rafale 5 min), A10 (récupérés toujours dans
   l'historique), A13 (récupérés jamais purgés), A14 (User-Agent avec version et URL du dépôt), A15 (Kotlin 2.5.0).
 
-- [ ] **V1 — Dette technique et tests**
+- [x] **V1 — Dette technique et tests** (2026-12-04 ; reste : rappels dans le groupe, voir la note ci-dessous)
   - Points reportés des revues (annexe B) : `enum Store`, textes en dur → `strings.xml` (vouvoiement partout),
     `HistoryViewModel`, colonne `source` en base, groupe des rappels (vérifier sur MIUI avant de retirer
     `cancelOrphanSummary`), etc.
@@ -72,6 +72,15 @@ Un commit par jalon (fait par l'utilisateur).
     jeux récupérés (A13, requête SQL non testée en V0).
   - Dependabot.
   *Critère : tests verts, comportement identique sur le téléphone.*
+  Fait : `enum Store` (libellé gardé comme valeur en base et dans les réglages, aucune donnée à migrer) ; erreurs
+  de source typées (`SourceError`) et messages de l'accueil dans `strings.xml` ; règle « à venir / terminé » unique
+  (`isUpcoming` / `isExpired`) ; règles Epic de GamerPower regroupées (`storeOf`) ; repli `ACTION_VIEW` retiré et
+  paquet Chrome mis en cache ; colonne `source` (base v3, AutoMigration 2→3 remplie d'après le préfixe de l'id) ;
+  `HistoryViewModel` et `EmptyState` partagé ; `ClaimReceiver` sur le scope de l'appli ; `GameNotifier` (interface).
+  Tests Robolectric : `GameCheckerTest` (7 cas), `GameDaoTest` (purge A13, `markNotified`), `MigrationTest` (v1 et
+  v2 ouvertes par l'appli). Dependabot : `.github/dependabot.yml`.
+  **Pas fait** : rappels dans le groupe au lieu de `cancelOrphanSummary` — il faut d'abord observer sur MIUI ce que
+  devient un résumé de groupe vidé (≥ 4 nouveaux jeux d'un coup, puis un rappel) ; `cancelOrphanSummary` est gardé.
 
 - [ ] **V2 — Release automatique**
   `android.yml` : en plus des PR, déclenché sur `push` vers `main` (chemins `android/**`) → Release `android-v<versionName>`

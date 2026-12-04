@@ -1,6 +1,7 @@
 package fr.freedrop.app.data
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import fr.freedrop.app.data.source.Store
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -52,18 +53,18 @@ class AppSettingsTest {
     @Test
     fun `reglages par defaut puis modifies`() = runBlocking {
         assertEquals(UserPrefs(), settings.prefs.first())
-        assertTrue(settings.prefs.first().follows("Steam"))
+        assertTrue(settings.prefs.first().follows(Store.STEAM))
 
-        settings.setStoreFollowed("Steam", false)
-        settings.setStoreFollowed("GOG", false)
-        settings.setStoreFollowed("GOG", true)
+        settings.setStoreFollowed(Store.STEAM, false)
+        settings.setStoreFollowed(Store.GOG, false)
+        settings.setStoreFollowed(Store.GOG, true)
         settings.setCheckIntervalHours(12)
         settings.setRemindersEnabled(false)
 
         val prefs = settings.prefs.first()
-        assertEquals(setOf("Steam"), prefs.hiddenStores)
-        assertFalse(prefs.follows("Steam"))
-        assertTrue(prefs.follows("GOG"))
+        assertEquals(setOf(Store.STEAM), prefs.hiddenStores)
+        assertFalse(prefs.follows(Store.STEAM))
+        assertTrue(prefs.follows(Store.GOG))
         assertEquals(12, prefs.checkIntervalHours)
         assertFalse(prefs.remindersEnabled)
     }

@@ -1,8 +1,11 @@
 package fr.freedrop.app.ui
 
+import android.content.res.Resources
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import fr.freedrop.app.R
+import fr.freedrop.app.data.source.Source
+import fr.freedrop.app.data.source.SourceError
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
@@ -24,4 +27,19 @@ fun agoText(then: Instant, now: Instant): String {
         elapsed.toMinutes() >= 1 -> stringResource(R.string.ago_minutes, elapsed.toMinutes())
         else -> stringResource(R.string.ago_now)
     }
+}
+
+/** « Epic : HTTP 503 ; GamerPower : pas de réseau », pour un message à l'utilisateur. */
+fun describeErrors(res: Resources, errors: Map<Source, SourceError>): String =
+    errors.entries.joinToString(res.getString(R.string.source_error_separator)) { (source, error) ->
+        res.getString(R.string.source_error_item, source.label, describeError(res, error))
+    }
+
+private fun describeError(res: Resources, error: SourceError): String = when (error) {
+    is SourceError.Http -> res.getString(R.string.source_error_http, error.code)
+    SourceError.NoNetwork -> res.getString(R.string.source_error_no_network)
+    SourceError.Timeout -> res.getString(R.string.source_error_timeout)
+    SourceError.Network -> res.getString(R.string.source_error_network)
+    SourceError.Unreadable -> res.getString(R.string.source_error_unreadable)
+    SourceError.Unexpected -> res.getString(R.string.source_error_unexpected)
 }

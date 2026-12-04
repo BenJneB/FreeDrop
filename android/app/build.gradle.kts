@@ -75,6 +75,9 @@ android {
         compose = true
         buildConfig = true
     }
+
+    // Tests Robolectric (vraie base SQLite sur la JVM) : ils ont besoin des ressources de l'appli.
+    testOptions.unitTests.isIncludeAndroidResources = true
 }
 
 // Schémas de la base versionnés dans le dépôt, pour écrire les migrations des prochains jalons.
@@ -101,4 +104,6 @@ dependencies {
     implementation(libs.work.runtime)
     implementation(libs.datastore.preferences)
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
 }

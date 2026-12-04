@@ -1,7 +1,6 @@
 package fr.freedrop.app.ui
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -12,8 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
@@ -45,13 +42,13 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import fr.freedrop.app.R
 import fr.freedrop.app.data.db.GameEntity
+import fr.freedrop.app.data.source.Store
 import java.time.Duration
 import java.time.Instant
 
@@ -88,7 +85,11 @@ fun HomeScreen(
             modifier = Modifier.fillMaxSize().padding(padding),
         ) {
             if (state.loaded && state.current.isEmpty() && state.upcoming.isEmpty()) {
-                EmptyState(refreshing = state.refreshing)
+                // Défilable pour que le geste « tirer pour rafraîchir » marche aussi quand la liste est vide.
+                EmptyState(
+                    stringResource(if (state.refreshing) R.string.home_loading else R.string.home_empty),
+                    scrollable = true,
+                )
             } else {
                 GameList(state.current, state.upcoming, state.now, onClaimed = viewModel::markClaimed, onDismiss = viewModel::dismiss)
             }
@@ -188,33 +189,16 @@ private fun OverflowMenu(onOpenHistory: () -> Unit, onOpenSettings: () -> Unit) 
 
 /** Petite étiquette avec la couleur de la boutique. */
 @Composable
-fun StoreBadge(store: String) {
-    val color = when {
-        store.startsWith("Epic") -> Color(0xFF2A2A2A)
-        store == "Steam" -> Color(0xFF1B2838)
-        store == "GOG" -> Color(0xFF86328A)
-        store.startsWith("Amazon") -> Color(0xFF00A8E1)
-        store == "Ubisoft" -> Color(0xFF0070FF)
-        else -> Color(0xFF5F6368)
+fun StoreBadge(store: Store) {
+    val color = when (store) {
+        Store.EPIC -> Color(0xFF2A2A2A)
+        Store.STEAM -> Color(0xFF1B2838)
+        Store.GOG -> Color(0xFF86328A)
+        Store.AMAZON -> Color(0xFF00A8E1)
+        Store.UBISOFT -> Color(0xFF0070FF)
     }
     Surface(color = color, contentColor = Color.White, shape = MaterialTheme.shapes.small) {
-        Text(store, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
-    }
-}
-
-@Composable
-private fun EmptyState(refreshing: Boolean) {
-    // Défilable pour que le geste « tirer pour rafraîchir » marche aussi quand la liste est vide.
-    Box(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = stringResource(if (refreshing) R.string.home_loading else R.string.home_empty),
-            style = MaterialTheme.typography.bodyLarge,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 120.dp),
-        )
+        Text(store.label, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
     }
 }
 

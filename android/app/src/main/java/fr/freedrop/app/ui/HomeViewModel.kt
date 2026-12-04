@@ -1,18 +1,19 @@
 package fr.freedrop.app.ui
 
+import android.app.Application
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import fr.freedrop.app.R
+import fr.freedrop.app.appContainer
 import fr.freedrop.app.data.AppSettings
 import fr.freedrop.app.data.GameRepository
 import fr.freedrop.app.data.db.GameEntity
-import fr.freedrop.app.data.source.describeErrors
 import fr.freedrop.app.data.db.isExpired
 import fr.freedrop.app.data.db.isUpcoming
-import fr.freedrop.app.appContainer
 import fr.freedrop.app.work.GameChecker
 import fr.freedrop.app.work.Notifier
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
@@ -52,6 +53,7 @@ data class HomeState(
 data class HomeMessage(val text: String, val undo: (() -> Unit)? = null)
 
 class HomeViewModel(
+    private val app: Application,
     private val repository: GameRepository,
     private val checker: GameChecker,
     private val notifier: Notifier,
@@ -93,13 +95,14 @@ class HomeViewModel(
             try {
                 val errors = checker.check()
                 if (errors.isNotEmpty()) {
-                    messageChannel.send(HomeMessage("Source indisponible — ${describeErrors(errors)}"))
+                    val details = describeErrors(app.resources, errors)
+                    messageChannel.send(HomeMessage(app.getString(R.string.home_source_unavailable, details)))
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) { // base de données (disque plein, verrou…) : ne doit pas tuer l'appli
                 Log.w(TAG, "Échec de la mise à jour", e)
-                messageChannel.send(HomeMessage("Mise à jour impossible, réessaie plus tard"))
+                messageChannel.send(HomeMessage(app.getString(R.string.home_check_failed)))
             } finally {
                 refreshing.value = false
             }
@@ -109,13 +112,13 @@ class HomeViewModel(
     fun markClaimed(game: GameEntity) = viewModelScope.launch {
         repository.setClaimed(game.id, true)
         notifier.cancel(game.id) // sa notification (ou son rappel) n'a plus lieu d'être
-        messageChannel.send(HomeMessage("« ${game.title} » marqué comme récupéré") { setClaimed(game.id, false) })
+        messageChannel.send(HomeMessage(app.getString(R.string.home_claimed, game.title)) { setClaimed(game.id, false) })
     }
 
     fun dismiss(game: GameEntity) = viewModelScope.launch {
         repository.setDismissed(game.id, true)
         notifier.cancel(game.id)
-        messageChannel.send(HomeMessage("« ${game.title} » ignoré") { setDismissed(game.id, false) })
+        messageChannel.send(HomeMessage(app.getString(R.string.home_dismissed, game.title)) { setDismissed(game.id, false) })
     }
 
     private fun setClaimed(id: String, claimed: Boolean) = viewModelScope.launch { repository.setClaimed(id, claimed) }
@@ -127,8 +130,9 @@ class HomeViewModel(
 
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
-                val container = this[APPLICATION_KEY]!!.appContainer
-                HomeViewModel(container.repository, container.checker, container.notifier, container.settings)
+                val app = this[APPLICATION_KEY]!!
+                val container = app.appContainer
+                HomeViewModel(app, container.repository, container.checker, container.notifier, container.settings)
             }
         }
     }

@@ -20,13 +20,13 @@ internal fun parseEpic(body: String, now: Instant): EpicGames {
         for (offer in promotions.promotionalOffers.freeOffers()) {
             val start = parseDate(offer.startDate)
             val end = parseDate(offer.endDate)
-            if ((start == null || start <= now) && (end == null || now < end)) {
+            if (!isUpcoming(start, now) && !isExpired(end, now)) {
                 element.toGame(offer, start, end)?.let { current += it }
             }
         }
         for (offer in promotions.upcomingPromotionalOffers.freeOffers()) {
             val start = parseDate(offer.startDate)
-            if (start != null && start > now) {
+            if (isUpcoming(start, now)) {
                 element.toGame(offer, start, parseDate(offer.endDate))?.let { upcoming += it }
             }
         }
@@ -51,8 +51,9 @@ private fun EpicElement.toGame(offer: EpicOffer, start: Instant?, end: Instant?)
         ?: keyImages.firstOrNull { !it.url.isNullOrBlank() }?.url
     return Game(
         id = "${Source.EPIC.idPrefix}$epicId:${offer.startDate ?: offer.endDate ?: "sans-date"}",
+        source = Source.EPIC,
         title = title?.takeIf(String::isNotBlank) ?: "Jeu Epic",
-        store = "Epic Games Store",
+        store = Store.EPIC,
         url = if (slug != null) "https://store.epicgames.com/fr/p/$slug" else "https://store.epicgames.com/fr/free-games",
         imageUrl = image,
         startsAt = start,
