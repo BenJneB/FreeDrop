@@ -11,7 +11,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import fr.freedrop.app.appContainer
 import fr.freedrop.app.data.db.CheckOrigin
-import fr.freedrop.app.data.source.allSourcesFailed
+import fr.freedrop.app.widget.GamesWidget
 import kotlinx.coroutines.CancellationException
 import java.util.concurrent.TimeUnit
 
@@ -24,15 +24,18 @@ class CheckWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
     override suspend fun doWork(): Result {
         val container = applicationContext.appContainer
         val result = try {
-            val errors = container.checker.check(CheckOrigin.BACKGROUND)
+            val refresh = container.checker.check(CheckOrigin.BACKGROUND)
             // Toutes les sources en panne : réessayer plus tôt que la prochaine période (délai croissant de WorkManager).
-            if (allSourcesFailed(errors)) Result.retry() else Result.success()
+            if (refresh.allFailed) Result.retry() else Result.success()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.w(TAG, "Vérification en arrière-plan échouée", e)
             Result.retry()
         }
+        // Le widget suit déjà la base (GamesWidget.follow), mais Android peut arrêter le processus dès la fin du
+        // travail : le mettre à jour ici, avant de rendre la main.
+        GamesWidget.refresh(applicationContext)
         // Nouvelle version de l'appli, au plus une fois par jour. Indépendante des jeux : son échec ne change rien
         // au résultat (elle sera retentée au passage suivant).
         try {

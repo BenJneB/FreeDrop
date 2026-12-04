@@ -1,6 +1,7 @@
 package fr.freedrop.app.ui
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -9,17 +10,24 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -32,23 +40,27 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
@@ -57,9 +69,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import fr.freedrop.app.R
+import fr.freedrop.app.data.DEFAULT_BAR_STORES
+import fr.freedrop.app.data.MAX_BAR_STORES
 import fr.freedrop.app.data.db.GameEntity
+import fr.freedrop.app.data.source.Kind
 import fr.freedrop.app.data.source.Store
-import java.time.Duration
 import java.time.Instant
 
 /** Écran d'accueil « En cours » : jeux gratuits du moment, puis jeux Epic à venir. Tirer vers le bas pour vérifier. */
@@ -71,6 +85,15 @@ fun HomeScreen(
     viewModel: HomeViewModel = viewModel(factory = HomeViewModel.Factory),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // Boutique choisie dans la barre du bas (null : toutes).
+    var filter by rememberSaveable { mutableStateOf<Store?>(null) }
+    val savedBarStores by viewModel.barStores.collectAsStateWithLifecycle()
+    val barStores = savedBarStores ?: DEFAULT_BAR_STORES
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    // Boutique retirée de la barre : son filtre n'a plus de bouton pour être enlevé. Pas avant la lecture des
+    // réglages : un filtre restauré (processus recréé) serait effacé par la barre par défaut.
+    if (savedBarStores != null && filter != null && filter !in barStores) filter = null
+    if (choosing) BarStoresSheet(barStores, onChange = viewModel::setBarStores, onDismiss = { choosing = false })
     val snackbar = remember { SnackbarHostState() }
     val undoLabel = stringResource(R.string.undo)
     LaunchedEffect(viewModel) {
@@ -88,21 +111,14 @@ fun HomeScreen(
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
+        bottomBar = { StoreFilterBar(barStores, filter, onSelect = { filter = it }, onChoose = { choosing = true }) },
     ) { padding ->
         PullToRefreshBox(
             isRefreshing = state.refreshing,
             onRefresh = viewModel::refresh,
             modifier = Modifier.fillMaxSize().padding(padding),
         ) {
-            if (state.loaded && state.current.isEmpty() && state.upcoming.isEmpty()) {
-                // Défilable pour que le geste « tirer pour rafraîchir » marche aussi quand la liste est vide.
-                EmptyState(
-                    stringResource(if (state.refreshing) R.string.home_loading else R.string.home_empty),
-                    scrollable = true,
-                )
-            } else {
-                GameList(state.current, state.upcoming, state.now, onClaimed = viewModel::markClaimed, onDismiss = viewModel::dismiss)
-            }
+            GameList(remember(state, filter) { state.filteredBy(filter) }, filter, onClaimed = viewModel::markClaimed, onDismiss = viewModel::dismiss)
         }
     }
 }
@@ -113,22 +129,37 @@ fun HomeScreen(
  */
 private val CompactPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
 
+/**
+ * Jeux en cours, puis jeux à venir. Liste vide : un message à la
+ * place des jeux (la liste reste défilable, pour que « tirer pour rafraîchir » marche aussi).
+ */
 @Composable
-private fun GameList(
-    current: List<GameEntity>,
-    upcoming: List<GameEntity>,
-    now: Instant,
-    onClaimed: (GameEntity) -> Unit,
-    onDismiss: (GameEntity) -> Unit,
-) {
+private fun GameList(state: HomeState, filter: Store?, onClaimed: (GameEntity) -> Unit, onDismiss: (GameEntity) -> Unit) {
     val context = LocalContext.current
+    val current = state.current
+    val upcoming = state.upcoming
+    val now = state.now
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
+        if (state.loaded && current.isEmpty() && upcoming.isEmpty()) {
+            item(key = "empty") {
+                Text(
+                    when {
+                        state.refreshing -> stringResource(R.string.home_loading)
+                        filter != null -> stringResource(R.string.filter_empty, filter.label)
+                        else -> stringResource(R.string.home_empty)
+                    },
+                    style = MaterialTheme.typography.bodyLarge,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 96.dp),
+                )
+            }
+        }
         items(current, key = { it.id }) { game ->
-            GameCard(game, subtitle = remainingText(game.endsAt, now)) {
+            GameCard(game, subtitle = remainingText(LocalResources.current, game.endsAt, now)) {
                 Button(onClick = { openInBrowser(context, game.url) }, contentPadding = CompactPadding) {
                     Text(stringResource(R.string.action_claim))
                 }
@@ -145,7 +176,7 @@ private fun GameList(
                 Text(
                     stringResource(R.string.section_upcoming),
                     style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(top = 8.dp),
+                    modifier = Modifier.padding(top = 8.dp).semantics { heading() },
                 )
             }
             items(upcoming, key = { it.id }) { game ->
@@ -153,6 +184,68 @@ private fun GameList(
                     OutlinedButton(onClick = { openInBrowser(context, game.url) }) {
                         Text(stringResource(R.string.action_view))
                     }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Barre toujours visible en bas de l'accueil : un bouton de filtre par boutique choisie (Epic, Prime, Ubisoft par
+ * défaut ; toucher le filtre actif l'enlève), puis « Autres » qui ouvre le choix de ces boutiques.
+ */
+@Composable
+private fun StoreFilterBar(stores: List<Store>, selected: Store?, onSelect: (Store?) -> Unit, onChoose: () -> Unit) {
+    Surface(tonalElevation = 3.dp) {
+        Row(
+            // Défilable : avec une grande police, les boutons ne tiennent plus sur la largeur de l'écran.
+            modifier = Modifier.fillMaxWidth().navigationBarsPadding().horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        ) {
+            for (store in stores) {
+                FilterChip(
+                    selected = selected == store,
+                    onClick = { onSelect(store.takeIf { it != selected }) },
+                    label = { Text(store.shortLabel, maxLines = 1) },
+                )
+            }
+            AssistChip(onClick = onChoose, label = { Text(stringResource(R.string.bar_other)) })
+        }
+    }
+}
+
+/** Panneau « Boutons de la barre » : cocher jusqu'à [MAX_BAR_STORES] boutiques, dans l'ordre des coches. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BarStoresSheet(stores: List<Store>, onChange: (List<Store>) -> Unit, onDismiss: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(modifier = Modifier.navigationBarsPadding().padding(bottom = 16.dp)) {
+            Text(
+                stringResource(R.string.bar_stores_title),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(horizontal = 24.dp),
+            )
+            HelpText(
+                stringResource(R.string.bar_stores_help, MAX_BAR_STORES),
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+            )
+            for (store in Store.entries) {
+                val checked = store in stores
+                val enabled = checked || stores.size < MAX_BAR_STORES
+                Row(
+                    modifier = Modifier.fillMaxWidth()
+                        .toggleable(
+                            value = checked,
+                            enabled = enabled,
+                            role = Role.Checkbox,
+                            onValueChange = { onChange(if (it) stores + store else stores - store) },
+                        )
+                        .padding(horizontal = 24.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(store.label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                    Checkbox(checked = checked, onCheckedChange = null, enabled = enabled)
                 }
             }
         }
@@ -171,10 +264,15 @@ private fun GameCard(game: GameEntity, subtitle: String, actions: @Composable ()
             )
         }
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(game.title, style = MaterialTheme.typography.titleLarge)
+            Text(game.title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
             game.worth?.let { WorthText(it) }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
                 StoreBadge(game.store)
+                GameBadges(game)
                 Text(subtitle, style = MaterialTheme.typography.bodyMedium)
             }
             game.description?.let { CollapsibleDescription(it) }
@@ -258,21 +356,29 @@ fun StoreBadge(store: Store) {
         Store.GOG -> Color(0xFF86328A)
         Store.AMAZON -> Color(0xFF00A8E1)
         Store.UBISOFT -> Color(0xFF0070FF)
+        Store.ITCH -> Color(0xFFD93A3A)
+        Store.INDIEGALA -> Color(0xFFB5121B)
+        Store.OTHER -> Color(0xFF5F6368)
     }
-    Surface(color = color, contentColor = Color.White, shape = MaterialTheme.shapes.small) {
-        Text(store.label, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
-    }
+    Badge(store.label, color, Color.White)
 }
 
-/** « encore 3 j », « encore 5 h », « se termine bientôt », ou « date de fin inconnue ». */
+/** Étiquettes « DRM-Free », « DLC » (rien pour un jeu PC). */
 @Composable
-private fun remainingText(endsAt: Instant?, now: Instant): String {
-    if (endsAt == null) return stringResource(R.string.ends_unknown)
-    val left = Duration.between(now, endsAt)
-    return when {
-        left.toDays() >= 1 -> stringResource(R.string.ends_in_days, left.toDays())
-        left.toHours() >= 1 -> stringResource(R.string.ends_in_hours, left.toHours())
-        else -> stringResource(R.string.ends_soon)
+fun GameBadges(game: GameEntity) {
+    val outline = MaterialTheme.colorScheme.secondaryContainer
+    val onOutline = MaterialTheme.colorScheme.onSecondaryContainer
+    when (game.kind) {
+        Kind.DLC -> Badge(stringResource(R.string.kind_badge_dlc), outline, onOutline)
+        Kind.GAME -> Unit
+    }
+    if (game.drmFree) Badge(stringResource(R.string.badge_drm_free), outline, onOutline)
+}
+
+@Composable
+private fun Badge(text: String, color: Color, contentColor: Color) {
+    Surface(color = color, contentColor = contentColor, shape = MaterialTheme.shapes.small) {
+        Text(text, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
     }
 }
 

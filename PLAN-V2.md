@@ -157,7 +157,7 @@ Un commit par jalon (fait par l'utilisateur).
   étiquette mobile) → V6 s'appuie sur GamerPower `platform=android`.
   **Reste à vérifier** : la notification avec la valeur, au prochain nouveau jeu.
 
-- [ ] **V6 — Plus de jeux et de sources**
+- [x] **V6 — Plus de jeux et de sources** (2026-12-04 ; reste : IsThereAnyDeal avec une vraie clé, bonus OAuth non fait)
   - **Boutiques « petites »** : itch.io, IndieGala et autres offres DRM-Free (déjà reçues de GamerPower, aujourd'hui
     jetées) deviennent des boutiques cochables dans Réglages, désactivées par défaut ; badge « DRM-Free ».
     Pas de connexion dans l'appli : comme pour Epic ou Steam, la récupération se fait dans Chrome avec le compte de la
@@ -171,9 +171,11 @@ Un commit par jalon (fait par l'utilisateur).
   - **Réglages › Sources** : liste des sources avec leur état (dernière réponse, erreur), champ de la clé IsThereAnyDeal.
   - **Types de contenus** : Jeux PC (activé), Jeux Android (désactivé : GamerPower `platform=android`, Epic mobile si
     une source existe), DLC et objets (désactivé : GamerPower `type=loot`, Steam et IsThereAnyDeal type DLC).
-  - **Raccourcis de boutiques** (demandé le 2026-12-04) : rangée de boutons en bas de l'accueil vers la page des jeux
-    gratuits des boutiques **que l'appli ne surveille pas** (Custom Tab). Pas de bouton pour une boutique déjà couverte
-    par une source (Epic, Steam…) : il montrerait la même chose que l'accueil.
+  - **Filtre par boutique** (demandé le 2026-12-04) : barre toujours visible en bas de l'accueil « Epic · Prime ·
+    Ubisoft · Autres » ; toucher une boutique n'affiche que ses jeux (encore une fois : tous), « Autres » ouvre l'écran
+    « Boutons de la barre » : toutes les boutiques, jusqu'à 3 cochées, qui remplacent Epic / Prime / Ubisoft (choix
+    mémorisé). *(Corrigé le 2026-12-04 : d'abord compris comme des liens vers les pages des boutiques, puis « Autres »
+    comme un menu des boutiques présentes.)*
   - **Prime Gaming** : pas de source possible sans compte ; c'est le premier raccourci de la rangée ci-dessus
     (« Voir les jeux Prime Gaming »), avec rappel mensuel facultatif.
   - **Choix des boutiques dans l'assistant** (demandé le 2026-12-04) : nouvelle étape « Quelles boutiques suivez-vous ? »
@@ -185,15 +187,77 @@ Un commit par jalon (fait par l'utilisateur).
     compte de boutique. À confirmer avec l'utilisateur avant de commencer.
   *Critère : avec toutes les sources et boutiques activées, l'accueil montre les offres itch.io, Steam et
   IsThereAnyDeal sans doublon ; sans clé IsThereAnyDeal, tout le reste fonctionne.*
+  Fait : `Store` + `GOOGLE_PLAY`, `ITCH`, `INDIEGALA`, `OTHER` (petites boutiques décochées par défaut : réglages
+  `shown_stores` en plus de `hidden_stores`) ; `Kind` (GAME, ANDROID, DLC ; réglage `kinds`, jeux PC seuls par
+  défaut). Sources par ordre de priorité Epic, Steam, IsThereAnyDeal, GamerPower : Steam = recherche
+  `specials=1&maxprice=free` (`category1=998` jeux, `21` DLC), HTML lu par regex, ni date de fin ni description ;
+  IsThereAnyDeal = `/giveaways/v1` + `/deals/v2` (`price.max=0`, `country=FR`), clé en en-tête `ITAD-API-Key`,
+  URL gardées ; GamerPower = 3 listes (PC, Android, objets), une liste en panne = source en panne. Toutes les listes
+  sont lues quels que soient les réglages (filtre à l'affichage et aux notifications, comme les boutiques).
+  Dédoublonnage par titre normalisé + boutique (`dedupe`, source prioritaire complétée par les autres : date de fin,
+  prix…) ; en base, une offre reprise par une autre source garde l'état de l'ancienne ligne (pas de 2ᵉ notification)
+  et un doublon n'est pas réaffiché quand la source prioritaire est en panne. Base v6 (AutoMigration 5→6 : `kind`,
+  `drmFree`, `check_log.allFailed`). Clé ITAD : `android/.env` (modèle `.env.example`) ou variable d'environnement,
+  vide si `CI=true`, remplaçable dans Réglages › Sources. Réglages : petites boutiques + « Créer un compte », Types
+  de contenus, Sources (dernière réponse / panne, clé, « Données IsThereAnyDeal »), rappel mensuel Prime Gaming
+  (désactivé par défaut, 1ʳᵉ vérification du mois). Assistant : étape « Quelles boutiques suivez-vous ? » (4 étapes)
+  et liens « Créer un compte ». Accueil : badges DRM-Free / Android / DLC, barre de filtres fixe (Epic / Prime / Ubisoft par défaut, noms courts) + « Autres » pour choisir ses 3 boutons
+  (DataStore `bar_stores`).
+  Tests : `MoreSourcesTest` (Steam réel, ITAD d'après la spéc, GamerPower, dédoublonnage, clé en en-tête),
+  `MergeFetchTest`, `UserPrefsTest`, `AppSettingsTest` (boutons de la barre), `GameCheckerTest` (type non coché, rappel Prime),
+  `MigrationTest` (v5). Testé sur le téléphone (APK dev) : migration, accueil, filtres et choix des boutons, Réglages, itch.io et
+  jeux Android cochés puis décochés.
+  **Reste à vérifier** : IsThereAnyDeal avec une vraie clé (aucune clé disponible : parseurs écrits d'après
+  `openapi.yaml`, format du filtre `price` non vérifié) ; nouvelle étape de l'assistant (vue seulement à une
+  première installation) ; rappel Prime Gaming réel. **Bonus OAuth non commencé** (à confirmer avec l'utilisateur).
 
-- [ ] **V7 — Widget d'écran d'accueil**
+- [x] **V7 — Widget d'écran d'accueil** (2026-12-04 ; reste : mise à jour après une vérification en arrière-plan)
   Widget redimensionnable : jeux en cours (titre, boutique, « encore 3 j »), toucher un jeu = page du jeu (Custom Tab),
   toucher l'en-tête = appli. Mis à jour après chaque vérification et chaque changement d'état d'un jeu.
   *Critère : le widget suit l'appli sans l'ouvrir, y compris après une vérification en arrière-plan.*
+  Fait (2026-12-04, branche v2.2) : Glance 1.2.0 (`widget/GamesWidget.kt`, `res/xml/games_widget_info.xml`),
+  « Jeux gratuits en cours » 3×2 redimensionnable : en-tête « FreeDrop · N jeux » (→ appli), une ligne par jeu pas
+  encore ajouté (titre, boutique en nom court, « encore 3 j ») ; **toucher un jeu = l'ajouter** (demandé le
+  2026-12-04) : page du jeu (Custom Tab) + jeu marqué récupéré, qui sort du widget (`WidgetClaimActivity`, activité
+  invisible ; « Annuler » dans l'historique) ; messages « Chargement… » / « Aucun jeu gratuit en ce moment. ». Mêmes jeux que l'accueil (boutiques et types suivis, ni
+  récupérés ni ignorés), sans le filtre de la barre du bas. Mises à jour : le widget suit la base tant que Glance
+  l'affiche ; `GamesWidget.follow` (lancé au démarrage du processus) le redessine à chaque changement des jeux
+  visibles (vérification, récupéré / ignoré depuis l'accueil, l'historique ou une notification, réglages) ;
+  `CheckWorker` le redessine aussi avant de rendre la main ; `updatePeriodMillis` = 1 h pour le temps restant.
+  `remainingText` déplacé dans `Formats.kt` (accueil et widget). Tests : `GamesWidgetTest`
+  (`glance-appwidget-testing`). Corrigé au passage : `MoreSourcesTest` instable (liste d'en-têtes remplie en
+  parallèle).
+  **Aussi en V7 (demandés le 2026-12-04)** : Google Play et le type « Jeux Android » retirés (liste GamerPower
+  Android plus lue ; base v7 : migration 6→7 qui supprime ces jeux, schéma inchangé) ; offres itch.io vérifiées sur
+  leur page (GamerPower annonçait « Lonely in the Winter » et « Ba Bị », payants) : écartées si un prix s'affiche,
+  gardées si promotion à 100 %, prix libre ou page illisible (`ItchCheck.kt`).
+  Testé sur le téléphone (widget posé par Claude, autorisé) : affichage, en-tête → appli, jeu → page Epic + récupéré
+  + widget mis à jour (14 → 13 jeux), « Déjà récupéré » dans l'appli → widget mis à jour, migration v7, itch.io
+  (seuls Rulebound et Dual Chroma restent). **Reste à vérifier** : mise à jour après une vérification en
+  arrière-plan (Worker), passage d'une heure (`updatePeriodMillis`).
 
 - [ ] **V8 — Finitions**
   README (`android/README.md`) : mise à jour intégrée, widget, journal, types de contenus ; captures d'écran ;
   relecture accessibilité (descriptions des images, tailles de police) ; `/code-review` et `/simplify` sur V1–V7.
+  Fait (2026-12-04) : README réécrit (assistant en 4 étapes, accueil et barre de filtres, widget, historique et total,
+  Réglages, journal, mises à jour, sources, build local) ; captures prévues dans `android/docs/` (accueil, historique,
+  réglages, widget).
+  `/code-review --fix` sur `dev...HEAD` : `mergeFetch` garde date de fin / prix / description / image de l'ancienne
+  ligne quand la source qui répond ne les donne pas ; `markNotified` / `markReminded` par paquets de 500 ids (limite
+  SQLite d'Android ≤ 10) ; id de ligne du widget sur 62 bits ; filtre de la barre gardé après recréation du
+  processus ; pages itch.io en `Accept: text/html`, annulation relancée ; repli `ACTION_VIEW` rétabli dans
+  `openInBrowser` ; ouverture des Réglages par notification consommée pendant l'assistant. **Non corrigé** : un DLC et
+  un jeu de même titre sur la même boutique sont dédoublonnés (le type n'est pas dans `dedupeKey` : l'ajouter
+  recréerait des doublons si IsThereAnyDeal et GamerPower classent la même offre différemment) — à trancher.
+  `/simplify` : `Shortcuts.kt` supprimé (`filteredBy` dans `HomeViewModel.kt`, `PRIME_GAMING_URL` dans `Notifier`,
+  chaîne `bar_other`) ; `Notifier.notifySimple` / `browserIntent` ; `AppContainer.claimInBackground` (notification et
+  widget) ; `Worth.parsed` (Steam et GamerPower) ; `UpdateChecker` prend un `HttpGet` ; pages itch.io lues 4 à la fois ;
+  `SwitchRow` ; `EmptyState` sans paramètre mort ; champ GamerPower `type` retiré ; `RefreshResult` sans valeurs par
+  défaut. Reportés : voir annexe B (V8).
+  Accessibilité : polices toutes en `sp` (widget compris), images décoratives (`contentDescription = null`, titre lu
+  juste après), prix barré déjà lu « Prix habituel … » ; ajoutés : titres (`heading`) des sections, des cartes et de
+  l'assistant pour la navigation par titres de TalkBack, barre de filtres défilable si la police est grande.
+  **Reste** : captures d'écran ; test avec une grande taille de police (réglage système : à faire par l'utilisateur).
 
 ## 6. Consignes de travail pour Claude Code
 
@@ -237,6 +301,17 @@ Choix encore discutables (les autres sont considérés comme acquis). Pour chacu
 - Rappels dans le groupe de notifications au lieu de `cancelOrphanSummary` (vérifier le comportement sur MIUI).
 - 1re vérification silencieuse détectée via la date de vérification (alternative « base vide » écartée : risque si la purge vide la base).
 - Coroutine du `ClaimReceiver` : utiliser un scope d'application partagé.
+
+- **Reportés de V8 (/simplify)** : identité métier (`dedupeKey`) en colonne pour simplifier `mergeFetch` (migration)
+  et une seule fonction « compléter ce qui manque » (`dedupe` / `mergeFetch`) ; `lastSeenAt` réécrit à chaque
+  vérification (toutes les lignes, et le widget redessiné même sans changement) ; widget redessiné par trois
+  mécanismes (`provideContent`, `follow`, `CheckWorker`) et `follow` lancé même sans widget posé ; listes d'une même
+  source lues en série ; verdict itch.io non mémorisé (pages relues à chaque vérification) ; flux `visibleGames`
+  partagé (`shareIn`) ; un seul `edit` DataStore par vérification ; planification du Worker à chaque démarrage du
+  processus ; règle « ITAD sans clé » à quatre endroits (`enabledSources`) ; filtre de la barre dans le ViewModel ;
+  reconnaissance des boutiques commune à ITAD et GamerPower (mots-clés sur `Store`) ; helper `logFailure` pour les
+  8 `try/catch` qui journalisent ; `formatPrice` d'ITAD vs `formatMoney` (changerait « $19.99 » en « 19,99 $US ») ;
+  `SourcesOutcome` commun à `FetchResult` / `RefreshResult`.
 
 ## Annexe C — Obtenir une clé IsThereAnyDeal
 

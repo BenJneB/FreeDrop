@@ -42,6 +42,8 @@ interface GameNotifier {
     fun show(item: Prepared, reminder: Boolean, grouped: Boolean)
     fun showSummary(games: List<GameEntity>)
     fun cancelOrphanSummary(removed: Collection<String>)
+    /** Rappel mensuel « Voir les jeux Prime Gaming » ; faux si rien ne s'affiche (permission, canal coupé). */
+    fun notifyPrimeGaming(): Boolean
 }
 
 /** Notification d'un jeu prête à afficher : l'image (téléchargement lent, annulable) est déjà chargée. */
@@ -123,32 +125,35 @@ class Notifier(private val context: Context) : GameNotifier {
     }
 
     /** Notification d'essai, pour vérifier que tout s'affiche. Ouvre l'appli. */
-    @SuppressLint("MissingPermission")
-    fun notifyTest(): Boolean {
-        if (!canNotify()) return false
-        val notification = NotificationCompat.Builder(context, CHANNEL_NEW_GAMES)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(context.getString(R.string.notif_test_title))
-            .setContentText(context.getString(R.string.notif_test_text))
-            .setContentIntent(openAppIntent())
-            .setAutoCancel(true)
-            .build()
-        manager.notify(ID_TEST, notification)
-        return true
-    }
+    fun notifyTest(): Boolean = notifySimple(
+        CHANNEL_NEW_GAMES, ID_TEST, context.getString(R.string.notif_test_title),
+        context.getString(R.string.notif_test_text), openAppIntent(),
+    )
 
     /** « FreeDrop X est disponible » ; la toucher ouvre les Réglages (bandeau « Installer »). Faux si rien ne s'affiche. */
+    fun notifyUpdate(update: AvailableUpdate): Boolean = notifySimple(
+        CHANNEL_UPDATES, ID_UPDATE, context.getString(R.string.update_available, update.versionName),
+        context.getString(R.string.notif_update_text), openSettingsIntent(),
+    )
+
+    /** Sur le canal des rappels ; la toucher ouvre la page Prime Gaming dans Chrome. */
+    override fun notifyPrimeGaming(): Boolean = notifySimple(
+        CHANNEL_REMINDERS, ID_PRIME, context.getString(R.string.notif_prime_title),
+        context.getString(R.string.notif_prime_text), browserIntent(PRIME_GAMING_URL, ID_PRIME),
+    )
+
+    /** Notification d'un titre et d'une ligne sur [channel], qui ouvre [intent] ; faux si elle ne peut pas s'afficher. */
     @SuppressLint("MissingPermission")
-    fun notifyUpdate(update: AvailableUpdate): Boolean {
-        if (!canNotify(CHANNEL_UPDATES)) return false
-        val notification = NotificationCompat.Builder(context, CHANNEL_UPDATES)
+    private fun notifySimple(channel: String, id: Int, title: String, text: String, intent: PendingIntent): Boolean {
+        if (!canNotify(channel)) return false
+        val notification = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(context.getString(R.string.update_available, update.versionName))
-            .setContentText(context.getString(R.string.notif_update_text))
-            .setContentIntent(openSettingsIntent())
+            .setContentTitle(title)
+            .setContentText(text)
+            .setContentIntent(intent)
             .setAutoCancel(true)
             .build()
-        manager.notify(ID_UPDATE, notification)
+        manager.notify(id, notification)
         return true
     }
 
@@ -191,10 +196,12 @@ class Notifier(private val context: Context) : GameNotifier {
         .build()
 
     /** Toucher la notification ouvre directement la page du jeu dans Chrome. */
-    private fun openGameIntent(game: GameEntity): PendingIntent = PendingIntent.getActivity(
+    private fun openGameIntent(game: GameEntity): PendingIntent = browserIntent(game.url, game.id.hashCode())
+
+    private fun browserIntent(url: String, requestCode: Int): PendingIntent = PendingIntent.getActivity(
         context,
-        game.id.hashCode(),
-        customTabIntent(context, game.url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        requestCode,
+        customTabIntent(context, url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
@@ -241,6 +248,10 @@ class Notifier(private val context: Context) : GameNotifier {
         private const val ID_SUMMARY = 2
         private const val ID_TEST = 3
         private const val ID_UPDATE = 4
+        private const val ID_PRIME = 5
+
+        /** Page des jeux offerts aux abonnés Prime (ouverte par le rappel mensuel). */
+        private const val PRIME_GAMING_URL = "https://gaming.amazon.com/home"
 
         /** Android 13+ : la permission POST_NOTIFICATIONS n'est pas encore accordée. */
         fun needsPermission(context: Context): Boolean =

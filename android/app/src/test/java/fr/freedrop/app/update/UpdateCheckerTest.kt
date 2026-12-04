@@ -38,7 +38,7 @@ class UpdateCheckerTest {
 
     private fun checker(currentVersionCode: Int = 41, enabled: Boolean = true) = UpdateChecker(
         store = store,
-        get = { url ->
+        get = { url, _ ->
             assertEquals("https://api.github.com/repos/$REPO/releases/latest", url)
             calls++
             response()

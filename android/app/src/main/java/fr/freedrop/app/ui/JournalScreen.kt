@@ -25,7 +25,6 @@ import fr.freedrop.app.appContainer
 import fr.freedrop.app.data.db.CHECK_LOG_SIZE
 import fr.freedrop.app.data.db.CheckLogEntry
 import fr.freedrop.app.data.db.CheckOrigin
-import fr.freedrop.app.data.source.allSourcesFailed
 
 /**
  * Écran « Journal des vérifications » (depuis Fiabilité) : les dernières vérifications, avec leur origine, les
@@ -66,7 +65,7 @@ private fun JournalItem(entry: CheckLogEntry) {
         overlineContent = { Text(stringResource(originText(entry.origin))) },
         supportingContent = {
             Column {
-                if (allSourcesFailed(entry.errors)) {
+                if (entry.allFailed) {
                     Text(stringResource(R.string.journal_all_failed), color = MaterialTheme.colorScheme.error)
                 } else {
                     Text(

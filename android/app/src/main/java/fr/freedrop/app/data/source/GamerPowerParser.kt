@@ -11,14 +11,37 @@ import kotlinx.serialization.Serializable
  */
 private val AMAZON = Regex("""\b(amazon|luna|prime gaming)\b""")
 private val PRIME = Regex("""\bprime\b""")
-private val OTHER_STORES = listOf("gog" to Store.GOG, "steam" to Store.STEAM, "ubisoft" to Store.UBISOFT, "epic" to Store.EPIC)
-    .map { (key, store) -> Regex("""\b$key\b""") to store }
+private val OTHER_STORES = listOf(
+    "gog" to Store.GOG, "steam" to Store.STEAM, "ubisoft" to Store.UBISOFT, "epic" to Store.EPIC,
+    "itch\\.io" to Store.ITCH, "indiegala" to Store.INDIEGALA,
+).map { (key, store) -> Regex("""\b$key\b""") to store }
+
+/** Titre GamerPower sans la mention finale « Giveaway » / « Key Giveaway » ni la boutique entre parenthèses. */
+private val TITLE_SUFFIX = Regex("""(?:^|\s+)(?:keys?\s+)?giveaway$""", RegexOption.IGNORE_CASE)
+private val STORE_IN_TITLE = Regex(
+    """\s*\((steam|gog|epic games|epic games store|itch\.io|indiegala|mobile|ubisoft|amazon|prime gaming|stove|drm-free)\)$""",
+    RegexOption.IGNORE_CASE,
+)
 
 /**
- * Lit la réponse de GamerPower, même logique que `gamerpower_games()` de free_games.py :
- * offres actives seulement, Epic écarté (voir [storeOf]), puis seulement Steam, GOG, Amazon et Ubisoft.
+ * « … Pack Steam Key Giveaway » : dans la liste des objets (DLC), GamerPower écrit la boutique sans parenthèses en fin
+ * de titre. Pas ailleurs : un jeu peut s'appeler « … Steam ».
  */
-internal fun parseGamerPower(body: String): List<Game> =
+private val STORE_AT_END = Regex("""\s+(steam|gog|epic games|itch\.io|indiegala|ubisoft)$""", RegexOption.IGNORE_CASE)
+
+internal fun cleanGamerPowerTitle(title: String?, kind: Kind = Kind.GAME): String {
+    var text = title?.trim().orEmpty().replace(TITLE_SUFFIX, "").replace(STORE_IN_TITLE, "")
+    if (kind == Kind.DLC) text = text.replace(STORE_AT_END, "")
+    text = text.trim()
+    return text.ifEmpty { "Jeu gratuit" }
+}
+
+/**
+ * Lit une liste de GamerPower (même logique que `gamerpower_games()` de free_games.py) : offres actives seulement,
+ * Epic écarté (voir [storeOf]). [kind] : type des offres de cette liste (jeux PC, ou DLC et objets).
+ * Les offres d'une boutique non reconnue sont gardées sous [Store.OTHER] (décochée par défaut).
+ */
+internal fun parseGamerPower(body: String, kind: Kind = Kind.GAME): List<Game> =
     SourceJson.decodeFromString<List<GamerPowerGiveaway>>(body).mapNotNull { g ->
         if (g.status != "Active") return@mapNotNull null
         val id = g.id ?: return@mapNotNull null // sans id, deux offres s'écraseraient en base (`gp:null`)
@@ -26,7 +49,7 @@ internal fun parseGamerPower(body: String): List<Game> =
         val url = g.openGiveawayUrl?.takeIf(String::isNotBlank)
             ?: g.gamerpowerUrl?.takeIf(String::isNotBlank)
             ?: return@mapNotNull null
-        val title = (g.title ?: "Jeu gratuit").replace(" Giveaway", "").trim()
+        val title = cleanGamerPowerTitle(g.title, kind)
         Game(
             id = "${Source.GAMERPOWER.idPrefix}$id",
             source = Source.GAMERPOWER,
@@ -38,8 +61,12 @@ internal fun parseGamerPower(body: String): List<Game> =
             endsAt = parseDate(g.endDate),
             worth = parseWorth(g.worth),
             description = cleanDescription(g.description, title),
+            kind = kind,
+            drmFree = DRM_FREE.containsMatchIn(g.platforms.lowercase()),
         )
     }
+
+private val DRM_FREE = Regex("""\bdrm-free\b""")
 
 /** « $19.99 » : un montant en dollars, avec ou sans centimes. */
 private val DOLLARS = Regex("""^\$(\d+)(?:\.(\d{1,2}))?$""")
@@ -52,10 +79,7 @@ internal fun parseWorth(worth: String?): Worth? {
     val text = worth?.trim()?.takeIf { it.isNotEmpty() && !it.equals("N/A", ignoreCase = true) } ?: return null
     val match = DOLLARS.matchEntire(text) ?: return Worth(text)
     val (units, decimals) = match.destructured
-    // Montant démesuré (hors des Long) : affiché tel quel, sans faire échouer toute la source.
-    val dollars = units.toLongOrNull()?.takeIf { it <= Long.MAX_VALUE / 100 - 1 } ?: return Worth(text)
-    val cents = dollars * 100 + decimals.padEnd(2, '0').toLong()
-    return if (cents > 0) Worth(text, cents, "USD") else null
+    return Worth.parsed(text, units, decimals, "USD")
 }
 
 /**
@@ -63,8 +87,8 @@ internal fun parseWorth(worth: String?): Worth? {
  * - Amazon Prime / Luna d'abord, même listée sur l'Epic Games Store ;
  * - sinon, toute offre Epic est écartée (déjà couverte par l'API officielle) : « Epic Games Store » dans les
  *   plateformes, ou « epic » comme seule boutique reconnue ;
- * - sinon Steam, GOG ou Ubisoft, les plateformes primant sur le texte (une offre Steam qui cite GOG dans sa
- *   description reste Steam) ; aucune boutique reconnue : écartée.
+ * - sinon Steam, GOG, Ubisoft, itch.io ou IndieGala, les plateformes primant sur le texte (une offre Steam qui cite
+ *   GOG dans sa description reste Steam) ; aucune boutique reconnue : [Store.OTHER].
  */
 private fun storeOf(g: GamerPowerGiveaway): Store? {
     val platforms = g.platforms.lowercase()
@@ -72,9 +96,14 @@ private fun storeOf(g: GamerPowerGiveaway): Store? {
     val text = "$platformsAndTitle ${g.description.orEmpty().lowercase()}"
     if (AMAZON.containsMatchIn(text) || PRIME.containsMatchIn(platformsAndTitle)) return Store.AMAZON
     if ("epic games store" in platforms) return null
-    val store = OTHER_STORES.firstOrNull { (re, _) -> re.containsMatchIn(platforms) }?.second
-        ?: OTHER_STORES.firstOrNull { (re, _) -> re.containsMatchIn(text) }?.second
-    return store.takeIf { it != Store.EPIC }
+    val store = listOf(platforms, platformsAndTitle, text).firstNotNullOfOrNull { t ->
+        OTHER_STORES.firstOrNull { (re, _) -> re.containsMatchIn(t) }?.second
+    }
+    return when (store) {
+        Store.EPIC -> null
+        null -> Store.OTHER
+        else -> store
+    }
 }
 
 @Serializable

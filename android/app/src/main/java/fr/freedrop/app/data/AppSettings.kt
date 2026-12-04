@@ -10,11 +10,18 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import androidx.datastore.preferences.core.stringPreferencesKey
 import fr.freedrop.app.data.db.GameEntity
+import fr.freedrop.app.data.db.decodeSourceError
+import fr.freedrop.app.data.db.encodeSourceError
+import fr.freedrop.app.data.source.Kind
+import fr.freedrop.app.data.source.Source
+import fr.freedrop.app.data.source.SourceError
 import fr.freedrop.app.data.source.Store
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.io.IOException
 import java.time.Instant
@@ -36,17 +43,41 @@ const val DEFAULT_CHECK_INTERVAL = 6
 
 /** Réglages choisis par l'utilisateur (écran Réglages). */
 data class UserPrefs(
-    /** Boutiques décochées : on garde les exclues, pour qu'une boutique nouvelle soit suivie par défaut. */
+    /**
+     * Boutiques décochées et cochées par l'utilisateur ; une boutique absente des deux garde son réglage par défaut
+     * ([Store.followedByDefault]) : une boutique nouvelle est suivie, une petite boutique ne l'est pas.
+     */
     val hiddenStores: Set<Store> = emptySet(),
+    val shownStores: Set<Store> = emptySet(),
+    /** Types de contenus affichés et notifiés (Réglages › Types de contenus). */
+    val kinds: Set<Kind> = DEFAULT_KINDS,
     val checkIntervalHours: Int = DEFAULT_CHECK_INTERVAL,
     /** Rappel 24 h avant la fin d'un jeu non récupéré. */
     val remindersEnabled: Boolean = true,
+    /** Rappel mensuel « Voir les jeux Prime Gaming » (aucune source ne les donne sans compte). */
+    val primeReminder: Boolean = false,
 ) {
-    fun follows(store: Store): Boolean = store !in hiddenStores
+    fun follows(store: Store): Boolean = when (store) {
+        in shownStores -> true
+        in hiddenStores -> false
+        else -> store.followedByDefault
+    }
 
-    /** Historique : boutiques suivies, plus les jeux récupérés de toutes les boutiques (un jeu récupéré reste acquis). */
-    fun showsInHistory(game: GameEntity): Boolean = game.claimed || follows(game.store)
+    /** Jeu montré à l'accueil et notifié : boutique suivie et type de contenu coché. */
+    fun shows(game: GameEntity): Boolean = follows(game.store) && game.kind in kinds
+
+    /** Historique : jeux montrés, plus les jeux récupérés de toutes les boutiques (un jeu récupéré reste acquis). */
+    fun showsInHistory(game: GameEntity): Boolean = game.claimed || shows(game)
 }
+
+/** Boutons de filtre de l'accueil par défaut, et leur nombre maximal (au-delà, la barre passe sur deux lignes). */
+val DEFAULT_BAR_STORES: List<Store> = listOf(Store.EPIC, Store.AMAZON, Store.UBISOFT)
+const val MAX_BAR_STORES = 3
+
+val DEFAULT_KINDS: Set<Kind> = Kind.entries.filterTo(HashSet()) { it.enabledByDefault }
+
+/** État d'une source pour Réglages › Sources : dernière réponse, et erreur si la dernière tentative a échoué. */
+data class SourceStatus(val lastAnswer: Instant? = null, val lastError: SourceError? = null)
 
 /** Petits réglages et états de l'appli, hors de la base des jeux. */
 class AppSettings(private val store: DataStore<Preferences>) {
@@ -66,16 +97,83 @@ class AppSettings(private val store: DataStore<Preferences>) {
     val prefs: Flow<UserPrefs> = data.map { prefs ->
         UserPrefs(
             hiddenStores = prefs[HIDDEN_STORES].orEmpty().mapNotNullTo(HashSet(), Store::fromLabel),
+            shownStores = prefs[SHOWN_STORES].orEmpty().mapNotNullTo(HashSet(), Store::fromLabel),
+            kinds = prefs[KINDS]?.mapNotNullTo(HashSet()) { name -> Kind.entries.find { it.name == name } } ?: DEFAULT_KINDS,
             checkIntervalHours = prefs[CHECK_INTERVAL]?.takeIf { it in CHECK_INTERVALS } ?: DEFAULT_CHECK_INTERVAL,
             remindersEnabled = prefs[REMINDERS] ?: true,
+            primeReminder = prefs[PRIME_REMINDER] ?: false,
         )
     }.distinctUntilChanged() // toute écriture du fichier réémet : seuls les vrais changements comptent
 
-    /** Les boutiques décochées sont enregistrées sous leur libellé ([Store.label]). */
+    /** Les boutiques cochées et décochées sont enregistrées sous leur libellé ([Store.label]). */
     suspend fun setStoreFollowed(shop: Store, followed: Boolean) {
         store.edit {
             val hidden = it[HIDDEN_STORES].orEmpty()
+            val shown = it[SHOWN_STORES].orEmpty()
             it[HIDDEN_STORES] = if (followed) hidden - shop.label else hidden + shop.label
+            it[SHOWN_STORES] = if (followed) shown + shop.label else shown - shop.label
+        }
+    }
+
+    suspend fun setKindEnabled(kind: Kind, enabled: Boolean) {
+        store.edit {
+            val kinds = it[KINDS] ?: DEFAULT_KINDS.mapTo(HashSet()) { k -> k.name }
+            it[KINDS] = if (enabled) kinds + kind.name else kinds - kind.name
+        }
+    }
+
+    suspend fun setPrimeReminder(enabled: Boolean) {
+        store.edit { it[PRIME_REMINDER] = enabled }
+    }
+
+    /** Mois (« 2026-12 ») du dernier rappel Prime Gaming envoyé, null si jamais. */
+    suspend fun primeRemindedMonth(): String? = data.first()[PRIME_REMINDED_MONTH]
+
+    suspend fun setPrimeRemindedMonth(month: String) {
+        store.edit { it[PRIME_REMINDED_MONTH] = month }
+    }
+
+    /** Boutiques des boutons de filtre de l'accueil, dans l'ordre choisi (au plus [MAX_BAR_STORES]). */
+    val barStores: Flow<List<Store>> = data.map { prefs ->
+        prefs[BAR_STORES]?.split(',')?.mapNotNull { name -> Store.entries.find { it.name == name } }
+            ?.distinct()?.take(MAX_BAR_STORES)
+            ?: DEFAULT_BAR_STORES
+    }.distinctUntilChanged()
+
+    suspend fun setBarStores(stores: List<Store>) {
+        store.edit { it[BAR_STORES] = stores.take(MAX_BAR_STORES).joinToString(",") { s -> s.name } }
+    }
+
+    /** Clé IsThereAnyDeal saisie dans Réglages › Sources (prioritaire sur celle du build), null si aucune. */
+    val itadKey: Flow<String?> = data.map { it[ITAD_KEY]?.takeIf(String::isNotBlank) }.distinctUntilChanged()
+
+    /** Enregistre la clé saisie ; vide = retour à celle du build, s'il y en a une. */
+    suspend fun setItadKey(key: String) {
+        store.edit { if (key.isBlank()) it.remove(ITAD_KEY) else it[ITAD_KEY] = key.trim() }
+    }
+
+    /** État de chaque source, d'après les vérifications passées (Réglages › Sources). */
+    val sourceStatus: Flow<Map<Source, SourceStatus>> = data.map { prefs ->
+        Source.entries.associateWith { source ->
+            SourceStatus(
+                lastAnswer = prefs[lastAnswerKey(source)]?.let(Instant::ofEpochMilli),
+                lastError = prefs[lastErrorKey(source)]?.let(::decodeSourceError),
+            )
+        }
+    }.distinctUntilChanged()
+
+    /** Note le résultat de chaque source [queried] lors d'une vérification faite à [at]. */
+    suspend fun recordSources(at: Instant, queried: Set<Source>, errors: Map<Source, SourceError>) {
+        store.edit {
+            for (source in queried) {
+                val error = errors[source]
+                if (error == null) {
+                    it[lastAnswerKey(source)] = at.toEpochMilli()
+                    it.remove(lastErrorKey(source))
+                } else {
+                    it[lastErrorKey(source)] = encodeSourceError(error)
+                }
+            }
         }
     }
 
@@ -112,6 +210,15 @@ class AppSettings(private val store: DataStore<Preferences>) {
         val LAST_CHECK = longPreferencesKey("last_check")
         val LAST_BACKGROUND_CHECK = longPreferencesKey("last_background_check")
         val HIDDEN_STORES = stringSetPreferencesKey("hidden_stores")
+        val SHOWN_STORES = stringSetPreferencesKey("shown_stores")
+        val KINDS = stringSetPreferencesKey("kinds")
+        val PRIME_REMINDER = booleanPreferencesKey("prime_reminder")
+        val PRIME_REMINDED_MONTH = stringPreferencesKey("prime_reminded_month")
+        val ITAD_KEY = stringPreferencesKey("itad_api_key")
+        val BAR_STORES = stringPreferencesKey("bar_stores")
+
+        fun lastAnswerKey(source: Source) = longPreferencesKey("source_answer_${source.name}")
+        fun lastErrorKey(source: Source) = stringPreferencesKey("source_error_${source.name}")
         val CHECK_INTERVAL = intPreferencesKey("check_interval_hours")
         val REMINDERS = booleanPreferencesKey("reminders")
         val PERMISSION_ASKED = booleanPreferencesKey("notification_permission_asked")

@@ -10,6 +10,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import fr.freedrop.app.R
 import fr.freedrop.app.appContainer
 import fr.freedrop.app.data.AppSettings
+import fr.freedrop.app.data.source.Store
 import fr.freedrop.app.data.GameRepository
 import fr.freedrop.app.data.db.CheckOrigin
 import fr.freedrop.app.data.db.GameEntity
@@ -88,6 +89,12 @@ class HomeViewModel(
         }
     }
 
+    /** Boutiques des boutons de filtre de la barre du bas ; null le temps de lire les réglages. */
+    val barStores: StateFlow<List<Store>?> =
+        settings.barStores.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun setBarStores(stores: List<Store>) = viewModelScope.launch { settings.setBarStores(stores) }
+
     /** L'utilisateur tire l'écran vers le bas. */
     fun refresh() = check(CheckOrigin.PULL)
 
@@ -134,3 +141,7 @@ internal fun splitGames(games: List<GameEntity>, now: Instant): HomeState {
         now = now,
     )
 }
+
+/** Jeux de [store] seulement (filtre de la barre du bas) ; tous si null. */
+internal fun HomeState.filteredBy(store: Store?): HomeState =
+    if (store == null) this else copy(current = current.filter { it.store == store }, upcoming = upcoming.filter { it.store == store })

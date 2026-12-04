@@ -1,0 +1,57 @@
+[
+  {
+    "id": 16541,
+    "title": "State of Mind - Free on GOG",
+    "shop": {"id": 35, "name": "GOG"},
+    "url": "https://www.dpbolvw.net/click-6305441-15456889?url=https%3A%2F%2Fwww.gog.com%2Fen%2Fgame%2Fstate_of_mind",
+    "details": "https://isthereanydeal.com/giveaways/16541/",
+    "isMature": false,
+    "publish": "2026-12-01T19:04:40+02:00",
+    "expiry": "2026-12-10T15:00:44+02:00",
+    "note": null,
+    "games": [
+      {
+        "id": "018d937f-3807-7238-b56e-d219b2c2da64",
+        "slug": "state-of-mind",
+        "title": "State of Mind",
+        "type": "game",
+        "mature": false,
+        "assets": {
+          "boxart": "https://assets.isthereanydeal.com/som/boxart.jpg",
+          "banner400": "https://assets.isthereanydeal.com/som/banner400.jpg",
+          "banner600": "https://assets.isthereanydeal.com/som/banner600.jpg"
+        },
+        "drmFree": true,
+        "keys": [{"id": 35, "name": "GOG"}],
+        "platforms": [{"id": 1, "name": "Windows"}]
+      }
+    ]
+  },
+  {
+    "id": 16542,
+    "title": "Pack de deux extensions - Free on Steam",
+    "shop": {"id": 61, "name": "Steam"},
+    "url": "https://store.steampowered.com/sub/1/",
+    "details": "https://isthereanydeal.com/giveaways/16542/",
+    "expiry": null,
+    "note": "Offert pour l'anniversaire du jeu",
+    "games": [
+      {"id": "a", "title": "Extension A", "type": "dlc", "assets": {"banner300": "https://assets.isthereanydeal.com/a/banner300.jpg"}, "drmFree": false},
+      {"id": "b", "title": "Extension B", "type": "dlc", "assets": null, "drmFree": false}
+    ]
+  },
+  {
+    "id": 16543,
+    "title": "Petit jeu - Free on itch.io",
+    "shop": {"id": 99, "name": "itch.io"},
+    "url": "https://itch.io/x",
+    "games": [{"id": "c", "title": "Petit jeu", "type": "game", "drmFree": true}]
+  },
+  {
+    "id": null,
+    "title": "Sans id",
+    "shop": {"id": 35, "name": "GOG"},
+    "url": "https://www.gog.com/",
+    "games": []
+  }
+]

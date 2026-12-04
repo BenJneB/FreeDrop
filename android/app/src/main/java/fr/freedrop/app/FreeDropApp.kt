@@ -16,6 +16,7 @@ import fr.freedrop.app.data.source.newHttpClient
 import fr.freedrop.app.data.settingsDataStore
 import fr.freedrop.app.update.ApkInstaller
 import fr.freedrop.app.update.UpdateChecker
+import fr.freedrop.app.widget.GamesWidget
 import fr.freedrop.app.work.CheckWorker
 import fr.freedrop.app.work.GameChecker
 import fr.freedrop.app.work.Notifier
@@ -37,6 +38,7 @@ class FreeDropApp : Application(), SingletonImageLoader.Factory {
         container.appScope.launch {
             CheckWorker.schedule(this@FreeDropApp, container.settings.prefs.first().checkIntervalHours)
         }
+        GamesWidget.follow(this, container.appScope, container.repository.visibleGames)
     }
 
     /** Coil télécharge les images avec le même client HTTP que les sources. */
@@ -59,8 +61,10 @@ class AppContainer(context: Context) {
     /** Construit au premier téléchargement (hors du thread principal), pas au démarrage. */
     val httpClient by lazy { newHttpClient() }
     val settings = AppSettings(context.settingsDataStore)
+    /** Clé IsThereAnyDeal : celle saisie dans les Réglages, sinon celle du build local ; null = source désactivée. */
+    suspend fun itadKey(): String? = settings.itadKey.first() ?: BuildConfig.ITAD_API_KEY.takeIf(String::isNotBlank)
     val repository = GameRepository(
-        database.gameDao(), GameSources(OkHttpGet { httpClient }), database.checkLogDao(), settings.prefs,
+        database.gameDao(), GameSources(OkHttpGet { httpClient }, ::itadKey), database.checkLogDao(), settings.prefs,
     )
     val notifier = Notifier(context)
     val checker = GameChecker(repository, notifier, settings)
@@ -72,6 +76,21 @@ class AppContainer(context: Context) {
         enabled = BuildConfig.UPDATES_ENABLED,
     )
     val installer = ApkInstaller(context) { httpClient }
+
+    /**
+     * « Déjà récupéré » hors de l'appli (action d'une notification, jeu touché dans le widget) : retire la notification
+     * et marque le jeu, puis [onDone]. Un échec est journalisé par [appScope].
+     */
+    fun claimInBackground(gameId: String, onDone: () -> Unit = {}) {
+        notifier.cancel(gameId)
+        appScope.launch(Dispatchers.IO) {
+            try {
+                repository.setClaimed(gameId, true)
+            } finally {
+                onDone()
+            }
+        }
+    }
 }
 
 val Context.appContainer: AppContainer

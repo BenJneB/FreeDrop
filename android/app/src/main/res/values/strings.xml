@@ -68,6 +68,31 @@
     <string name="settings_title">Réglages</string>
     <string name="settings_stores">Boutiques suivies</string>
     <string name="settings_stores_help">Les jeux des boutiques décochées ne sont ni affichés ni notifiés. Ceux que vous avez récupérés restent dans l\'historique.</string>
+    <string name="settings_small_stores">Petites boutiques</string>
+    <string name="settings_small_stores_help">Jeux offerts sur itch.io, IndieGala et d\'autres sites, souvent sans DRM (badge « DRM-Free »). Comme pour Epic ou Steam, « Récupérer » ouvre la page dans Chrome : connectez-vous-y une fois au compte de la boutique.</string>
+    <string name="store_signup">Créer un compte %s</string>
+    <string name="settings_kinds">Types de contenus</string>
+    <string name="kind_game">Jeux PC</string>
+    <string name="kind_dlc">DLC et objets</string>
+    <string name="kind_dlc_help">Extensions, packs et objets de jeux (souvent des jeux free-to-play) : nombreux.</string>
+    <string name="settings_kinds_help">Cocher un type n\'annonce pas ses offres déjà en cours : elles s\'affichent seulement sur l\'accueil.</string>
+    <string name="settings_sources">Sources</string>
+    <string name="source_never">aucune réponse pour l\'instant</string>
+    <string name="source_ok">dernière réponse %s</string>
+    <string name="source_failed">en panne (%1$s) ; dernière réponse : %2$s</string>
+    <string name="source_disabled">désactivée : aucune clé d\'API</string>
+    <string name="itad_key_label">Clé d\'API IsThereAnyDeal</string>
+    <string name="itad_key_save">Enregistrer</string>
+    <string name="itad_key_clear">Effacer</string>
+    <string name="itad_key_saved">Clé enregistrée : elle servira dès la prochaine vérification</string>
+    <string name="itad_key_cleared">Clé effacée</string>
+    <string name="itad_key_from_settings">Clé saisie ici (prioritaire sur celle du build)</string>
+    <string name="itad_key_from_build">Clé fournie par le build</string>
+    <string name="itad_key_none">Aucune clé : la source est désactivée, les autres fonctionnent normalement.</string>
+    <string name="itad_key_help">Clé gratuite, pour un usage personnel : isthereanydeal.com → votre compte → Apps. Ne la partagez pas.</string>
+    <string name="itad_credit">Données IsThereAnyDeal</string>
+    <string name="settings_prime_reminder_text">Rappel mensuel : voir les jeux Prime Gaming</string>
+    <string name="settings_prime_reminder_help">Prime Gaming n\'a pas de liste publique : FreeDrop ne peut que vous rappeler d\'aller voir, une fois par mois.</string>
     <string name="settings_frequency">Vérification en arrière-plan</string>
     <string name="settings_frequency_hours">Toutes les %d h</string>
     <string name="settings_frequency_help">Android peut retarder une vérification (batterie faible, pas de réseau). L\'appli vérifie aussi à l\'ouverture (au plus toutes les 5 min ; tirez l\'accueil vers le bas pour forcer).</string>
@@ -105,11 +130,14 @@
     <string name="onboarding_next">Suivant</string>
     <string name="onboarding_finish">Commencer</string>
     <string name="onboarding_notif_title">Être prévenu des jeux gratuits</string>
-    <string name="onboarding_notif_text">FreeDrop vérifie plusieurs fois par jour les jeux PC offerts (Epic, GOG, Steam, Amazon Prime, Ubisoft) et vous envoie une notification pour chaque nouveau jeu.</string>
+    <string name="onboarding_notif_text">FreeDrop vérifie plusieurs fois par jour les jeux offerts (Epic, Steam, GOG, Amazon Prime, Ubisoft, et en option itch.io, IndieGala, DLC) et vous envoie une notification pour chaque nouveau jeu.</string>
     <string name="onboarding_background_title">Empêcher le téléphone de couper FreeDrop</string>
     <string name="onboarding_background_text">Les téléphones Xiaomi arrêtent les applis en arrière-plan pour économiser la batterie. Sans ces réglages, les vérifications n\'ont pas lieu et aucune notification n\'arrive.</string>
     <string name="onboarding_accounts_title">Se connecter une fois dans Chrome</string>
-    <string name="onboarding_accounts_text">Le bouton « Récupérer » ouvre la page du jeu dans Chrome. Connectez-vous une fois dans Chrome à Epic Games, GOG, Steam, Amazon (Prime Gaming) et Ubisoft : récupérer un jeu ne prendra ensuite que quelques secondes.\n\nFreeDrop ne voit jamais vos comptes ni vos mots de passe.</string>
+    <string name="onboarding_accounts_text">Le bouton « Récupérer » ouvre la page du jeu dans Chrome. Connectez-vous une fois dans Chrome aux boutiques que vous suivez (Epic Games, GOG, Steam, Amazon Prime Gaming, Ubisoft…) : récupérer un jeu ne prendra ensuite que quelques secondes.\n\nFreeDrop ne voit jamais vos comptes ni vos mots de passe.</string>
+    <string name="onboarding_accounts_small">Pas encore de compte sur une petite boutique ?</string>
+    <string name="onboarding_stores_title">Quelles boutiques suivez-vous ?</string>
+    <string name="onboarding_stores_text">FreeDrop ne vous montre et ne vous notifie que les jeux des boutiques cochées. Vous pourrez changer d\'avis dans les Réglages.</string>
     <string name="onboarding_later">Ces réglages restent accessibles dans le menu ⋮ en haut à droite → « Réglages » → « Fiabilité des notifications ».</string>
 
     <!-- Fiabilité des notifications -->
@@ -158,4 +186,26 @@
     </plurals>
     <string name="journal_all_failed">Échec : aucune source n\'a répondu</string>
     <string name="journal_errors">En panne : %s</string>
+
+    <!-- Plus de jeux et de sources (V6) -->
+    <string name="badge_drm_free">DRM-Free</string>
+    <string name="kind_badge_dlc">DLC</string>
+    <string name="bar_other">Autres</string>
+    <string name="bar_stores_title">Boutons de la barre</string>
+    <string name="bar_stores_help">Choisissez jusqu\'à %d boutiques : toucher leur bouton n\'affiche que leurs jeux.</string>
+    <string name="filter_empty">Aucun jeu gratuit sur %s en ce moment.</string>
+    <string name="notif_prime_title">Jeux Prime Gaming du mois</string>
+    <string name="notif_prime_text">Touchez pour voir les jeux offerts aux abonnés Prime.</string>
+
+    <!-- Widget d'écran d'accueil (V7) -->
+    <string name="widget_label">Jeux gratuits en cours</string>
+    <string name="widget_description">Les jeux gratuits pas encore ajoutés et le temps qu\'il leur reste. Toucher un jeu ouvre sa page pour l\'ajouter.</string>
+    <string name="widget_loading">Chargement…</string>
+    <string name="widget_empty">Aucun jeu gratuit en ce moment.</string>
+    <string name="widget_game_details">%1$s · %2$s</string>
+    <plurals name="widget_count">
+        <item quantity="one">%d jeu</item>
+        <item quantity="many">%d jeux</item>
+        <item quantity="other">%d jeux</item>
+    </plurals>
 </resources>

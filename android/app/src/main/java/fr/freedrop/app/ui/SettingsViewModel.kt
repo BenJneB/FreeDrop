@@ -13,8 +13,11 @@ import fr.freedrop.app.BuildConfig
 import fr.freedrop.app.R
 import fr.freedrop.app.appContainer
 import fr.freedrop.app.data.AppSettings
+import fr.freedrop.app.data.SourceStatus
 import fr.freedrop.app.data.UserPrefs
 import fr.freedrop.app.data.db.CheckOrigin
+import fr.freedrop.app.data.source.Kind
+import fr.freedrop.app.data.source.Source
 import fr.freedrop.app.data.source.Store
 import fr.freedrop.app.update.ApkInstaller
 import fr.freedrop.app.update.AvailableUpdate
@@ -37,8 +40,8 @@ import kotlinx.coroutines.launch
 enum class UpdateBusy { CHECKING, DOWNLOADING }
 
 /**
- * Écran Réglages : boutiques suivies, fréquence, rappel, mise à jour de l'appli, et les boutons
- * « Vérifier maintenant » / notification de test.
+ * Écran Réglages : boutiques suivies, types de contenus, sources (et clé IsThereAnyDeal), fréquence, rappels, mise à
+ * jour de l'appli, et les boutons « Vérifier maintenant » / notification de test.
  */
 class SettingsViewModel(
     private val app: Application,
@@ -63,6 +66,26 @@ class SettingsViewModel(
     }
 
     fun setRemindersEnabled(enabled: Boolean) = viewModelScope.launch { settings.setRemindersEnabled(enabled) }
+
+    fun setKindEnabled(kind: Kind, enabled: Boolean) = viewModelScope.launch { settings.setKindEnabled(kind, enabled) }
+
+    fun setPrimeReminder(enabled: Boolean) = viewModelScope.launch { settings.setPrimeReminder(enabled) }
+
+    /** État de chaque source d'après les vérifications passées. */
+    val sourceStatus: StateFlow<Map<Source, SourceStatus>> =
+        settings.sourceStatus.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    /** Clé IsThereAnyDeal saisie dans les Réglages (null : aucune, celle du build sert s'il y en a une). */
+    val itadKey: StateFlow<String?> = settings.itadKey.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Le build local contient une clé IsThereAnyDeal (jamais les APK de la CI). */
+    val buildHasItadKey: Boolean = BuildConfig.ITAD_API_KEY.isNotBlank()
+
+    /** Enregistre la clé saisie ; vide = effacée (retour à celle du build). */
+    fun saveItadKey(key: String) = viewModelScope.launch {
+        settings.setItadKey(key)
+        messageChannel.send(app.getString(if (key.isBlank()) R.string.itad_key_cleared else R.string.itad_key_saved))
+    }
 
     /** Enregistre la fréquence et replanifie tout de suite la vérification en arrière-plan. */
     fun setCheckIntervalHours(hours: Int) = viewModelScope.launch {

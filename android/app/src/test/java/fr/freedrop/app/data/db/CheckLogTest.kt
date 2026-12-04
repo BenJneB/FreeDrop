@@ -52,7 +52,7 @@ class CheckLogTest {
     fun `erreurs - source ou code inconnus d'une version plus recente`() {
         assertEquals(
             mapOf(Source.EPIC to SourceError.Unexpected),
-            converter.fromText("EPIC=quota,STEAM=http:500"),
+            converter.fromText("EPIC=quota,HUMBLE=http:500"),
         )
     }
 }

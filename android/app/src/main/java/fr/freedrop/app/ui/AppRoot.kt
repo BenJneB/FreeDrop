@@ -33,7 +33,11 @@ fun AppRoot(openSettings: Boolean = false, onSettingsOpened: () -> Unit = {}) {
 
     when (onboardingDone) {
         null -> Unit
-        false -> OnboardingScreen(onFinish = { scope.launch { settings.setOnboardingDone() } })
+        false -> {
+            // Notification touchée pendant l'assistant : sans effet, plutôt que d'ouvrir les Réglages à sa fin.
+            LaunchedEffect(openSettings) { if (openSettings) onSettingsOpened() }
+            OnboardingScreen(onFinish = { scope.launch { settings.setOnboardingDone() } })
+        }
         true -> {
             val back = { screen = screen.parent ?: Screen.Home }
             BackHandler(enabled = screen != Screen.Home, onBack = back)

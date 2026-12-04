@@ -1,0 +1,66 @@
+{
+  "nextOffset": 3,
+  "hasMore": false,
+  "list": [
+    {
+      "id": "018d937f-0000-7000-8000-000000000001",
+      "slug": "jeu-a-zero",
+      "title": "Jeu à zéro",
+      "type": "game",
+      "mature": false,
+      "assets": {"banner600": "https://assets.isthereanydeal.com/zero/banner600.jpg"},
+      "deal": {
+        "shop": {"id": 16, "name": "Epic Game Store"},
+        "price": {"amount": 0, "amountInt": 0, "currency": "EUR"},
+        "regular": {"amount": 24.99, "amountInt": 2499, "currency": "EUR"},
+        "cut": 100,
+        "voucher": null,
+        "storeLow": null,
+        "historyLow": null,
+        "historyLow_1y": null,
+        "historyLow_3m": null,
+        "flag": null,
+        "drm": [{"id": 1, "name": "Epic Games"}],
+        "platforms": [{"id": 1, "name": "Windows"}],
+        "timestamp": "2026-12-01T17:00:00+01:00",
+        "expiry": "2026-12-08T17:00:00+01:00",
+        "url": "https://itad.link/zero/"
+      }
+    },
+    {
+      "id": "018d937f-0000-7000-8000-000000000002",
+      "slug": "dlc-sans-drm",
+      "title": "DLC sans DRM",
+      "type": "dlc",
+      "assets": {},
+      "deal": {
+        "shop": {"id": 35, "name": "GOG"},
+        "price": {"amount": 0, "amountInt": 0, "currency": "EUR"},
+        "regular": {"amount": 3.99, "amountInt": 399, "currency": "EUR"},
+        "cut": 100,
+        "drm": [{"id": 2, "name": "DRM Free"}],
+        "platforms": [],
+        "timestamp": "2026-12-01T17:00:00+01:00",
+        "expiry": null,
+        "url": "https://itad.link/dlc/"
+      }
+    },
+    {
+      "id": "018d937f-0000-7000-8000-000000000003",
+      "slug": "pas-gratuit",
+      "title": "Pas gratuit",
+      "type": "game",
+      "deal": {
+        "shop": {"id": 61, "name": "Steam"},
+        "price": {"amount": 0.99, "amountInt": 99, "currency": "EUR"},
+        "regular": {"amount": 9.99, "amountInt": 999, "currency": "EUR"},
+        "cut": 90,
+        "drm": [],
+        "platforms": [],
+        "timestamp": "2026-12-01T17:00:00+01:00",
+        "expiry": null,
+        "url": "https://itad.link/pas-gratuit/"
+      }
+    }
+  ]
+}
