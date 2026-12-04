@@ -3,19 +3,17 @@ package fr.freedrop.app.update
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import fr.freedrop.app.data.dataOrEmpty
 import fr.freedrop.app.data.source.HttpStatusException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
-import java.io.IOException
 import java.time.Duration
 import java.time.Instant
 
@@ -34,9 +32,7 @@ class UpdateChecker(
     private val clock: () -> Instant = Instant::now,
 ) {
 
-    private val data: Flow<Preferences> = store.data.catch { e ->
-        if (e is IOException) emit(emptyPreferences()) else throw e
-    }
+    private val data: Flow<Preferences> = store.dataOrEmpty()
 
     /** Version plus récente que celle installée, trouvée à la dernière recherche ; null sinon (ou une fois installée). */
     val available: Flow<AvailableUpdate?> = data.map { prefs ->

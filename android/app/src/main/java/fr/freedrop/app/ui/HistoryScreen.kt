@@ -44,7 +44,7 @@ fun HistoryScreen(onBack: () -> Unit, viewModel: HistoryViewModel = viewModel(fa
             return@Scaffold
         }
         LazyColumn(modifier = Modifier.fillMaxSize().padding(padding)) {
-            if (current.saved.isNotEmpty()) {
+            if (current.saved.totals.isNotEmpty()) {
                 item(key = "saved") { SavedTotal(current.saved) }
             }
             section(R.string.history_claimed, current.claimed, current.now) { game ->
@@ -74,17 +74,15 @@ private fun LazyListScope.section(
     items(games, key = { "$title-${it.id}" }) { game -> HistoryRow(game, now, action) }
 }
 
-/** « Économisé : 84,95 € + $32.97 » : prix habituels des jeux récupérés, par devise. */
+/** « Économisé : ~26,18 € » : prix habituels des jeux récupérés, avec une note si des dollars y sont comptés. */
 @Composable
-private fun SavedTotal(saved: Map<String, Long>) {
+private fun SavedTotal(saved: Savings) {
     val separator = stringResource(R.string.history_saved_sum_separator)
-    val total = saved.entries.joinToString(separator) { (currency, cents) -> formatMoney(cents, currency) }
-    Text(
-        stringResource(R.string.history_saved, total),
-        style = MaterialTheme.typography.titleMedium,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
-    )
+    val total = saved.totals.entries.joinToString(separator) { (currency, cents) -> formatMoney(cents, currency) }
+    Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
+        SectionTitle(stringResource(if (saved.approximate) R.string.history_saved_approx else R.string.history_saved, total))
+        if (saved.approximate) HelpText(stringResource(R.string.history_saved_dollars_note))
+    }
 }
 
 @Composable

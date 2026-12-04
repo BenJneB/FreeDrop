@@ -30,7 +30,7 @@ object SystemSettings {
     @SuppressLint("BatteryLife") // appli hors Play Store, dont c'est justement le besoin
     fun requestIgnoreBatteryOptimizations(context: Context) = startFirst(
         context,
-        Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, "package:${context.packageName}".toUri()),
+        Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, packageUri(context)),
         Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
         appDetails(context),
     )
@@ -51,12 +51,14 @@ object SystemSettings {
     /** « Installer des applis inconnues » pour FreeDrop (mise à jour intégrée) ; sinon les paramètres de l'appli. */
     fun openInstallPermission(context: Context) = startFirst(
         context,
-        Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:${context.packageName}".toUri()),
+        Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, packageUri(context)),
         appDetails(context),
     )
 
+    private fun packageUri(context: Context) = "package:${context.packageName}".toUri()
+
     private fun appDetails(context: Context) =
-        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri())
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri(context))
 
     /** Lance le premier intent qui marche. Écran absent ou refusé par le système : on passe au suivant. */
     private fun startFirst(context: Context, vararg intents: Intent): Boolean {

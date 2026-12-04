@@ -39,36 +39,24 @@ class ApkInstaller(private val context: Context, private val client: () -> OkHtt
 
     private val packageManager = context.packageManager
 
-    /** Vrai si FreeDrop a le droit d'ouvrir l'installeur (« Installer des applis inconnues »). */
-    fun canInstall(): Boolean = packageManager.canRequestPackageInstalls()
-
     /**
-     * Télécharge [update] puis ouvre l'installeur. Sans le droit d'installer, ne télécharge rien : l'appelant ouvre
-     * l'écran d'autorisation et l'utilisateur touche à nouveau « Installer » au retour. Lève une exception si le
-     * téléchargement échoue.
+     * Télécharge [update] puis ouvre l'installeur. Sans le droit d'installer (« Installer des applis inconnues »),
+     * ne télécharge rien : l'appelant ouvre l'écran d'autorisation et l'utilisateur touche à nouveau « Installer »
+     * au retour. Lève une exception si le téléchargement échoue.
      */
     suspend fun install(update: AvailableUpdate): InstallResult {
-        if (!canInstall()) return InstallResult.NEEDS_PERMISSION
+        if (!packageManager.canRequestPackageInstalls()) return InstallResult.NEEDS_PERMISSION
+        // Téléchargement, lecture de l'APK (plusieurs Mo) et empreintes : hors du thread principal.
         val apk = withContext(Dispatchers.IO) { download(update.apkUrl) }
-        val archive = archiveInfo(apk)
-        val archiveSignatures = archive?.let(::signatures).orEmpty()
-        val result = when {
-            archive == null || archive.packageName != context.packageName || archiveSignatures.isEmpty() ||
-                PackageInfoCompat.getLongVersionCode(archive) != update.versionCode.toLong() -> InstallResult.INVALID
-            archiveSignatures != installedSignatures() -> InstallResult.INCOMPATIBLE
-            else -> InstallResult.STARTED
-        }
-        if (result != InstallResult.STARTED) {
-            apk.delete()
-            return result
-        }
+        val result = withContext(Dispatchers.IO) { verify(apk, update).also { if (it != InstallResult.STARTED) apk.delete() } }
+        if (result != InstallResult.STARTED) return result
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", apk)
         context.startActivity(
             Intent(Intent.ACTION_VIEW)
                 .setDataAndType(uri, "application/vnd.android.package-archive")
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK),
         )
-        return result
+        return InstallResult.STARTED
     }
 
     /**
@@ -88,6 +76,18 @@ class ApkInstaller(private val context: Context, private val client: () -> OkHtt
         }
         if (!partial.renameTo(apk)) throw IOException("Renommage de l'APK impossible")
         return apk
+    }
+
+    /** [InstallResult.STARTED] si [apk] est FreeDrop, dans la version annoncée, signé avec la clé de l'appli installée. */
+    private fun verify(apk: File, update: AvailableUpdate): InstallResult {
+        val archive = archiveInfo(apk)
+        val archiveSignatures = archive?.let(::signatures).orEmpty()
+        return when {
+            archive == null || archive.packageName != context.packageName || archiveSignatures.isEmpty() ||
+                PackageInfoCompat.getLongVersionCode(archive) != update.versionCode.toLong() -> InstallResult.INVALID
+            archiveSignatures != installedSignatures() -> InstallResult.INCOMPATIBLE
+            else -> InstallResult.STARTED
+        }
     }
 
     @Suppress("DEPRECATION") // GET_SIGNATURES : seule option avant Android 9

@@ -19,13 +19,9 @@ private val DATE_TIME = DateTimeFormatter.ofPattern("d MMMM 'à' HH'h'mm", Local
 /** « 3 décembre à 14h05 », dans le fuseau du téléphone. */
 fun formatDateTime(instant: Instant): String = DATE_TIME.format(instant.atZone(ZoneId.systemDefault()))
 
-/**
- * Montant en centimes : « 84,95 € » pour l'euro (format français), « $32.97 » pour le dollar (format des
- * valeurs de GamerPower), format français pour les autres devises (« 12,00 £ ») ; code brut si la devise est inconnue.
- */
+/** Montant en centimes, au format français (« 84,95 € », « 12,00 £ ») ; code brut si la devise est inconnue. */
 fun formatMoney(cents: Long, currency: String): String {
-    val locale = if (currency == "USD") Locale.US else Locale.FRANCE
-    val format = NumberFormat.getCurrencyInstance(locale)
+    val format = NumberFormat.getCurrencyInstance(Locale.FRANCE)
     try {
         format.currency = Currency.getInstance(currency)
     } catch (_: IllegalArgumentException) {

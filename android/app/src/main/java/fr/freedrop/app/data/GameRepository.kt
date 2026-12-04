@@ -50,8 +50,7 @@ class GameRepository(
         val result = sources.fetchAll(now)
         var newGames = 0
         dao.mergeAndPurge(purgeBefore = now - PURGE_AFTER) { existing ->
-            newGames = countNew(existing, result)
-            mergeFetch(existing, result, now)
+            mergeFetch(existing, result, now).also { newGames = it.newGames }.rows
         }
         RefreshResult(result.errors, newGames)
     }
@@ -82,12 +81,6 @@ class GameRepository(
 /** Résultat de [GameRepository.refresh] : erreur de chaque source en panne (vide si tout va bien), jeux nouveaux en base. */
 data class RefreshResult(val errors: Map<Source, SourceError>, val newGames: Int)
 
-/** Jeux reçus (en cours et à venir) qui n'étaient pas encore en base. */
-internal fun countNew(existing: List<GameEntity>, result: FetchResult): Int {
-    val known = existing.mapTo(HashSet()) { it.id }
-    return (result.games + result.upcoming).map { it.id }.distinct().count { it !in known }
-}
-
 /** Parmi des jeux jamais notifiés, ceux à notifier maintenant : en cours (un jeu à venir le sera quand il démarre). */
 internal fun selectToNotify(games: List<GameEntity>, now: Instant): List<GameEntity> =
     games.filter { !it.isUpcoming(now) && !it.isExpired(now) }
@@ -105,11 +98,12 @@ internal fun selectToRemind(games: List<GameEntity>, now: Instant): List<GameEnt
  * - un jeu absent de la réponse d'une source **qui a répondu** n'est plus proposé (`available = false`).
  *   Une source en panne ne retire donc jamais ses jeux de la liste.
  */
-internal fun mergeFetch(existing: List<GameEntity>, result: FetchResult, now: Instant): List<GameEntity> {
+internal fun mergeFetch(existing: List<GameEntity>, result: FetchResult, now: Instant): Merge {
     val byId = existing.associateBy { it.id }
     val fetched = (result.games + result.upcoming).distinctBy { it.id }
     val fetchedIds = fetched.mapTo(HashSet()) { it.id }
 
+    var newGames = 0
     val upserts = fetched.map { game ->
         val fresh = GameEntity(
             id = game.id,
@@ -137,10 +131,13 @@ internal fun mergeFetch(existing: List<GameEntity>, result: FetchResult, now: In
                 dismissed = old.dismissed,
                 reminded = old.reminded,
             )
-        } ?: fresh
+        } ?: fresh.also { newGames++ }
     }
     val gone = existing
         .filter { it.available && it.id !in fetchedIds && result.answered(it.source) }
         .map { it.copy(available = false) }
-    return upserts + gone
+    return Merge(upserts + gone, newGames)
 }
+
+/** Lignes à écrire, et combien de jeux reçus (en cours et à venir) n'étaient pas encore en base. */
+internal data class Merge(val rows: List<GameEntity>, val newGames: Int)

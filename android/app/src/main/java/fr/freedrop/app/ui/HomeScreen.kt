@@ -188,7 +188,7 @@ private fun GameCard(game: GameEntity, subtitle: String, actions: @Composable ()
 
 /** « ~~19,99 €~~ gratuit ». Le texte barré n'est pas lu par TalkBack : il entend « Prix habituel 19,99 €, gratuit ». */
 @Composable
-fun WorthText(worth: String, modifier: Modifier = Modifier) {
+fun WorthText(worth: String) {
     val spoken = stringResource(R.string.worth_was, worth)
     val free = stringResource(R.string.worth_free)
     Text(
@@ -198,7 +198,7 @@ fun WorthText(worth: String, modifier: Modifier = Modifier) {
             withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)) { append(free) }
         },
         style = MaterialTheme.typography.bodyMedium,
-        modifier = modifier.semantics { contentDescription = spoken },
+        modifier = Modifier.semantics { contentDescription = spoken },
     )
 }
 

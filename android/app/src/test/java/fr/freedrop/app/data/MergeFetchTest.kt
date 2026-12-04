@@ -29,7 +29,7 @@ class MergeFetchTest {
 
     @Test
     fun `nouveau jeu cree avec un etat local vierge`() {
-        val rows = mergeFetch(emptyList(), FetchResult(listOf(game("gp:1")), emptyList()), now)
+        val rows = mergeFetch(emptyList(), FetchResult(listOf(game("gp:1")), emptyList()), now).rows
         val row = rows.single()
         assertEquals(now, row.firstSeenAt)
         assertTrue(row.available)
@@ -38,7 +38,7 @@ class MergeFetchTest {
 
     @Test
     fun `jeu deja connu mis a jour sans perdre son etat local`() {
-        val rows = mergeFetch(listOf(entity("gp:1")), FetchResult(listOf(game("gp:1", "Nouveau")), emptyList()), now)
+        val rows = mergeFetch(listOf(entity("gp:1")), FetchResult(listOf(game("gp:1", "Nouveau")), emptyList()), now).rows
         val row = rows.single()
         assertEquals("Nouveau", row.title)
         assertEquals(before, row.firstSeenAt)
@@ -49,7 +49,7 @@ class MergeFetchTest {
     @Test
     fun `prix et description recopies depuis la source`() {
         val fetched = game("gp:1").copy(worth = Worth("$4.99", 499, "USD"), description = "Un jeu.")
-        val row = mergeFetch(listOf(entity("gp:1")), FetchResult(listOf(fetched), emptyList()), now).single()
+        val row = mergeFetch(listOf(entity("gp:1")), FetchResult(listOf(fetched), emptyList()), now).rows.single()
         assertEquals("$4.99", row.worth)
         assertEquals(499L, row.worthCents)
         assertEquals("USD", row.currency)
@@ -58,21 +58,21 @@ class MergeFetchTest {
 
     @Test
     fun `jeu absent d'une source qui a repondu n'est plus propose`() {
-        val rows = mergeFetch(listOf(entity("gp:1")), FetchResult(emptyList(), emptyList()), now)
+        val rows = mergeFetch(listOf(entity("gp:1")), FetchResult(emptyList(), emptyList()), now).rows
         assertFalse(rows.single().available)
     }
 
     @Test
     fun `source en panne ne retire pas ses jeux`() {
         val result = FetchResult(listOf(game("epic:9:x")), emptyList(), mapOf(Source.GAMERPOWER to SourceError.Http(503)))
-        val rows = mergeFetch(listOf(entity("gp:1")), result, now)
+        val rows = mergeFetch(listOf(entity("gp:1")), result, now).rows
         assertEquals(listOf("epic:9:x"), rows.map { it.id }) // gp:1 n'est pas touché
     }
 
     @Test
     fun `jeux a venir enregistres avec leur date de debut`() {
         val start = Instant.parse("2026-12-10T16:00:00Z")
-        val rows = mergeFetch(emptyList(), FetchResult(emptyList(), listOf(game("epic:2:s", startsAt = start))), now)
+        val rows = mergeFetch(emptyList(), FetchResult(emptyList(), listOf(game("epic:2:s", startsAt = start))), now).rows
         assertEquals(start, rows.single().startsAt)
     }
 }

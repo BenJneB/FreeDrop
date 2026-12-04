@@ -54,6 +54,8 @@
     <string name="history_empty">Rien pour l\'instant.\nLes jeux récupérés, ignorés ou terminés apparaîtront ici.</string>
     <string name="history_claimed">Récupérés</string>
     <string name="history_saved">Économisé : %s</string>
+    <string name="history_saved_approx">Économisé : ~%s</string>
+    <string name="history_saved_dollars_note">Les prix en dollars sont comptés au même montant en euros.</string>
     <string name="history_saved_sum_separator">" + "</string>
     <string name="history_dismissed">Ignorés</string>
     <string name="history_ended">Terminés sans être récupérés</string>
@@ -96,7 +98,6 @@
     <string name="update_invalid">Le fichier téléchargé n\'est pas la version annoncée : installation annulée</string>
     <string name="update_incompatible">Cette version ne peut pas remplacer l\'appli installée, signée avec une autre clé (APK construit en local). Désinstallez FreeDrop, puis installez l\'APK de la dernière Release depuis GitHub : vos jeux et réglages seront perdus.</string>
     <string name="channel_updates">Mises à jour de FreeDrop</string>
-    <string name="notif_update_title">FreeDrop %s est disponible</string>
     <string name="notif_update_text">Touchez pour l\'installer depuis les Réglages.</string>
 
     <!-- Assistant de premier lancement -->

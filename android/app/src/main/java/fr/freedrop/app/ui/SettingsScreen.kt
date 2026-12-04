@@ -1,5 +1,6 @@
 package fr.freedrop.app.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -62,6 +63,10 @@ fun SettingsScreen(
     val updateBusy by viewModel.updateBusy.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(viewModel) { viewModel.messages.collect { snackbar.showSnackbar(it) } }
+    val context = LocalContext.current
+    LaunchedEffect(viewModel) {
+        viewModel.installPermissionRequests.collect { SystemSettings.openInstallPermission(context) }
+    }
 
     Scaffold(
         topBar = { BackTopBar(stringResource(R.string.settings_title), onBack) },
@@ -93,12 +98,7 @@ fun SettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Button(onClick = viewModel::checkNow, enabled = !checking) {
-                        if (checking) {
-                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                            Text(stringResource(R.string.check_running), modifier = Modifier.padding(start = 8.dp))
-                        } else {
-                            Text(stringResource(R.string.check_now))
-                        }
+                        BusyLabel(checking, busyText = R.string.check_running, idleText = R.string.check_now)
                     }
                     TestNotificationButton(viewModel, snackbar)
                     OutlinedButton(onClick = onOpenReliability) { Text(stringResource(R.string.reliability_title)) }
@@ -172,12 +172,7 @@ private fun UpdateBanner(update: AvailableUpdate, busy: UpdateBusy?, onInstall: 
             } else {
                 Text(stringResource(R.string.update_install_help), style = MaterialTheme.typography.bodyMedium)
                 Button(onClick = { onInstall(update) }, enabled = busy == null) {
-                    if (busy == UpdateBusy.DOWNLOADING) {
-                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                        Text(stringResource(R.string.update_downloading), modifier = Modifier.padding(start = 8.dp))
-                    } else {
-                        Text(stringResource(R.string.update_install))
-                    }
+                    BusyLabel(busy == UpdateBusy.DOWNLOADING, R.string.update_downloading, R.string.update_install)
                 }
             }
         }
@@ -194,14 +189,20 @@ private fun AppVersion(updatesEnabled: Boolean, busy: UpdateBusy?, onCheck: () -
             return@Column
         }
         OutlinedButton(onClick = onCheck, enabled = busy == null) {
-            if (busy == UpdateBusy.CHECKING) {
-                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                Text(stringResource(R.string.update_checking), modifier = Modifier.padding(start = 8.dp))
-            } else {
-                Text(stringResource(R.string.update_check))
-            }
+            BusyLabel(busy == UpdateBusy.CHECKING, R.string.update_checking, R.string.update_check)
         }
         HelpText(stringResource(R.string.update_help))
+    }
+}
+
+/** Contenu d'un bouton : indicateur et [busyText] pendant le travail, [idleText] sinon. */
+@Composable
+private fun BusyLabel(busy: Boolean, @StringRes busyText: Int, @StringRes idleText: Int) {
+    if (busy) {
+        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+        Text(stringResource(busyText), modifier = Modifier.padding(start = 8.dp))
+    } else {
+        Text(stringResource(idleText))
     }
 }
 

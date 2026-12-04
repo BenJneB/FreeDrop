@@ -97,7 +97,10 @@ class SourceErrorsConverter {
         "timeout" -> SourceError.Timeout
         "network" -> SourceError.Network
         "unreadable" -> SourceError.Unreadable
-        else -> code.removePrefix("http:").takeIf { code.startsWith("http:") }?.toIntOrNull()
-            ?.let(SourceError::Http) ?: SourceError.Unexpected
+        else -> if (code.startsWith("http:")) {
+            code.substringAfter(':').toIntOrNull()?.let(SourceError::Http) ?: SourceError.Unexpected
+        } else {
+            SourceError.Unexpected
+        }
     }
 }

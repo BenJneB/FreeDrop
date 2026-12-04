@@ -143,7 +143,7 @@ class Notifier(private val context: Context) : GameNotifier {
         if (!canNotify(CHANNEL_UPDATES)) return false
         val notification = NotificationCompat.Builder(context, CHANNEL_UPDATES)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(context.getString(R.string.notif_update_title, update.versionName))
+            .setContentTitle(context.getString(R.string.update_available, update.versionName))
             .setContentText(context.getString(R.string.notif_update_text))
             .setContentIntent(openSettingsIntent())
             .setAutoCancel(true)

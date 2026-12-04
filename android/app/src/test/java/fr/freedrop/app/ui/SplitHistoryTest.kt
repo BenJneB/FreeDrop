@@ -4,6 +4,7 @@ import fr.freedrop.app.data.db.GameEntity
 import fr.freedrop.app.data.source.Source
 import fr.freedrop.app.data.source.Store
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
@@ -30,7 +31,7 @@ class SplitHistoryTest {
     )
 
     @Test
-    fun `total economise par devise, euro d'abord, jeux recuperes seulement`() {
+    fun `total economise en euros, dollars comptes un pour un, autre devise a part, recuperes seulement`() {
         val history = splitHistory(
             listOf(
                 entity("a", claimed = true, worthCents = 1999, currency = "USD"),
@@ -44,7 +45,15 @@ class SplitHistoryTest {
             ),
             now,
         )
-        assertEquals(listOf("EUR" to 8495L, "GBP" to 500L, "USD" to 3297L), history.saved.toList())
+        assertEquals(listOf("EUR" to 11792L, "GBP" to 500L), history.saved.totals.toList())
+        assertTrue(history.saved.approximate)
+    }
+
+    @Test
+    fun `total sans dollars exact`() {
+        val saved = savings(listOf(entity("a", claimed = true, worthCents = 1999, currency = "EUR")))
+        assertEquals(mapOf("EUR" to 1999L), saved.totals)
+        assertFalse(saved.approximate)
     }
 
     @Test
@@ -52,7 +61,6 @@ class SplitHistoryTest {
         // Les espaces des formats français varient selon la version de Java / Android (insécable ou fine).
         fun plain(text: String) = text.replace('\u00A0', ' ').replace('\u202F', ' ')
         assertEquals("84,95 €", plain(formatMoney(8495, "EUR")))
-        assertEquals("$32.97", formatMoney(3297, "USD"))
         assertEquals("1 234,50 €", plain(formatMoney(123450, "EUR")))
         assertEquals("5,00 XYZ", plain(formatMoney(500, "XYZ")))
     }

@@ -22,7 +22,8 @@ Règles inchangées :
    économisé, jeux Android et DLC (en option), widget d'écran d'accueil.
 
 ### Hors périmètre
-- Conversion de devises (les valeurs restent dans leur devise : `€` pour Epic, `$` pour GamerPower).
+- Conversion de devises au cours du jour. Les valeurs s'affichent dans leur devise (`€` pour Epic, `$` pour GamerPower) ;
+  le total économisé compte un dollar pour un euro (décidé en V5, voir ce jalon).
 - Jeux consoles (PlayStation, Xbox, Switch) : pas de lien « récupérer » utile depuis le téléphone.
 - Statistiques envoyées où que ce soit : tout reste sur le téléphone.
 
@@ -134,8 +135,8 @@ Un commit par jalon (fait par l'utilisateur).
   - Modèle : `worth` (texte affiché, ex. « 19,99 € ») + `worthCents` / `currency` quand ils sont lisibles ;
     `description` courte (masquée si vide ou égale au titre) ;
   - Accueil : valeur barrée sur la carte (« ~~19,99 €~~ gratuit »), description repliable ;
-  - Historique : « Économisé : 84,95 € + $32.97 » (somme des jeux récupérés, par devise, toutes boutiques même
-    décochées (A10) ; les récupérés ne sont jamais purgés (A13)) ;
+  - Historique : « Économisé : ~117,92 € » (somme des jeux récupérés, toutes boutiques même décochées (A10) ; les
+    récupérés ne sont jamais purgés (A13)) ; un dollar compte pour un euro (décision de l'utilisateur, 2026-12-04) ;
   - Notification : valeur dans le texte quand elle est connue.
   *Critère : la valeur s'affiche pour Epic et GamerPower, et le total suit les jeux marqués récupérés.*
   Fait : `Worth` (texte de la source, centimes et devise ISO si lisibles) ; Epic : `price.totalPrice.originalPrice`
@@ -144,7 +145,10 @@ Un commit par jalon (fait par l'utilisateur).
   espaces insécables compris). Base v5 (AutoMigration 4→5 : colonnes `worth`, `worthCents`, `currency`,
   `description`, remplies à la vérification suivante). Accueil : « ~~19,99 €~~ **gratuit** » (TalkBack lit
   « Prix habituel 19,99 €, gratuit ») et description sur 2 lignes avec « Lire la suite » / « Réduire ».
-  Historique : « Économisé : 16,19 € + $9.99 » en tête (euro d'abord), valeur sur chaque jeu récupéré.
+  Historique : « Économisé : ~26,18 € » en tête, valeur sur chaque jeu récupéré. Un dollar y compte pour un euro
+  (les éditeurs donnent le plus souvent le même chiffre : $19.99 / 19,99 €, plus juste qu'un cours du jour) ; le « ~ »
+  et la note « Les prix en dollars sont comptés au même montant en euros. » n'apparaissent que si des dollars y
+  sont ; une autre devise resterait à part (« + 5,00 £ »).
   Notification : « Gratuit sur Steam au lieu de $9.99 ». Tests : parseurs, `parseWorth`, `savings`,
   `formatMoney`, `mergeFetch`, `MigrationTest` (v4 ; le test crée maintenant toutes les tables du schéma).
   Testé sur le téléphone (APK dev) : migration, valeur et description Epic / GamerPower, « Lire la suite »,

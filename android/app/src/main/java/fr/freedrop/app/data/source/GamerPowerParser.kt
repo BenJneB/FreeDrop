@@ -52,7 +52,9 @@ internal fun parseWorth(worth: String?): Worth? {
     val text = worth?.trim()?.takeIf { it.isNotEmpty() && !it.equals("N/A", ignoreCase = true) } ?: return null
     val match = DOLLARS.matchEntire(text) ?: return Worth(text)
     val (units, decimals) = match.destructured
-    val cents = units.toLong() * 100 + decimals.padEnd(2, '0').toLong()
+    // Montant démesuré (hors des Long) : affiché tel quel, sans faire échouer toute la source.
+    val dollars = units.toLongOrNull()?.takeIf { it <= Long.MAX_VALUE / 100 - 1 } ?: return Worth(text)
+    val cents = dollars * 100 + decimals.padEnd(2, '0').toLong()
     return if (cents > 0) Worth(text, cents, "USD") else null
 }
 

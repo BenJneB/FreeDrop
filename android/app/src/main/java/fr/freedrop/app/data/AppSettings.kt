@@ -22,6 +22,11 @@ import java.time.Instant
 /** Un seul DataStore par fichier et par processus : d'où cette propriété de niveau fichier. */
 val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
+/** Fichier illisible (corrompu) : on repart des valeurs par défaut plutôt que de planter. */
+fun DataStore<Preferences>.dataOrEmpty(): Flow<Preferences> = data.catch { e ->
+    if (e is IOException) emit(emptyPreferences()) else throw e
+}
+
 /** Dates des dernières vérifications réussies (au moins une source a répondu). Null : jamais. */
 data class CheckTimes(val any: Instant? = null, val background: Instant? = null)
 
@@ -46,10 +51,7 @@ data class UserPrefs(
 /** Petits réglages et états de l'appli, hors de la base des jeux. */
 class AppSettings(private val store: DataStore<Preferences>) {
 
-    /** Fichier illisible (corrompu) : on repart des valeurs par défaut plutôt que de planter. */
-    private val data: Flow<Preferences> = store.data.catch { e ->
-        if (e is IOException) emit(emptyPreferences()) else throw e
-    }
+    private val data: Flow<Preferences> = store.dataOrEmpty()
 
     /** Vrai une fois l'assistant de premier lancement terminé. */
     val onboardingDone: Flow<Boolean> = data.map { it[ONBOARDING_DONE] ?: false }.distinctUntilChanged()

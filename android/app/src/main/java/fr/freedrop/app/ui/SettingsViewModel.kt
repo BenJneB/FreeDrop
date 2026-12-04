@@ -2,6 +2,7 @@ package fr.freedrop.app.ui
 
 import android.app.Application
 import android.util.Log
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
@@ -84,39 +85,25 @@ class SettingsViewModel(
     private val _updateBusy = MutableStateFlow<UpdateBusy?>(null)
     val updateBusy: StateFlow<UpdateBusy?> = _updateBusy.asStateFlow()
 
+    /** Demandes d'ouvrir l'écran « Installer des applis inconnues » : l'écran le lance avec son contexte d'activité. */
+    private val installPermissionChannel = Channel<Unit>(Channel.CONFLATED)
+    val installPermissionRequests = installPermissionChannel.receiveAsFlow()
+
     /** Bouton « Rechercher une mise à jour » : le bandeau apparaît si une version plus récente existe. */
-    fun checkForUpdate() = runUpdateTask(UpdateBusy.CHECKING) {
-        val found = try {
-            updater.check()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.w(TAG, "Recherche de mise à jour impossible", e)
-            messageChannel.send(app.getString(R.string.update_check_failed))
-            return@runUpdateTask
-        }
-        if (found == null) messageChannel.send(app.getString(R.string.update_up_to_date, BuildConfig.VERSION_NAME))
+    fun checkForUpdate() = runUpdateTask(UpdateBusy.CHECKING, R.string.update_check_failed) {
+        if (updater.check() == null) messageChannel.send(app.getString(R.string.update_up_to_date, BuildConfig.VERSION_NAME))
     }
 
     /**
      * Bouton « Installer » : télécharge l'APK puis ouvre l'installeur d'Android. Sans le droit d'installer des
-     * applis, ouvre l'écran pour l'accorder ; l'utilisateur touche à nouveau « Installer » au retour.
+     * applis, fait ouvrir l'écran pour l'accorder ; l'utilisateur touche à nouveau « Installer » au retour.
      */
-    fun install(update: AvailableUpdate) = runUpdateTask(UpdateBusy.DOWNLOADING) {
-        val result = try {
-            installer.install(update)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.w(TAG, "Téléchargement de la mise à jour impossible", e)
-            messageChannel.send(app.getString(R.string.update_download_failed))
-            return@runUpdateTask
-        }
-        when (result) {
+    fun install(update: AvailableUpdate) = runUpdateTask(UpdateBusy.DOWNLOADING, R.string.update_download_failed) {
+        when (installer.install(update)) {
             InstallResult.STARTED -> Unit
             InstallResult.NEEDS_PERMISSION -> {
                 messageChannel.send(app.getString(R.string.update_allow_install))
-                SystemSettings.openInstallPermission(app)
+                installPermissionChannel.send(Unit)
             }
             // Plus de bouton « Installer » ni de notification pour cette version : pas de boucle d'échecs.
             InstallResult.INCOMPATIBLE -> updater.markIncompatible(update.versionCode)
@@ -124,13 +111,21 @@ class SettingsViewModel(
         }
     }
 
-    /** Une seule recherche ou un seul téléchargement à la fois ; l'écran affiche [UpdateBusy] pendant ce temps. */
-    private fun runUpdateTask(kind: UpdateBusy, block: suspend () -> Unit) {
+    /**
+     * Une seule recherche ou un seul téléchargement à la fois ; l'écran affiche [UpdateBusy] pendant ce temps.
+     * Un échec (réseau, GitHub) devient le message [failed].
+     */
+    private fun runUpdateTask(kind: UpdateBusy, @StringRes failed: Int, block: suspend () -> Unit) {
         if (_updateBusy.value != null) return
         _updateBusy.value = kind
         viewModelScope.launch {
             try {
                 block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Mise à jour : échec de $kind", e)
+                messageChannel.send(app.getString(failed))
             } finally {
                 _updateBusy.value = null
             }
