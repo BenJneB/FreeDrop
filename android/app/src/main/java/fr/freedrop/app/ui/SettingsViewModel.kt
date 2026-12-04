@@ -1,20 +1,32 @@
 package fr.freedrop.app.ui
 
 import android.app.Application
+import android.util.Log
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import fr.freedrop.app.BuildConfig
 import fr.freedrop.app.R
 import fr.freedrop.app.appContainer
 import fr.freedrop.app.data.AppSettings
+import fr.freedrop.app.data.SourceStatus
 import fr.freedrop.app.data.UserPrefs
+import fr.freedrop.app.data.db.CheckOrigin
+import fr.freedrop.app.data.source.Kind
+import fr.freedrop.app.data.source.Source
 import fr.freedrop.app.data.source.Store
+import fr.freedrop.app.update.ApkInstaller
+import fr.freedrop.app.update.AvailableUpdate
+import fr.freedrop.app.update.InstallResult
+import fr.freedrop.app.update.UpdateChecker
 import fr.freedrop.app.work.CheckWorker
 import fr.freedrop.app.work.GameChecker
 import fr.freedrop.app.work.Notifier
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -24,12 +36,20 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** Écran Réglages : boutiques suivies, fréquence, rappel, et les boutons « Vérifier maintenant » / notification de test. */
+/** Ce que fait la mise à jour intégrée en ce moment (bouton désactivé, indicateur de progression). */
+enum class UpdateBusy { CHECKING, DOWNLOADING }
+
+/**
+ * Écran Réglages : boutiques suivies, types de contenus, sources (et clé IsThereAnyDeal), fréquence, rappels, mise à
+ * jour de l'appli, et les boutons « Vérifier maintenant » / notification de test.
+ */
 class SettingsViewModel(
     private val app: Application,
     private val settings: AppSettings,
     private val checker: GameChecker,
     private val notifier: Notifier,
+    private val updater: UpdateChecker,
+    private val installer: ApkInstaller,
 ) : ViewModel() {
 
     /** null le temps de lire les réglages. */
@@ -47,6 +67,26 @@ class SettingsViewModel(
 
     fun setRemindersEnabled(enabled: Boolean) = viewModelScope.launch { settings.setRemindersEnabled(enabled) }
 
+    fun setKindEnabled(kind: Kind, enabled: Boolean) = viewModelScope.launch { settings.setKindEnabled(kind, enabled) }
+
+    fun setPrimeReminder(enabled: Boolean) = viewModelScope.launch { settings.setPrimeReminder(enabled) }
+
+    /** État de chaque source d'après les vérifications passées. */
+    val sourceStatus: StateFlow<Map<Source, SourceStatus>> =
+        settings.sourceStatus.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    /** Clé IsThereAnyDeal saisie dans les Réglages (null : aucune, celle du build sert s'il y en a une). */
+    val itadKey: StateFlow<String?> = settings.itadKey.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Le build local contient une clé IsThereAnyDeal (jamais les APK de la CI). */
+    val buildHasItadKey: Boolean = BuildConfig.ITAD_API_KEY.isNotBlank()
+
+    /** Enregistre la clé saisie ; vide = effacée (retour à celle du build). */
+    fun saveItadKey(key: String) = viewModelScope.launch {
+        settings.setItadKey(key)
+        messageChannel.send(app.getString(if (key.isBlank()) R.string.itad_key_cleared else R.string.itad_key_saved))
+    }
+
     /** Enregistre la fréquence et replanifie tout de suite la vérification en arrière-plan. */
     fun setCheckIntervalHours(hours: Int) = viewModelScope.launch {
         settings.setCheckIntervalHours(hours)
@@ -54,19 +94,80 @@ class SettingsViewModel(
     }
 
     fun checkNow() = launchCheck(
-        app, checker, _checking,
+        app, checker, CheckOrigin.BUTTON, _checking,
         done = R.string.check_done, partial = R.string.check_partial, failed = R.string.check_failed,
     ) { messageChannel.send(it) }
+
+    /** Mise à jour intégrée proposée par ce paquet (faux dans « FreeDrop dev »). */
+    val updatesEnabled: Boolean get() = updater.enabled
+
+    /** Nouvelle version trouvée par la dernière recherche (bandeau « Installer »), null sinon. */
+    val update: StateFlow<AvailableUpdate?> =
+        updater.available.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    private val _updateBusy = MutableStateFlow<UpdateBusy?>(null)
+    val updateBusy: StateFlow<UpdateBusy?> = _updateBusy.asStateFlow()
+
+    /** Demandes d'ouvrir l'écran « Installer des applis inconnues » : l'écran le lance avec son contexte d'activité. */
+    private val installPermissionChannel = Channel<Unit>(Channel.CONFLATED)
+    val installPermissionRequests = installPermissionChannel.receiveAsFlow()
+
+    /** Bouton « Rechercher une mise à jour » : le bandeau apparaît si une version plus récente existe. */
+    fun checkForUpdate() = runUpdateTask(UpdateBusy.CHECKING, R.string.update_check_failed) {
+        if (updater.check() == null) messageChannel.send(app.getString(R.string.update_up_to_date, BuildConfig.VERSION_NAME))
+    }
+
+    /**
+     * Bouton « Installer » : télécharge l'APK puis ouvre l'installeur d'Android. Sans le droit d'installer des
+     * applis, fait ouvrir l'écran pour l'accorder ; l'utilisateur touche à nouveau « Installer » au retour.
+     */
+    fun install(update: AvailableUpdate) = runUpdateTask(UpdateBusy.DOWNLOADING, R.string.update_download_failed) {
+        when (installer.install(update)) {
+            InstallResult.STARTED -> Unit
+            InstallResult.NEEDS_PERMISSION -> {
+                messageChannel.send(app.getString(R.string.update_allow_install))
+                installPermissionChannel.send(Unit)
+            }
+            // Plus de bouton « Installer » ni de notification pour cette version : pas de boucle d'échecs.
+            InstallResult.INCOMPATIBLE -> updater.markIncompatible(update.versionCode)
+            InstallResult.INVALID -> messageChannel.send(app.getString(R.string.update_invalid))
+        }
+    }
+
+    /**
+     * Une seule recherche ou un seul téléchargement à la fois ; l'écran affiche [UpdateBusy] pendant ce temps.
+     * Un échec (réseau, GitHub) devient le message [failed].
+     */
+    private fun runUpdateTask(kind: UpdateBusy, @StringRes failed: Int, block: suspend () -> Unit) {
+        if (_updateBusy.value != null) return
+        _updateBusy.value = kind
+        viewModelScope.launch {
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Mise à jour : échec de $kind", e)
+                messageChannel.send(app.getString(failed))
+            } finally {
+                _updateBusy.value = null
+            }
+        }
+    }
 
     /** Envoie la notification de test ; faux si les notifications sont bloquées. */
     fun sendTestNotification(): Boolean = notifier.notifyTest()
 
     companion object {
+        private const val TAG = "SettingsViewModel"
+
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY]!!
                 val container = app.appContainer
-                SettingsViewModel(app, container.settings, container.checker, container.notifier)
+                SettingsViewModel(
+                    app, container.settings, container.checker, container.notifier, container.updater, container.installer,
+                )
             }
         }
     }

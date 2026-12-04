@@ -10,7 +10,9 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import fr.freedrop.app.R
 import fr.freedrop.app.appContainer
 import fr.freedrop.app.data.AppSettings
+import fr.freedrop.app.data.source.Store
 import fr.freedrop.app.data.GameRepository
+import fr.freedrop.app.data.db.CheckOrigin
 import fr.freedrop.app.data.db.GameEntity
 import fr.freedrop.app.data.db.isExpired
 import fr.freedrop.app.data.db.isUpcoming
@@ -83,13 +85,22 @@ class HomeViewModel(
     init {
         // Une vérification à l'ouverture de l'appli, sauf si la dernière vient d'avoir lieu.
         viewModelScope.launch {
-            if (shouldCheckOnOpen(settings.checkTimes.first().any, Instant.now())) refresh()
+            if (shouldCheckOnOpen(settings.checkTimes.first().any, Instant.now())) check(CheckOrigin.OPEN)
         }
     }
 
+    /** Boutiques des boutons de filtre de la barre du bas ; null le temps de lire les réglages. */
+    val barStores: StateFlow<List<Store>?> =
+        settings.barStores.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun setBarStores(stores: List<Store>) = viewModelScope.launch { settings.setBarStores(stores) }
+
+    /** L'utilisateur tire l'écran vers le bas. */
+    fun refresh() = check(CheckOrigin.PULL)
+
     /** Vérification à l'ouverture ou en tirant l'écran : silencieuse si tout va bien. */
-    fun refresh() = launchCheck(
-        app, checker, refreshing,
+    private fun check(origin: CheckOrigin) = launchCheck(
+        app, checker, origin, refreshing,
         done = null, partial = R.string.home_source_unavailable, failed = R.string.home_check_failed,
     ) { messageChannel.send(HomeMessage(it)) }
 
@@ -130,3 +141,7 @@ internal fun splitGames(games: List<GameEntity>, now: Instant): HomeState {
         now = now,
     )
 }
+
+/** Jeux de [store] seulement (filtre de la barre du bas) ; tous si null. */
+internal fun HomeState.filteredBy(store: Store?): HomeState =
+    if (store == null) this else copy(current = current.filter { it.store == store }, upcoming = upcoming.filter { it.store == store })

@@ -27,6 +27,8 @@ data class History(
     val ended: List<GameEntity> = emptyList(),
     /** Heure du calcul, pour les textes « jusqu'au » / « terminé le ». */
     val now: Instant = Instant.EPOCH,
+    /** Total économisé, voir [savings]. */
+    val saved: Savings = Savings(emptyMap(), approximate = false),
 ) {
     fun isEmpty() = claimed.isEmpty() && dismissed.isEmpty() && ended.isEmpty()
 }
@@ -37,12 +39,32 @@ data class History(
  */
 internal fun splitHistory(games: List<GameEntity>, now: Instant): History {
     val recentFirst = games.sortedWith(compareByDescending<GameEntity> { it.endsAt ?: it.lastSeenAt })
+    val claimed = recentFirst.filter { it.claimed }
     return History(
-        claimed = recentFirst.filter { it.claimed },
+        claimed = claimed,
         dismissed = recentFirst.filter { !it.claimed && it.dismissed && !it.isEnded(now) },
         ended = recentFirst.filter { !it.claimed && it.isEnded(now) && !it.isUpcoming(now) },
         now = now,
+        saved = savings(claimed),
     )
+}
+
+/** Total économisé : centimes par devise, l'euro d'abord ; [approximate] si des dollars y sont comptés en euros. */
+data class Savings(val totals: Map<String, Long>, val approximate: Boolean)
+
+/**
+ * Somme des prix habituels des [claimed]. Un dollar compte pour un euro : les éditeurs donnent le plus souvent le
+ * même chiffre dans les deux devises ($19.99 / 19,99 €), plus proche du prix européen qu'une conversion au cours du
+ * jour. Une autre devise reste à part. Les jeux sans prix lisible ne comptent pas. Les jeux récupérés de toutes les
+ * boutiques sont là (A10) et ne sont jamais purgés (A13).
+ */
+internal fun savings(claimed: List<GameEntity>): Savings {
+    val amounts = claimed.mapNotNull { game -> game.worthCents?.let { cents -> game.currency?.let { it to cents } } }
+    val totals = amounts
+        .groupBy(keySelector = { (currency, _) -> if (currency == "USD") "EUR" else currency }, valueTransform = { it.second })
+        .mapValues { (_, cents) -> cents.sum() }
+        .toSortedMap(compareBy<String> { it != "EUR" }.thenBy { it })
+    return Savings(totals, approximate = amounts.any { it.first == "USD" })
 }
 
 /** Écran Historique : la liste suit la base et les réglages ; « Annuler » / « Rétablir » remettent un jeu en cours. */

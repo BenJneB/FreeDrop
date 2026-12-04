@@ -4,8 +4,13 @@ L'appli est construite par GitHub Actions (workflow **FreeDrop Android**) et pub
 **Releases** du dépôt : pas besoin d'Android Studio pour l'installer.
 
 FreeDrop vérifie plusieurs fois par jour les jeux PC offerts (Epic Games Store, Steam, GOG, Amazon Prime Gaming,
-Ubisoft), envoie une notification pour chaque nouveau jeu et ouvre sa page dans Chrome pour le récupérer en un clic.
-Elle ne se connecte jamais à vos comptes et ne récupère rien toute seule.
+Ubisoft et, en option, itch.io, IndieGala et d'autres boutiques), envoie une notification pour chaque nouveau jeu et
+ouvre sa page dans Chrome pour le récupérer en un clic. Elle ne se connecte jamais à vos comptes et ne récupère rien
+toute seule.
+
+| Accueil | Historique | Réglages | Widget |
+|---|---|---|---|
+| ![Accueil : jeux en cours, valeur barrée, barre de filtres](docs/accueil.png) | ![Historique avec le total économisé](docs/historique.png) | ![Réglages : boutiques, types, sources](docs/reglages.png) | ![Widget d'écran d'accueil](docs/widget.png) |
 
 > **Ancienne appli « Jeux gratuits »** : FreeDrop est une nouvelle appli (`fr.freedrop.app`). Désinstallez
 > « Jeux gratuits » avant ou après avoir installé FreeDrop ; la clé de signature, elle, ne change pas.
@@ -63,18 +68,21 @@ il s'installe, mais ne pourra pas être mis à jour par les versions signées.
    pour Chrome (ou le gestionnaire de fichiers) : acceptez, puis revenez en arrière et touchez **Installer**.
 3. Sur Xiaomi, l'analyse de sécurité de MIUI / HyperOS peut s'afficher : touchez **Installer quand même**.
 
-Pour mettre à jour : même chemin avec le nouvel APK, il s'installe par-dessus l'ancien.
+Ensuite, **FreeDrop se met à jour toute seule** (voir « Mises à jour » plus bas) : plus besoin de repasser par
+github.com.
 
 ## 5. Premier lancement et réglages Xiaomi
 
-Au premier lancement, un assistant en trois étapes :
+Au premier lancement, un assistant en quatre étapes :
 1. **Notifications** : touchez « Autoriser les notifications » (Android 13 et plus).
 2. **Arrière-plan** : sur Xiaomi (MIUI / HyperOS), le système arrête les applis en arrière-plan ; sans ces réglages,
    aucune vérification n'a lieu et aucune notification n'arrive :
    - **Démarrage automatique** : activez FreeDrop dans la liste ;
    - **Batterie** : choisissez « Pas de restriction » (« Aucune restriction » sur les anciens MIUI) ;
    - facultatif : dans les applis récentes, appui long sur FreeDrop → cadenas.
-3. **Comptes** : connectez-vous une fois dans **Chrome** à Epic Games, GOG, Steam, Amazon et Ubisoft.
+3. **Boutiques** : cochez celles que vous suivez (les petites boutiques sont décochées par défaut).
+4. **Comptes** : connectez-vous une fois dans **Chrome** aux boutiques suivies (Epic Games, GOG, Steam, Amazon,
+   Ubisoft…) ; des liens « Créer un compte » sont proposés pour les petites boutiques.
 
 Ces réglages restent accessibles dans **⋮ › Réglages › Fiabilité des notifications**. Cet écran affiche aussi la date
 de la dernière vérification réussie, et celle de la dernière faite en arrière-plan : si cette dernière date de plus
@@ -82,30 +90,72 @@ d'une journée, le téléphone bloque FreeDrop, refaites les réglages.
 
 ## 6. Utilisation
 
-- **Accueil « En cours »** : les jeux gratuits du moment, du plus urgent au moins urgent, puis les jeux Epic
-  **à venir**. Tirez vers le bas pour vérifier à nouveau (l'appli vérifie aussi à chaque ouverture).
+- **Accueil** : les jeux gratuits du moment, du plus urgent au moins urgent, puis les jeux Epic **à venir**.
+  Chaque carte donne la boutique, le temps restant, la valeur habituelle barrée (« ~~19,99 €~~ gratuit ») et une
+  courte description (« Lire la suite »). Badges **DRM-Free** et **DLC** quand c'est le cas.
+  Tirez vers le bas pour vérifier à nouveau (l'appli vérifie aussi à l'ouverture, au plus toutes les 5 min).
   - **Récupérer** ouvre la page du jeu dans Chrome ;
   - **Déjà récupéré** et **Ignorer** retirent le jeu de la liste (avec « Annuler » juste après).
-- **Notifications** : une par nouveau jeu (jamais deux fois pour le même ; pas pour les jeux déjà en cours
-  au tout premier lancement, puisqu'ils s'affichent dans l'appli) ; la toucher ouvre la page du jeu,
-  l'action « Déjà récupéré » le marque sans ouvrir l'appli. Un **rappel** arrive 24 h avant la fin d'un jeu
-  pas encore récupéré. Les deux types ont leur propre catégorie dans les réglages de notifications d'Android.
-- **⋮ › Historique** : jeux récupérés (« Annuler » pour les remettre dans la liste), ignorés encore en cours
-  (« Rétablir »), et terminés sans avoir été récupérés. Les jeux terminés sont oubliés après 180 jours.
+  - **Barre du bas** : toucher « Epic », « Prime » ou « Ubisoft » n'affiche que les jeux de cette boutique
+    (encore une fois : tous). **Autres** permet de choisir jusqu'à 3 boutiques pour remplacer ces boutons.
+- **Notifications** : une par nouveau jeu, avec sa valeur quand elle est connue (« Gratuit sur Steam au lieu de
+  $9.99 ») ; jamais deux fois pour le même jeu, et pas pour les jeux déjà en cours au tout premier lancement.
+  La toucher ouvre la page du jeu ; l'action « Déjà récupéré » le marque sans ouvrir l'appli. Un **rappel** arrive
+  24 h avant la fin d'un jeu pas encore récupéré. Nouveaux jeux, rappels et mises à jour ont chacun leur catégorie
+  dans les réglages de notifications d'Android.
+- **Widget** (appui long sur l'écran d'accueil du téléphone › Widgets › FreeDrop « Jeux gratuits en cours ») :
+  les jeux en cours pas encore ajoutés, avec leur boutique et le temps restant ; redimensionnable. **Toucher un jeu
+  ouvre sa page et le marque comme récupéré** (il sort du widget ; « Annuler » dans l'historique si c'était une
+  erreur). Toucher l'en-tête ouvre l'appli. Le widget se met à jour après chaque vérification, même en
+  arrière-plan, et toutes les heures pour le temps restant.
+- **⋮ › Historique** : en tête, le **total économisé** (somme des jeux récupérés ; un dollar y compte pour un euro,
+  d'où le « ~ ») ; puis les jeux récupérés (« Annuler » pour les remettre dans la liste), ignorés encore en cours
+  (« Rétablir »), et terminés sans avoir été récupérés. Les jeux récupérés sont gardés pour toujours, les autres
+  oubliés 180 jours après leur fin.
 - **⋮ › Réglages** :
-  - **Boutiques suivies** : les jeux d'une boutique décochée ne sont ni affichés (accueil, historique) ni notifiés,
-    même quand on la recoche plus tard ;
+  - **Boutiques suivies** et **petites boutiques** (itch.io, IndieGala, autres boutiques, souvent DRM-Free) : les
+    jeux d'une boutique décochée ne sont ni affichés ni notifiés ; ceux déjà récupérés restent dans l'historique ;
+  - **Types de contenus** : Jeux PC (par défaut) et **DLC et objets** (nombreux, désactivé par défaut). Cocher un
+    type ou une boutique n'annonce pas ses offres déjà en cours : elles s'affichent seulement sur l'accueil ;
+  - **Sources** : l'état de chaque source (dernière réponse, panne) et la clé IsThereAnyDeal (voir plus bas) ;
+  - **Rappel mensuel Prime Gaming** (désactivé par défaut) : Prime Gaming n'a pas de liste publique, FreeDrop
+    vous rappelle seulement d'aller voir ;
   - **Vérification en arrière-plan** : toutes les 3, 6 (par défaut) ou 12 h. Android peut la retarder
     (batterie faible, pas de réseau) ;
   - **Rappel** 24 h avant la fin : activé par défaut ;
-  - **Vérifier maintenant**, **Envoyer une notification de test** et **Fiabilité des notifications**.
+  - **Vérifier maintenant**, **Envoyer une notification de test**, **Fiabilité des notifications** ;
+  - **Application** : version installée et « Rechercher une mise à jour ».
+- **Journal des vérifications** (Réglages › Fiabilité › « Voir le journal ») : les 50 dernières vérifications, avec
+  leur heure, leur origine (ouverture, tirer vers le bas, arrière-plan, bouton), les sources en panne et le nombre de
+  nouveaux jeux. **Si aucune ligne « En arrière-plan » n'apparaît pendant une nuit**, le téléphone bloque FreeDrop :
+  refaites les réglages Xiaomi.
+
+## Mises à jour
+
+Une fois par jour, en arrière-plan, FreeDrop regarde la dernière Release du dépôt GitHub (ou tout de suite avec
+Réglages › Application › « Rechercher une mise à jour »). Si une version plus récente existe, une notification et
+un bandeau en haut des Réglages la proposent : **Installer** télécharge l'APK et ouvre l'installeur d'Android.
+La première fois, Android demande d'autoriser FreeDrop à installer des applis : acceptez, revenez, puis touchez à
+nouveau « Installer ». Vos jeux et réglages sont conservés.
+
+Avant d'ouvrir l'installeur, FreeDrop vérifie que le fichier est bien la version annoncée et qu'il est signé avec la
+même clé que l'appli installée. Si ce n'est pas le cas (APK construit en local, par exemple), un message l'explique :
+il faut alors désinstaller FreeDrop et installer l'APK de la dernière Release à la main. Seules les Releases
+« dernière version » (publiées depuis `main`) sont proposées, jamais les pré-versions.
 
 ## Sources
 
+Par ordre de priorité (quand un même jeu vient de plusieurs sources, la première l'emporte et les autres complètent
+ce qui lui manque : date de fin, prix…) :
 - **Epic Games Store** : l'API officielle de la boutique (jeux à 100 % de réduction, et jeux à venir) ;
-- **Steam, GOG, Amazon Prime Gaming, Ubisoft** : l'API publique de [GamerPower](https://www.gamerpower.com/).
+- **Steam** : la recherche officielle des promotions à 100 % (jeux, et DLC si le type est coché) ;
+- **[IsThereAnyDeal](https://isthereanydeal.com/)** : offres gratuites de toutes les boutiques, **seulement avec une
+  clé d'API** personnelle et gratuite (isthereanydeal.com → votre compte → Apps), à saisir dans Réglages › Sources.
+  Sans clé, la source est désactivée et le reste fonctionne ;
+- **[GamerPower](https://www.gamerpower.com/)** : GOG, Amazon Prime Gaming, Ubisoft, itch.io, IndieGala… Les offres
+  itch.io sont vérifiées sur leur page (une offre qui affiche un prix est écartée).
 
-Les jeux en double (même titre) ne sont affichés qu'une fois. Si une source est en panne, l'autre continue de
+Un même jeu sur la même boutique n'est affiché qu'une fois. Si une source est en panne, les autres continuent de
 fonctionner et ses jeux restent affichés.
 
 ## Développement
@@ -115,13 +165,25 @@ Avec Android Studio, ou en ligne de commande depuis `android/` :
 ./gradlew testDebugUnitTest assembleRelease
 ```
 
-Organisation du code (`app/src/main/java/fr/freedrop/app/`) :
-- `data/source/` : téléchargement et lecture des sources Epic et GamerPower ;
-- `data/db/`, `data/GameRepository.kt` : base Room des jeux (schémas versionnés dans `app/schemas/`) ;
-- `data/AppSettings.kt` : réglages et dates de vérification (DataStore) ;
-- `work/` : vérification (`GameChecker`), tâche en arrière-plan (`CheckWorker`), notifications ;
-- `ui/` : écrans Compose (accueil, historique, réglages, fiabilité, assistant).
+Le build **debug** s'installe à côté de l'appli publiée : paquet `fr.freedrop.app.debug`, nommé « FreeDrop dev »,
+avec ses propres données et sans mise à jour automatique.
 
-Les tests unitaires (`app/src/test/`) couvrent les parseurs avec des réponses JSON d'exemple, la fusion des
-vérifications en base, le choix des jeux à notifier ou à rappeler, le classement de l'accueil et de l'historique,
-et les réglages.
+**Clé IsThereAnyDeal et signature en local** : copiez `.env.example` en `.env` (ignoré par git) et remplissez-le ;
+chaque build local le lit (une variable d'environnement du même nom est prioritaire). En CI, la clé IsThereAnyDeal
+est toujours vide : elle n'entre jamais dans une Release. Une clé dans un APK s'extrait : ne partagez pas un APK
+construit en local avec votre clé.
+
+Organisation du code (`app/src/main/java/fr/freedrop/app/`) :
+- `data/source/` : téléchargement et lecture des sources (Epic, Steam, IsThereAnyDeal, GamerPower, vérification
+  itch.io), dédoublonnage, boutiques (`Store`) et types (`Kind`) ;
+- `data/db/`, `data/GameRepository.kt` : base Room des jeux et du journal (schémas versionnés dans `app/schemas/`) ;
+- `data/AppSettings.kt` : réglages, dates de vérification et état des sources (DataStore) ;
+- `work/` : vérification (`GameChecker`), tâche en arrière-plan (`CheckWorker`), notifications ;
+- `update/` : recherche de la dernière Release, téléchargement et contrôle de l'APK ;
+- `widget/` : widget d'écran d'accueil (Jetpack Glance) ;
+- `ui/` : écrans Compose (accueil, historique, réglages, fiabilité, journal, assistant).
+
+Les tests unitaires (`app/src/test/`, JUnit et Robolectric) couvrent les parseurs avec des réponses d'exemple, le
+dédoublonnage et la fusion des vérifications en base, le choix des jeux à notifier ou à rappeler, les migrations de
+la base, le journal, la mise à jour intégrée, le widget, le classement de l'accueil et de l'historique, et les
+réglages.

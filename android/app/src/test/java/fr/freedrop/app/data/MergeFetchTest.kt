@@ -6,6 +6,7 @@ import fr.freedrop.app.data.source.Game
 import fr.freedrop.app.data.source.Source
 import fr.freedrop.app.data.source.SourceError
 import fr.freedrop.app.data.source.Store
+import fr.freedrop.app.data.source.Worth
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -28,7 +29,7 @@ class MergeFetchTest {
 
     @Test
     fun `nouveau jeu cree avec un etat local vierge`() {
-        val rows = mergeFetch(emptyList(), FetchResult(listOf(game("gp:1")), emptyList()), now)
+        val rows = mergeFetch(emptyList(), FetchResult(listOf(game("gp:1")), emptyList()), now).rows
         val row = rows.single()
         assertEquals(now, row.firstSeenAt)
         assertTrue(row.available)
@@ -37,7 +38,7 @@ class MergeFetchTest {
 
     @Test
     fun `jeu deja connu mis a jour sans perdre son etat local`() {
-        val rows = mergeFetch(listOf(entity("gp:1")), FetchResult(listOf(game("gp:1", "Nouveau")), emptyList()), now)
+        val rows = mergeFetch(listOf(entity("gp:1")), FetchResult(listOf(game("gp:1", "Nouveau")), emptyList()), now).rows
         val row = rows.single()
         assertEquals("Nouveau", row.title)
         assertEquals(before, row.firstSeenAt)
@@ -46,22 +47,79 @@ class MergeFetchTest {
     }
 
     @Test
+    fun `prix et description recopies depuis la source`() {
+        val fetched = game("gp:1").copy(worth = Worth("$4.99", 499, "USD"), description = "Un jeu.")
+        val row = mergeFetch(listOf(entity("gp:1")), FetchResult(listOf(fetched), emptyList()), now).rows.single()
+        assertEquals("$4.99", row.worth)
+        assertEquals(499L, row.worthCents)
+        assertEquals("USD", row.currency)
+        assertEquals("Un jeu.", row.description)
+    }
+
+    @Test
     fun `jeu absent d'une source qui a repondu n'est plus propose`() {
-        val rows = mergeFetch(listOf(entity("gp:1")), FetchResult(emptyList(), emptyList()), now)
+        val rows = mergeFetch(listOf(entity("gp:1")), FetchResult(emptyList(), emptyList()), now).rows
         assertFalse(rows.single().available)
     }
 
     @Test
     fun `source en panne ne retire pas ses jeux`() {
         val result = FetchResult(listOf(game("epic:9:x")), emptyList(), mapOf(Source.GAMERPOWER to SourceError.Http(503)))
-        val rows = mergeFetch(listOf(entity("gp:1")), result, now)
+        val rows = mergeFetch(listOf(entity("gp:1")), result, now).rows
         assertEquals(listOf("epic:9:x"), rows.map { it.id }) // gp:1 n'est pas touché
+    }
+
+    // --- Plusieurs sources pour une même offre (V6) ---
+
+    /** Ligne encore proposée, notifiée mais pas récupérée, au titre [title]. */
+    private fun shown(id: String, title: String) =
+        entity(id).copy(title = title, claimed = false, firstSeenAt = before)
+
+    @Test
+    fun `offre reprise par une source prioritaire - etat repris, ancienne ligne retiree, pas un nouveau jeu`() {
+        // GamerPower proposait le jeu ; Steam direct le propose maintenant (le dédoublonnage a écarté GamerPower).
+        val merge = mergeFetch(listOf(shown("gp:1", "Doom Eternal")), FetchResult(listOf(game("steam:App_1", "DOOM™ Eternal")), emptyList()), now)
+        val byId = merge.rows.associateBy { it.id }
+        assertTrue(byId.getValue("steam:App_1").notified) // pas de seconde notification
+        assertEquals(before, byId.getValue("steam:App_1").firstSeenAt)
+        assertFalse(byId.getValue("gp:1").available)
+        assertEquals(0, merge.newGames)
+    }
+
+    @Test
+    fun `ancienne ligne remplacee retiree meme si sa source est en panne`() {
+        val result = FetchResult(
+            listOf(game("steam:App_1", "Doom Eternal")), emptyList(), mapOf(Source.GAMERPOWER to SourceError.Timeout),
+        )
+        val byId = mergeFetch(listOf(shown("gp:1", "Doom Eternal")), result, now).rows.associateBy { it.id }
+        assertFalse(byId.getValue("gp:1").available)
+        assertTrue(byId.getValue("steam:App_1").available)
+    }
+
+    @Test
+    fun `source prioritaire en panne - le doublon d'une source moins prioritaire n'est pas repris`() {
+        // Steam est en panne : sa ligne reste proposée ; GamerPower renvoie le même jeu, qu'il ne faut pas réafficher.
+        val existing = listOf(shown("steam:App_1", "Doom Eternal"), shown("gp:1", "Doom Eternal").copy(available = false))
+        val result = FetchResult(
+            listOf(game("gp:1", "Doom Eternal")), emptyList(), mapOf(Source.STEAM to SourceError.Http(502)),
+        )
+        val rows = mergeFetch(existing, result, now).rows
+        assertTrue(rows.none { it.id == "gp:1" && it.available })
+        assertTrue(rows.none { it.id == "steam:App_1" }) // ni retirée ni modifiée
+    }
+
+    @Test
+    fun `type de contenu et DRM-Free recopies`() {
+        val fetched = game("gp:1").copy(kind = fr.freedrop.app.data.source.Kind.DLC, drmFree = true)
+        val row = mergeFetch(emptyList(), FetchResult(listOf(fetched), emptyList()), now).rows.single()
+        assertEquals(fr.freedrop.app.data.source.Kind.DLC, row.kind)
+        assertTrue(row.drmFree)
     }
 
     @Test
     fun `jeux a venir enregistres avec leur date de debut`() {
         val start = Instant.parse("2026-12-10T16:00:00Z")
-        val rows = mergeFetch(emptyList(), FetchResult(emptyList(), listOf(game("epic:2:s", startsAt = start))), now)
+        val rows = mergeFetch(emptyList(), FetchResult(emptyList(), listOf(game("epic:2:s", startsAt = start))), now).rows
         assertEquals(start, rows.single().startsAt)
     }
 }

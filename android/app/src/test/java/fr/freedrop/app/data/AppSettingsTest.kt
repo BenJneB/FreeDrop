@@ -1,6 +1,9 @@
 package fr.freedrop.app.data
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import fr.freedrop.app.data.source.Kind
+import fr.freedrop.app.data.source.Source
+import fr.freedrop.app.data.source.SourceError
 import fr.freedrop.app.data.source.Store
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -67,6 +70,51 @@ class AppSettingsTest {
         assertTrue(prefs.follows(Store.GOG))
         assertEquals(12, prefs.checkIntervalHours)
         assertFalse(prefs.remindersEnabled)
+    }
+
+    @Test
+    fun `petites boutiques et types de contenus`() = runBlocking {
+        assertFalse(settings.prefs.first().follows(Store.ITCH))
+        settings.setStoreFollowed(Store.ITCH, true)
+        settings.setKindEnabled(Kind.DLC, true)
+        settings.setKindEnabled(Kind.GAME, false)
+        val prefs = settings.prefs.first()
+        assertTrue(prefs.follows(Store.ITCH))
+        assertEquals(setOf(Kind.DLC), prefs.kinds)
+
+        settings.setStoreFollowed(Store.ITCH, false)
+        assertFalse(settings.prefs.first().follows(Store.ITCH))
+    }
+
+    @Test
+    fun `etat des sources - derniere reponse gardee pendant une panne`() = runBlocking {
+        val first = Instant.parse("2026-12-04T06:00:00Z")
+        val second = Instant.parse("2026-12-04T12:00:00Z")
+        settings.recordSources(first, setOf(Source.EPIC, Source.STEAM), emptyMap())
+        settings.recordSources(second, setOf(Source.EPIC, Source.STEAM), mapOf(Source.STEAM to SourceError.Timeout))
+
+        val status = settings.sourceStatus.first()
+        assertEquals(SourceStatus(second, null), status[Source.EPIC])
+        assertEquals(SourceStatus(first, SourceError.Timeout), status[Source.STEAM])
+        assertEquals(SourceStatus(), status[Source.ITAD]) // jamais interrogée
+    }
+
+    @Test
+    fun `boutons de la barre - Epic Prime Ubisoft par defaut, choix garde dans l'ordre, 3 au plus`() = runBlocking {
+        assertEquals(listOf(Store.EPIC, Store.AMAZON, Store.UBISOFT), settings.barStores.first())
+        settings.setBarStores(listOf(Store.STEAM, Store.EPIC, Store.GOG, Store.ITCH))
+        assertEquals(listOf(Store.STEAM, Store.EPIC, Store.GOG), settings.barStores.first())
+        settings.setBarStores(emptyList())
+        assertEquals(emptyList<Store>(), settings.barStores.first())
+    }
+
+    @Test
+    fun `cle isthereanydeal saisie puis effacee`() = runBlocking {
+        assertEquals(null, settings.itadKey.first())
+        settings.setItadKey("  abc  ")
+        assertEquals("abc", settings.itadKey.first())
+        settings.setItadKey("")
+        assertEquals(null, settings.itadKey.first())
     }
 
     @Test(expected = IllegalArgumentException::class)

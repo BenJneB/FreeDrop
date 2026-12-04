@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import fr.freedrop.app.data.db.CheckOrigin
 import fr.freedrop.app.work.GameChecker
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,6 +20,7 @@ import kotlinx.coroutines.launch
 internal fun ViewModel.launchCheck(
     app: Application,
     checker: GameChecker,
+    origin: CheckOrigin,
     running: MutableStateFlow<Boolean>,
     @StringRes done: Int?,
     @StringRes partial: Int,
@@ -29,7 +31,7 @@ internal fun ViewModel.launchCheck(
     viewModelScope.launch {
         running.value = true
         try {
-            val errors = checker.check()
+            val errors = checker.check(origin).errors
             when {
                 errors.isNotEmpty() -> show(app.getString(partial, describeErrors(app.resources, errors)))
                 done != null -> show(app.getString(done))

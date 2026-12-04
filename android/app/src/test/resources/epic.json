@@ -6,6 +6,12 @@
           {
             "title": "Jeu Gratuit",
             "id": "e1",
+            "description": "  Un\u00a0jeu de réflexion.  ",
+            "price": { "totalPrice": {
+              "originalPrice": 1999, "discountPrice": 0, "currencyCode": "EUR",
+              "currencyInfo": { "decimals": 2 },
+              "fmtPrice": { "originalPrice": "19,99\u00a0€", "discountPrice": "0" }
+            }},
             "productSlug": "ancien-slug",
             "catalogNs": { "mappings": [{ "pageSlug": "jeu-gratuit", "pageType": "productHome" }] },
             "offerMappings": [{ "pageSlug": "autre-slug" }],
@@ -66,6 +72,8 @@
           },
           {
             "title": "Sans Slug",
+            "description": "Sans\u00a0Slug",
+            "price": { "totalPrice": { "originalPrice": 0, "currencyCode": "EUR", "fmtPrice": { "originalPrice": "0" } } },
             "id": "e5",
             "productSlug": null,
             "catalogNs": { "mappings": [] },

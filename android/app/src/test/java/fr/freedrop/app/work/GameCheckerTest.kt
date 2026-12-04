@@ -7,15 +7,23 @@ import androidx.test.core.app.ApplicationProvider
 import fr.freedrop.app.data.AppSettings
 import fr.freedrop.app.data.GameRepository
 import fr.freedrop.app.data.db.AppDatabase
+import fr.freedrop.app.data.db.CheckOrigin
 import fr.freedrop.app.data.db.GameEntity
+import fr.freedrop.app.data.source.GAMERPOWER_LOOT_URL
 import fr.freedrop.app.data.source.GAMERPOWER_URL
+import fr.freedrop.app.data.source.STEAM_DLC_URL
+import fr.freedrop.app.data.source.STEAM_EMPTY
+import fr.freedrop.app.data.source.STEAM_GAMES_URL
 import fr.freedrop.app.data.source.GameSources
 import fr.freedrop.app.data.source.HttpStatusException
+import fr.freedrop.app.data.source.Source
+import fr.freedrop.app.data.source.SourceError
 import fr.freedrop.app.data.source.Store
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -55,10 +63,20 @@ class GameCheckerTest {
     /** Offres renvoyées par GamerPower : titre → boutique, et fin de l'offre (null : « N/A »). */
     private var offers = mapOf<String, Pair<String, Instant?>>()
 
+    /** Liste « objets » de GamerPower (DLC). */
+    private var lootJson = "[]"
+
     private val notifier = FakeNotifier()
     private val checker by lazy {
-        val sources = GameSources { url -> if (url == GAMERPOWER_URL) gamerPowerJson() else throw HttpStatusException(503) }
-        val repository = GameRepository(db.gameDao(), sources, settings.prefs, clock)
+        val sources = GameSources({ url, _ ->
+            when (url) {
+                GAMERPOWER_URL -> gamerPowerJson()
+                GAMERPOWER_LOOT_URL -> lootJson
+                STEAM_GAMES_URL, STEAM_DLC_URL -> STEAM_EMPTY
+                else -> throw HttpStatusException(503) // Epic
+            }
+        })
+        val repository = GameRepository(db.gameDao(), sources, db.checkLogDao(), settings.prefs, clock)
         GameChecker(repository, notifier, settings, clock)
     }
 
@@ -78,7 +96,9 @@ class GameCheckerTest {
     /** Une vérification a déjà eu lieu : la suivante n'est plus la toute première (silencieuse). */
     private fun notFirstCheck() = runBlocking { settings.recordCheck(now - Duration.ofDays(1), background = false) }
 
-    private fun check() = runBlocking { checker.check() }
+    private fun check(origin: CheckOrigin = CheckOrigin.PULL) = runBlocking { checker.check(origin) }
+
+    private fun journal() = runBlocking { db.checkLogDao().observeAll().first() }
 
     private fun stored(): Map<String, GameEntity> = runBlocking { db.gameDao().getAll().associateBy { it.title } }
 
@@ -174,6 +194,48 @@ class GameCheckerTest {
         assertEquals(listOf("Jeu A" to false), notifier.shown)
     }
 
+    @Test
+    fun `journal - origine, source en panne et nouveaux jeux de chaque verification`() {
+        notFirstCheck()
+        offers = mapOf("Jeu A" to ("Steam" to null), "Jeu B" to ("GOG" to null))
+        check(CheckOrigin.BACKGROUND)
+        now += Duration.ofHours(1)
+        offers = offers + ("Jeu C" to ("Steam" to null))
+        check(CheckOrigin.OPEN)
+        check(CheckOrigin.BUTTON)
+
+        val entries = journal() // du plus récent au plus ancien
+        assertEquals(listOf(CheckOrigin.BUTTON, CheckOrigin.OPEN, CheckOrigin.BACKGROUND), entries.map { it.origin })
+        assertEquals(listOf(0, 1, 2), entries.map { it.newGames })
+        assertEquals(now, entries.first().at)
+        assertTrue(entries.all { it.errors == mapOf(Source.EPIC to SourceError.Http(503)) })
+    }
+
+    @Test
+    fun `type de contenu non coche - marque sans notification`() = runBlocking {
+        notFirstCheck()
+        offers = mapOf("Jeu A" to ("Steam" to null))
+        lootJson = """[{"id": 99, "title": "Pack Steam Giveaway", "platforms": "PC, Steam", "type": "DLC",
+            "status": "Active", "open_giveaway_url": "https://example.com/99"}]"""
+        check()
+        assertEquals(listOf("Jeu A" to false), notifier.shown)
+        assertTrue(stored().getValue("Pack").notified)
+    }
+
+    @Test
+    fun `rappel prime gaming - une fois par mois, seulement s'il est active`() = runBlocking {
+        notFirstCheck()
+        check()
+        assertEquals(0, notifier.primeReminders)
+        settings.setPrimeReminder(true)
+        check()
+        check()
+        assertEquals(1, notifier.primeReminders)
+        now = Instant.parse("2027-01-01T10:00:00Z")
+        check()
+        assertEquals(2, notifier.primeReminders)
+    }
+
     /** Note les notifications affichées : (titre, rappel). [failAfter] : échoue après ce nombre d'affichages. */
     private class FakeNotifier : GameNotifier {
         var allowed = true
@@ -188,6 +250,8 @@ class GameCheckerTest {
         }
         override fun showSummary(games: List<GameEntity>) = Unit
         override fun cancelOrphanSummary(removed: Collection<String>) = Unit
+        var primeReminders = 0
+        override fun notifyPrimeGaming(): Boolean = allowed.also { if (it) primeReminders++ }
     }
 
     private companion object {

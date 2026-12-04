@@ -1,7 +1,9 @@
 package fr.freedrop.app.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,10 +14,14 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -25,24 +31,38 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import fr.freedrop.app.BuildConfig
 import fr.freedrop.app.R
 import fr.freedrop.app.data.CHECK_INTERVALS
+import fr.freedrop.app.data.SourceStatus
 import fr.freedrop.app.data.UserPrefs
+import fr.freedrop.app.data.source.Kind
+import fr.freedrop.app.data.source.Source
 import fr.freedrop.app.data.source.Store
+import fr.freedrop.app.update.AvailableUpdate
 import fr.freedrop.app.work.Notifier
 import kotlinx.coroutines.launch
+import java.time.Instant
 
-/** Réglages : boutiques suivies, fréquence des vérifications, rappel avant la fin, outils et fiabilité. */
+/**
+ * Réglages : bandeau de mise à jour, boutiques suivies, types de contenus, sources, fréquence des vérifications,
+ * rappels, outils et fiabilité, version de l'appli.
+ */
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
@@ -51,8 +71,16 @@ fun SettingsScreen(
 ) {
     val prefs by viewModel.prefs.collectAsStateWithLifecycle()
     val checking by viewModel.checking.collectAsStateWithLifecycle()
+    val update by viewModel.update.collectAsStateWithLifecycle()
+    val updateBusy by viewModel.updateBusy.collectAsStateWithLifecycle()
+    val sourceStatus by viewModel.sourceStatus.collectAsStateWithLifecycle()
+    val itadKey by viewModel.itadKey.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(viewModel) { viewModel.messages.collect { snackbar.showSnackbar(it) } }
+    val context = LocalContext.current
+    LaunchedEffect(viewModel) {
+        viewModel.installPermissionRequests.collect { SystemSettings.openInstallPermission(context) }
+    }
 
     Scaffold(
         topBar = { BackTopBar(stringResource(R.string.settings_title), onBack) },
@@ -63,19 +91,19 @@ fun SettingsScreen(
             modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            SettingsSection(stringResource(R.string.settings_stores)) { Stores(current, viewModel::setStoreFollowed) }
+            update?.let { UpdateBanner(it, updateBusy, onInstall = viewModel::install) }
+            SettingsSection(stringResource(R.string.settings_stores)) { StoreChoices(current, viewModel::setStoreFollowed) }
+            SettingsSection(stringResource(R.string.settings_kinds)) { Kinds(current, viewModel::setKindEnabled) }
+            SettingsSection(stringResource(R.string.settings_sources)) {
+                Sources(sourceStatus, itadKey, viewModel.buildHasItadKey, onSaveKey = viewModel::saveItadKey)
+            }
             SettingsSection(stringResource(R.string.settings_frequency)) {
                 Frequency(current.checkIntervalHours, viewModel::setCheckIntervalHours)
             }
             SettingsSection(stringResource(R.string.settings_reminder)) {
-                LabeledRow(
-                    text = stringResource(R.string.settings_reminder_text),
-                    modifier = Modifier.toggleable(
-                        value = current.remindersEnabled,
-                        role = Role.Switch,
-                        onValueChange = viewModel::setRemindersEnabled,
-                    ),
-                ) { Switch(checked = current.remindersEnabled, onCheckedChange = null) }
+                SwitchRow(stringResource(R.string.settings_reminder_text), current.remindersEnabled, viewModel::setRemindersEnabled)
+                SwitchRow(stringResource(R.string.settings_prime_reminder_text), current.primeReminder, viewModel::setPrimeReminder)
+                HelpText(stringResource(R.string.settings_prime_reminder_help), modifier = Modifier.padding(horizontal = 16.dp))
             }
             SettingsSection(stringResource(R.string.settings_tools)) {
                 Column(
@@ -83,16 +111,14 @@ fun SettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Button(onClick = viewModel::checkNow, enabled = !checking) {
-                        if (checking) {
-                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                            Text(stringResource(R.string.check_running), modifier = Modifier.padding(start = 8.dp))
-                        } else {
-                            Text(stringResource(R.string.check_now))
-                        }
+                        BusyLabel(checking, busyText = R.string.check_running, idleText = R.string.check_now)
                     }
                     TestNotificationButton(viewModel, snackbar)
                     OutlinedButton(onClick = onOpenReliability) { Text(stringResource(R.string.reliability_title)) }
                 }
+            }
+            SettingsSection(stringResource(R.string.settings_app)) {
+                AppVersion(viewModel.updatesEnabled, updateBusy, onCheck = viewModel::checkForUpdate)
             }
         }
     }
@@ -106,29 +132,167 @@ private fun SettingsSection(title: String, content: @Composable () -> Unit) {
     }
 }
 
-/** Ligne entière cliquable : texte à gauche, contrôle (case, bouton radio, interrupteur) à droite. */
+/**
+ * Ligne entière cliquable : texte (et [help] dessous) à gauche, contrôle (case, bouton radio, interrupteur) à droite.
+ */
 @Composable
-private fun LabeledRow(text: String, modifier: Modifier, control: @Composable () -> Unit) {
+private fun LabeledRow(text: String, modifier: Modifier, help: String? = null, control: @Composable () -> Unit) {
     Row(
         modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text, style = MaterialTheme.typography.bodyLarge)
+            help?.let { HelpText(it) }
+        }
         control()
     }
 }
 
 @Composable
-private fun Stores(prefs: UserPrefs, onChange: (Store, Boolean) -> Unit) {
-    for (store in Store.entries) {
-        val followed = prefs.follows(store)
-        LabeledRow(
-            text = store.label,
-            modifier = Modifier.toggleable(value = followed, role = Role.Checkbox, onValueChange = { onChange(store, it) }),
-        ) { Checkbox(checked = followed, onCheckedChange = null) }
-    }
+private fun SwitchRow(text: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    LabeledRow(
+        text = text,
+        modifier = Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onChange),
+    ) { Switch(checked = checked, onCheckedChange = null) }
+}
+
+@Composable
+private fun CheckRow(text: String, checked: Boolean, onChange: (Boolean) -> Unit, help: String? = null) {
+    LabeledRow(
+        text = text,
+        help = help,
+        modifier = Modifier.toggleable(value = checked, role = Role.Checkbox, onValueChange = onChange),
+    ) { Checkbox(checked = checked, onCheckedChange = null) }
+}
+
+/**
+ * Cases des boutiques suivies : les grandes, puis les petites (décochées par défaut) avec leur lien « Créer un
+ * compte ». Partagé par les Réglages et l'assistant de premier lancement.
+ */
+@Composable
+fun StoreChoices(prefs: UserPrefs, onChange: (Store, Boolean) -> Unit) {
+    val (small, main) = Store.entries.partition { it.small }
+    for (store in main) CheckRow(store.label, prefs.follows(store), { onChange(store, it) })
     HelpText(stringResource(R.string.settings_stores_help), modifier = Modifier.padding(horizontal = 16.dp))
+    Text(
+        stringResource(R.string.settings_small_stores),
+        style = MaterialTheme.typography.titleSmall,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
+    )
+    for (store in small) CheckRow(store.label, prefs.follows(store), { onChange(store, it) })
+    HelpText(stringResource(R.string.settings_small_stores_help), modifier = Modifier.padding(horizontal = 16.dp))
+    StoreSignupLinks(small, modifier = Modifier.padding(horizontal = 8.dp))
+}
+
+/** Boutons « Créer un compte itch.io », « Créer un compte IndieGala » (ouverts dans Chrome). */
+@Composable
+fun StoreSignupLinks(stores: List<Store>, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    Column(modifier = modifier) {
+        for (store in stores) {
+            val url = store.signupUrl ?: continue
+            TextButton(onClick = { openInBrowser(context, url) }) {
+                Text(stringResource(R.string.store_signup, store.label))
+            }
+        }
+    }
+}
+
+@Composable
+private fun Kinds(prefs: UserPrefs, onChange: (Kind, Boolean) -> Unit) {
+    for (kind in Kind.entries) {
+        val (label, help) = when (kind) {
+            Kind.GAME -> R.string.kind_game to null
+            Kind.DLC -> R.string.kind_dlc to R.string.kind_dlc_help
+        }
+        CheckRow(stringResource(label), kind in prefs.kinds, { onChange(kind, it) }, help = help?.let { stringResource(it) })
+    }
+    HelpText(stringResource(R.string.settings_kinds_help), modifier = Modifier.padding(horizontal = 16.dp))
+}
+
+/**
+ * Chaque source avec son état (dernière réponse, panne), puis la clé IsThereAnyDeal et la mention de la source
+ * (condition d'utilisation de son API).
+ */
+@Composable
+private fun Sources(
+    status: Map<Source, SourceStatus>,
+    itadKey: String?,
+    buildHasKey: Boolean,
+    onSaveKey: (String) -> Unit,
+) {
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    val now = rememberOnResume { Instant.now() }
+    val hasKey = itadKey != null || buildHasKey
+    Column(modifier = Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (source in Source.entries) {
+            val state = status[source] ?: SourceStatus()
+            val lastAnswer = state.lastAnswer?.let { agoText(it, now) } ?: stringResource(R.string.source_never)
+            val disabled = source == Source.ITAD && !hasKey
+            val text = when {
+                disabled -> stringResource(R.string.source_disabled)
+                state.lastError != null ->
+                    stringResource(R.string.source_failed, describeError(resources, state.lastError), lastAnswer)
+                state.lastAnswer != null -> stringResource(R.string.source_ok, lastAnswer)
+                else -> lastAnswer
+            }
+            Column {
+                Text(source.label, style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    text,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (state.lastError != null && !disabled) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
+            }
+        }
+        ItadKeyField(itadKey, buildHasKey, onSaveKey)
+        TextButton(onClick = { openInBrowser(context, ITAD_SITE) }, contentPadding = PaddingValues(0.dp)) {
+            Text(stringResource(R.string.itad_credit))
+        }
+    }
+}
+
+private const val ITAD_SITE = "https://isthereanydeal.com"
+
+/** Saisie de la clé IsThereAnyDeal : jamais réaffichée en clair, seulement son origine (saisie ici ou build). */
+@Composable
+private fun ItadKeyField(itadKey: String?, buildHasKey: Boolean, onSave: (String) -> Unit) {
+    var text by rememberSaveable { mutableStateOf("") }
+    Text(
+        stringResource(
+            when {
+                itadKey != null -> R.string.itad_key_from_settings
+                buildHasKey -> R.string.itad_key_from_build
+                else -> R.string.itad_key_none
+            },
+        ),
+        style = MaterialTheme.typography.bodyMedium,
+        modifier = Modifier.padding(top = 8.dp),
+    )
+    OutlinedTextField(
+        value = text,
+        onValueChange = { text = it.trim() },
+        label = { Text(stringResource(R.string.itad_key_label)) },
+        singleLine = true,
+        visualTransformation = PasswordVisualTransformation(),
+        modifier = Modifier.fillMaxWidth(),
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onClick = { onSave(text); text = "" }, enabled = text.isNotBlank()) {
+            Text(stringResource(R.string.itad_key_save))
+        }
+        if (itadKey != null) {
+            OutlinedButton(onClick = { onSave("") }) { Text(stringResource(R.string.itad_key_clear)) }
+        }
+    }
+    HelpText(stringResource(R.string.itad_key_help))
 }
 
 @Composable
@@ -140,6 +304,57 @@ private fun Frequency(selected: Int, onSelect: (Int) -> Unit) {
         ) { RadioButton(selected = hours == selected, onClick = null) }
     }
     HelpText(stringResource(R.string.settings_frequency_help), modifier = Modifier.padding(horizontal = 16.dp))
+}
+
+/** Bandeau en haut des Réglages quand une version plus récente est publiée. */
+@Composable
+private fun UpdateBanner(update: AvailableUpdate, busy: UpdateBusy?, onInstall: (AvailableUpdate) -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                stringResource(R.string.update_available, update.versionName),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            if (update.incompatible) {
+                Text(stringResource(R.string.update_incompatible), style = MaterialTheme.typography.bodyMedium)
+            } else {
+                Text(stringResource(R.string.update_install_help), style = MaterialTheme.typography.bodyMedium)
+                Button(onClick = { onInstall(update) }, enabled = busy == null) {
+                    BusyLabel(busy == UpdateBusy.DOWNLOADING, R.string.update_downloading, R.string.update_install)
+                }
+            }
+        }
+    }
+}
+
+/** Version installée et recherche manuelle d'une mise à jour (absente de l'APK de développement). */
+@Composable
+private fun AppVersion(updatesEnabled: Boolean, busy: UpdateBusy?, onCheck: () -> Unit) {
+    Column(modifier = Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.settings_version, BuildConfig.VERSION_NAME), style = MaterialTheme.typography.bodyLarge)
+        if (!updatesEnabled) {
+            HelpText(stringResource(R.string.update_disabled_dev))
+            return@Column
+        }
+        OutlinedButton(onClick = onCheck, enabled = busy == null) {
+            BusyLabel(busy == UpdateBusy.CHECKING, R.string.update_checking, R.string.update_check)
+        }
+        HelpText(stringResource(R.string.update_help))
+    }
+}
+
+/** Contenu d'un bouton : indicateur et [busyText] pendant le travail, [idleText] sinon. */
+@Composable
+private fun BusyLabel(busy: Boolean, @StringRes busyText: Int, @StringRes idleText: Int) {
+    if (busy) {
+        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+        Text(stringResource(busyText), modifier = Modifier.padding(start = 8.dp))
+    } else {
+        Text(stringResource(idleText))
+    }
 }
 
 /** Envoie la notification de test, en demandant d'abord la permission (Android 13+) si elle manque. */

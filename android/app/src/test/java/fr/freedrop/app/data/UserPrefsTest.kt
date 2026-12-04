@@ -1,6 +1,7 @@
 package fr.freedrop.app.data
 
 import fr.freedrop.app.data.db.GameEntity
+import fr.freedrop.app.data.source.Kind
 import fr.freedrop.app.data.source.Source
 import fr.freedrop.app.data.source.Store
 import org.junit.Assert.assertFalse
@@ -22,6 +23,26 @@ class UserPrefsTest {
     fun `historique - boutique suivie, tout est montre`() {
         assertTrue(prefs.showsInHistory(game(Store.STEAM)))
         assertTrue(prefs.showsInHistory(game(Store.STEAM, claimed = true)))
+    }
+
+    @Test
+    fun `petites boutiques decochees par defaut et cochables, les autres suivies par defaut`() {
+        val defaults = UserPrefs()
+        assertTrue(defaults.follows(Store.STEAM))
+        assertTrue(defaults.follows(Store.UBISOFT))
+        assertFalse(defaults.follows(Store.ITCH))
+        assertFalse(defaults.follows(Store.OTHER))
+        assertTrue(UserPrefs(shownStores = setOf(Store.ITCH)).follows(Store.ITCH))
+    }
+
+    @Test
+    fun `types - jeux PC seuls par defaut`() {
+        val defaults = UserPrefs()
+        assertTrue(defaults.shows(game(Store.STEAM)))
+        assertFalse(defaults.shows(game(Store.STEAM).copy(kind = Kind.DLC)))
+        assertTrue(UserPrefs(kinds = setOf(Kind.GAME, Kind.DLC)).shows(game(Store.STEAM).copy(kind = Kind.DLC)))
+        // Un DLC récupéré reste dans l'historique même si le type est décoché.
+        assertTrue(defaults.showsInHistory(game(Store.STEAM, claimed = true).copy(kind = Kind.DLC)))
     }
 
     @Test

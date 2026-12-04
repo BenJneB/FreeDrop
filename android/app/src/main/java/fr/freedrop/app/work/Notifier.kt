@@ -9,6 +9,7 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.os.Build
 import android.util.Log
+import androidx.annotation.StringRes
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -19,11 +20,13 @@ import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.toBitmap
+import fr.freedrop.app.BuildConfig
 import fr.freedrop.app.MainActivity
 import fr.freedrop.app.R
 import fr.freedrop.app.data.db.GameEntity
 import fr.freedrop.app.ui.customTabIntent
 import fr.freedrop.app.ui.formatDateTime
+import fr.freedrop.app.update.AvailableUpdate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -39,14 +42,17 @@ interface GameNotifier {
     fun show(item: Prepared, reminder: Boolean, grouped: Boolean)
     fun showSummary(games: List<GameEntity>)
     fun cancelOrphanSummary(removed: Collection<String>)
+    /** Rappel mensuel « Voir les jeux Prime Gaming » ; faux si rien ne s'affiche (permission, canal coupé). */
+    fun notifyPrimeGaming(): Boolean
 }
 
 /** Notification d'un jeu prête à afficher : l'image (téléchargement lent, annulable) est déjà chargée. */
 class Prepared(val game: GameEntity, internal val image: Bitmap?)
 
 /**
- * Notifications « nouveau jeu gratuit » (une par jeu, regroupées au-delà de [GROUP_THRESHOLD]) et rappels avant
- * la fin d'un jeu. Les deux ont leur propre canal, réglable dans Android ; le rappel remplace la notification du jeu.
+ * Notifications « nouveau jeu gratuit » (une par jeu, regroupées au-delà de [GROUP_THRESHOLD]), rappels avant
+ * la fin d'un jeu et nouvelle version de l'appli. Chacune a son canal, réglable dans Android ; le rappel remplace
+ * la notification du jeu.
  */
 class Notifier(private val context: Context) : GameNotifier {
 
@@ -54,17 +60,18 @@ class Notifier(private val context: Context) : GameNotifier {
 
     /** Crée les canaux (sans effet s'ils existent déjà). À appeler au démarrage de l'appli. */
     fun createChannels() {
-        manager.createNotificationChannelsCompat(
-            listOf(
-                NotificationChannelCompat.Builder(CHANNEL_NEW_GAMES, NotificationManagerCompat.IMPORTANCE_DEFAULT)
-                    .setName(context.getString(R.string.channel_new_games))
-                    .build(),
-                NotificationChannelCompat.Builder(CHANNEL_REMINDERS, NotificationManagerCompat.IMPORTANCE_DEFAULT)
-                    .setName(context.getString(R.string.channel_reminders))
-                    .build(),
-            ),
-        )
+        val channels = buildList {
+            add(channel(CHANNEL_NEW_GAMES, R.string.channel_new_games))
+            add(channel(CHANNEL_REMINDERS, R.string.channel_reminders))
+            if (BuildConfig.UPDATES_ENABLED) add(channel(CHANNEL_UPDATES, R.string.channel_updates)) // pas dans « FreeDrop dev »
+        }
+        manager.createNotificationChannelsCompat(channels)
     }
+
+    private fun channel(id: String, @StringRes name: Int) =
+        NotificationChannelCompat.Builder(id, NotificationManagerCompat.IMPORTANCE_DEFAULT)
+            .setName(context.getString(name))
+            .build()
 
     /** Vrai si les notifications peuvent s'afficher (permission Android 13+ accordée et notifications activées). */
     fun canNotify(): Boolean = !needsPermission(context) && manager.areNotificationsEnabled()
@@ -93,7 +100,9 @@ class Notifier(private val context: Context) : GameNotifier {
                 ?: context.getString(R.string.notif_game_text, game.store.label)
             gameBuilder(game, CHANNEL_REMINDERS, context.getString(R.string.notif_reminder_title, game.title), text, item.image)
         } else {
-            gameBuilder(game, CHANNEL_NEW_GAMES, game.title, context.getString(R.string.notif_game_text, game.store.label), item.image)
+            val text = game.worth?.let { context.getString(R.string.notif_game_text_worth, game.store.label, it) }
+                ?: context.getString(R.string.notif_game_text, game.store.label)
+            gameBuilder(game, CHANNEL_NEW_GAMES, game.title, text, item.image)
                 .apply { if (grouped) setGroup(GROUP_NEW_GAMES) }
         }
         manager.notify(game.id, ID_GAME, notification.build())
@@ -116,17 +125,35 @@ class Notifier(private val context: Context) : GameNotifier {
     }
 
     /** Notification d'essai, pour vérifier que tout s'affiche. Ouvre l'appli. */
+    fun notifyTest(): Boolean = notifySimple(
+        CHANNEL_NEW_GAMES, ID_TEST, context.getString(R.string.notif_test_title),
+        context.getString(R.string.notif_test_text), openAppIntent(),
+    )
+
+    /** « FreeDrop X est disponible » ; la toucher ouvre les Réglages (bandeau « Installer »). Faux si rien ne s'affiche. */
+    fun notifyUpdate(update: AvailableUpdate): Boolean = notifySimple(
+        CHANNEL_UPDATES, ID_UPDATE, context.getString(R.string.update_available, update.versionName),
+        context.getString(R.string.notif_update_text), openSettingsIntent(),
+    )
+
+    /** Sur le canal des rappels ; la toucher ouvre la page Prime Gaming dans Chrome. */
+    override fun notifyPrimeGaming(): Boolean = notifySimple(
+        CHANNEL_REMINDERS, ID_PRIME, context.getString(R.string.notif_prime_title),
+        context.getString(R.string.notif_prime_text), browserIntent(PRIME_GAMING_URL, ID_PRIME),
+    )
+
+    /** Notification d'un titre et d'une ligne sur [channel], qui ouvre [intent] ; faux si elle ne peut pas s'afficher. */
     @SuppressLint("MissingPermission")
-    fun notifyTest(): Boolean {
-        if (!canNotify()) return false
-        val notification = NotificationCompat.Builder(context, CHANNEL_NEW_GAMES)
+    private fun notifySimple(channel: String, id: Int, title: String, text: String, intent: PendingIntent): Boolean {
+        if (!canNotify(channel)) return false
+        val notification = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(context.getString(R.string.notif_test_title))
-            .setContentText(context.getString(R.string.notif_test_text))
-            .setContentIntent(openAppIntent())
+            .setContentTitle(title)
+            .setContentText(text)
+            .setContentIntent(intent)
             .setAutoCancel(true)
             .build()
-        manager.notify(ID_TEST, notification)
+        manager.notify(id, notification)
         return true
     }
 
@@ -169,10 +196,12 @@ class Notifier(private val context: Context) : GameNotifier {
         .build()
 
     /** Toucher la notification ouvre directement la page du jeu dans Chrome. */
-    private fun openGameIntent(game: GameEntity): PendingIntent = PendingIntent.getActivity(
+    private fun openGameIntent(game: GameEntity): PendingIntent = browserIntent(game.url, game.id.hashCode())
+
+    private fun browserIntent(url: String, requestCode: Int): PendingIntent = PendingIntent.getActivity(
         context,
-        game.id.hashCode(),
-        customTabIntent(context, game.url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        requestCode,
+        customTabIntent(context, url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
@@ -180,6 +209,16 @@ class Notifier(private val context: Context) : GameNotifier {
         context,
         0,
         Intent(context, MainActivity::class.java).setData("freedrop://home".toUri()),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
+    /** Ouvre les Réglages, dans l'activité déjà affichée s'il y en a une (voir MainActivity.onNewIntent). */
+    private fun openSettingsIntent(): PendingIntent = PendingIntent.getActivity(
+        context,
+        0,
+        Intent(context, MainActivity::class.java)
+            .setData(MainActivity.SETTINGS_URI.toUri())
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
@@ -201,12 +240,18 @@ class Notifier(private val context: Context) : GameNotifier {
         private const val TAG = "Notifier"
         const val CHANNEL_NEW_GAMES = "new_games"
         const val CHANNEL_REMINDERS = "reminders"
+        const val CHANNEL_UPDATES = "updates"
         private const val GROUP_NEW_GAMES = "fr.freedrop.app.NEW_GAMES"
         /** Au-delà, les notifications « nouveau jeu » sont regroupées sous un résumé. */
         const val GROUP_THRESHOLD = 3
         private const val ID_GAME = 1 // + le tag = id du jeu
         private const val ID_SUMMARY = 2
         private const val ID_TEST = 3
+        private const val ID_UPDATE = 4
+        private const val ID_PRIME = 5
+
+        /** Page des jeux offerts aux abonnés Prime (ouverte par le rappel mensuel). */
+        private const val PRIME_GAMING_URL = "https://gaming.amazon.com/home"
 
         /** Android 13+ : la permission POST_NOTIFICATIONS n'est pas encore accordée. */
         fun needsPermission(context: Context): Boolean =

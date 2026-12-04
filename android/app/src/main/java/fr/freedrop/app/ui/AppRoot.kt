@@ -2,6 +2,7 @@ package fr.freedrop.app.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
@@ -12,14 +13,18 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.freedrop.app.appContainer
 import kotlinx.coroutines.launch
 
-private enum class Screen { Home, History, Settings, Reliability }
+/** Écrans de l'appli, avec celui où ramène le retour. */
+private enum class Screen(val parent: Screen?) {
+    Home(null), History(Home), Settings(Home), Reliability(Settings), Journal(Reliability),
+}
 
 /**
  * Racine de l'interface : l'assistant tant qu'il n'a pas été terminé, sinon l'accueil et ses écrans.
- * Navigation volontairement simple (pas de bibliothèque) : Accueil → Historique, Accueil → Réglages → Fiabilité.
+ * Navigation volontairement simple (pas de bibliothèque) : Accueil → Historique, Accueil → Réglages → Fiabilité → Journal.
+ * [openSettings] : ouvrir les Réglages (notification de mise à jour), puis [onSettingsOpened].
  */
 @Composable
-fun AppRoot() {
+fun AppRoot(openSettings: Boolean = false, onSettingsOpened: () -> Unit = {}) {
     val settings = LocalContext.current.appContainer.settings
     val scope = rememberCoroutineScope()
     // null le temps de lire les réglages : rien n'est affiché (quelques millisecondes).
@@ -28,11 +33,21 @@ fun AppRoot() {
 
     when (onboardingDone) {
         null -> Unit
-        false -> OnboardingScreen(onFinish = { scope.launch { settings.setOnboardingDone() } })
+        false -> {
+            // Notification touchée pendant l'assistant : sans effet, plutôt que d'ouvrir les Réglages à sa fin.
+            LaunchedEffect(openSettings) { if (openSettings) onSettingsOpened() }
+            OnboardingScreen(onFinish = { scope.launch { settings.setOnboardingDone() } })
+        }
         true -> {
-            // Fiabilité s'ouvre depuis les Réglages ; les autres écrans depuis l'accueil.
-            val back = { screen = if (screen == Screen.Reliability) Screen.Settings else Screen.Home }
+            val back = { screen = screen.parent ?: Screen.Home }
             BackHandler(enabled = screen != Screen.Home, onBack = back)
+            // Notification « mise à jour disponible » : Réglages, d'où le retour ramène à l'accueil.
+            LaunchedEffect(openSettings) {
+                if (openSettings) {
+                    screen = Screen.Settings
+                    onSettingsOpened()
+                }
+            }
             when (screen) {
                 Screen.Home -> HomeScreen(
                     onOpenHistory = { screen = Screen.History },
@@ -40,7 +55,8 @@ fun AppRoot() {
                 )
                 Screen.History -> HistoryScreen(onBack = back)
                 Screen.Settings -> SettingsScreen(onBack = back, onOpenReliability = { screen = Screen.Reliability })
-                Screen.Reliability -> ReliabilityScreen(onBack = back)
+                Screen.Reliability -> ReliabilityScreen(onBack = back, onOpenJournal = { screen = Screen.Journal })
+                Screen.Journal -> JournalScreen(onBack = back)
             }
         }
     }

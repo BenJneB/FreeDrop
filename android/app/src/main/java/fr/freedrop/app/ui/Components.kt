@@ -7,8 +7,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -26,6 +24,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
@@ -53,7 +53,13 @@ fun BackTopBar(title: String, onBack: () -> Unit) {
 /** Titre de section (couleur principale). */
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
-    Text(text, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, modifier = modifier)
+    Text(
+        text,
+        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.primary,
+        // Titre pour TalkBack : on passe d'une section à l'autre en naviguant par titres.
+        modifier = modifier.semantics { heading() },
+    )
 }
 
 /** Petit texte d'explication, en gris. */
@@ -67,25 +73,11 @@ fun HelpText(text: String, modifier: Modifier = Modifier) {
     )
 }
 
-/**
- * Message centré d'une liste vide (accueil, historique). [scrollable] : défilable, pour que « tirer pour
- * rafraîchir » marche aussi sans contenu.
- */
+/** Message centré d'un écran vide (historique, journal). */
 @Composable
-fun EmptyState(text: String, modifier: Modifier = Modifier, scrollable: Boolean = false) {
-    Box(
-        modifier = modifier.fillMaxSize()
-            .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier)
-            .padding(24.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text,
-            style = MaterialTheme.typography.bodyLarge,
-            textAlign = TextAlign.Center,
-            // Défilable, la boîte n'a plus de hauteur fixe pour centrer le texte : on le descend un peu à la main.
-            modifier = if (scrollable) Modifier.padding(top = 120.dp) else Modifier,
-        )
+fun EmptyState(text: String, modifier: Modifier = Modifier) {
+    Box(modifier = modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+        Text(text, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
     }
 }
 

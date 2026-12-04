@@ -19,6 +19,11 @@
     <string name="menu_test_notification">Envoyer une notification de test</string>
     <string name="channel_new_games">Nouveaux jeux gratuits</string>
     <string name="notif_game_text">Gratuit sur %s</string>
+    <string name="notif_game_text_worth">Gratuit sur %1$s au lieu de %2$s</string>
+    <string name="worth_free">gratuit</string>
+    <string name="worth_was">Prix habituel %s, gratuit</string>
+    <string name="description_more">Lire la suite</string>
+    <string name="description_less">Réduire</string>
     <string name="notif_summary_title">%d nouveaux jeux gratuits</string>
     <string name="notif_test_title">Notification de test</string>
     <string name="notif_test_text">Les notifications de FreeDrop fonctionnent.</string>
@@ -48,6 +53,10 @@
     <string name="history_title">Historique</string>
     <string name="history_empty">Rien pour l\'instant.\nLes jeux récupérés, ignorés ou terminés apparaîtront ici.</string>
     <string name="history_claimed">Récupérés</string>
+    <string name="history_saved">Économisé : %s</string>
+    <string name="history_saved_approx">Économisé : ~%s</string>
+    <string name="history_saved_dollars_note">Les prix en dollars sont comptés au même montant en euros.</string>
+    <string name="history_saved_sum_separator">" + "</string>
     <string name="history_dismissed">Ignorés</string>
     <string name="history_ended">Terminés sans être récupérés</string>
     <string name="history_until">jusqu\'au %s</string>
@@ -59,6 +68,31 @@
     <string name="settings_title">Réglages</string>
     <string name="settings_stores">Boutiques suivies</string>
     <string name="settings_stores_help">Les jeux des boutiques décochées ne sont ni affichés ni notifiés. Ceux que vous avez récupérés restent dans l\'historique.</string>
+    <string name="settings_small_stores">Petites boutiques</string>
+    <string name="settings_small_stores_help">Jeux offerts sur itch.io, IndieGala et d\'autres sites, souvent sans DRM (badge « DRM-Free »). Comme pour Epic ou Steam, « Récupérer » ouvre la page dans Chrome : connectez-vous-y une fois au compte de la boutique.</string>
+    <string name="store_signup">Créer un compte %s</string>
+    <string name="settings_kinds">Types de contenus</string>
+    <string name="kind_game">Jeux PC</string>
+    <string name="kind_dlc">DLC et objets</string>
+    <string name="kind_dlc_help">Extensions, packs et objets de jeux (souvent des jeux free-to-play) : nombreux.</string>
+    <string name="settings_kinds_help">Cocher un type n\'annonce pas ses offres déjà en cours : elles s\'affichent seulement sur l\'accueil.</string>
+    <string name="settings_sources">Sources</string>
+    <string name="source_never">aucune réponse pour l\'instant</string>
+    <string name="source_ok">dernière réponse %s</string>
+    <string name="source_failed">en panne (%1$s) ; dernière réponse : %2$s</string>
+    <string name="source_disabled">désactivée : aucune clé d\'API</string>
+    <string name="itad_key_label">Clé d\'API IsThereAnyDeal</string>
+    <string name="itad_key_save">Enregistrer</string>
+    <string name="itad_key_clear">Effacer</string>
+    <string name="itad_key_saved">Clé enregistrée : elle servira dès la prochaine vérification</string>
+    <string name="itad_key_cleared">Clé effacée</string>
+    <string name="itad_key_from_settings">Clé saisie ici (prioritaire sur celle du build)</string>
+    <string name="itad_key_from_build">Clé fournie par le build</string>
+    <string name="itad_key_none">Aucune clé : la source est désactivée, les autres fonctionnent normalement.</string>
+    <string name="itad_key_help">Clé gratuite, pour un usage personnel : isthereanydeal.com → votre compte → Apps. Ne la partagez pas.</string>
+    <string name="itad_credit">Données IsThereAnyDeal</string>
+    <string name="settings_prime_reminder_text">Rappel mensuel : voir les jeux Prime Gaming</string>
+    <string name="settings_prime_reminder_help">Prime Gaming n\'a pas de liste publique : FreeDrop ne peut que vous rappeler d\'aller voir, une fois par mois.</string>
     <string name="settings_frequency">Vérification en arrière-plan</string>
     <string name="settings_frequency_hours">Toutes les %d h</string>
     <string name="settings_frequency_help">Android peut retarder une vérification (batterie faible, pas de réseau). L\'appli vérifie aussi à l\'ouverture (au plus toutes les 5 min ; tirez l\'accueil vers le bas pour forcer).</string>
@@ -71,16 +105,39 @@
     <string name="check_partial">Vérification terminée, source indisponible — %s</string>
     <string name="check_failed">Vérification impossible, réessayez plus tard</string>
 
+    <!-- Mise à jour de l'appli -->
+    <string name="settings_app">Application</string>
+    <string name="settings_version">Version installée : %s</string>
+    <string name="update_check">Rechercher une mise à jour</string>
+    <string name="update_checking">Recherche…</string>
+    <string name="update_help">FreeDrop recherche aussi une nouvelle version une fois par jour, en arrière-plan, et vous prévient par une notification.</string>
+    <string name="update_disabled_dev">Version de développement : pas de mise à jour automatique.</string>
+    <string name="update_up_to_date">FreeDrop est à jour (%s)</string>
+    <string name="update_check_failed">Recherche impossible, réessayez plus tard</string>
+    <string name="update_available">FreeDrop %s est disponible</string>
+    <string name="update_install_help">Installer télécharge la nouvelle version puis ouvre l\'installeur d\'Android. Vos jeux et réglages sont conservés.</string>
+    <string name="update_install">Installer</string>
+    <string name="update_downloading">Téléchargement…</string>
+    <string name="update_download_failed">Téléchargement impossible, réessayez plus tard</string>
+    <string name="update_allow_install">Autorisez FreeDrop à installer des applis, puis revenez et touchez à nouveau « Installer »</string>
+    <string name="update_invalid">Le fichier téléchargé n\'est pas la version annoncée : installation annulée</string>
+    <string name="update_incompatible">Cette version ne peut pas remplacer l\'appli installée, signée avec une autre clé (APK construit en local). Désinstallez FreeDrop, puis installez l\'APK de la dernière Release depuis GitHub : vos jeux et réglages seront perdus.</string>
+    <string name="channel_updates">Mises à jour de FreeDrop</string>
+    <string name="notif_update_text">Touchez pour l\'installer depuis les Réglages.</string>
+
     <!-- Assistant de premier lancement -->
     <string name="onboarding_step">Étape %1$d sur %2$d</string>
     <string name="onboarding_next">Suivant</string>
     <string name="onboarding_finish">Commencer</string>
     <string name="onboarding_notif_title">Être prévenu des jeux gratuits</string>
-    <string name="onboarding_notif_text">FreeDrop vérifie plusieurs fois par jour les jeux PC offerts (Epic, GOG, Steam, Amazon Prime, Ubisoft) et vous envoie une notification pour chaque nouveau jeu.</string>
+    <string name="onboarding_notif_text">FreeDrop vérifie plusieurs fois par jour les jeux offerts (Epic, Steam, GOG, Amazon Prime, Ubisoft, et en option itch.io, IndieGala, DLC) et vous envoie une notification pour chaque nouveau jeu.</string>
     <string name="onboarding_background_title">Empêcher le téléphone de couper FreeDrop</string>
     <string name="onboarding_background_text">Les téléphones Xiaomi arrêtent les applis en arrière-plan pour économiser la batterie. Sans ces réglages, les vérifications n\'ont pas lieu et aucune notification n\'arrive.</string>
     <string name="onboarding_accounts_title">Se connecter une fois dans Chrome</string>
-    <string name="onboarding_accounts_text">Le bouton « Récupérer » ouvre la page du jeu dans Chrome. Connectez-vous une fois dans Chrome à Epic Games, GOG, Steam, Amazon (Prime Gaming) et Ubisoft : récupérer un jeu ne prendra ensuite que quelques secondes.\n\nFreeDrop ne voit jamais vos comptes ni vos mots de passe.</string>
+    <string name="onboarding_accounts_text">Le bouton « Récupérer » ouvre la page du jeu dans Chrome. Connectez-vous une fois dans Chrome aux boutiques que vous suivez (Epic Games, GOG, Steam, Amazon Prime Gaming, Ubisoft…) : récupérer un jeu ne prendra ensuite que quelques secondes.\n\nFreeDrop ne voit jamais vos comptes ni vos mots de passe.</string>
+    <string name="onboarding_accounts_small">Pas encore de compte sur une petite boutique ?</string>
+    <string name="onboarding_stores_title">Quelles boutiques suivez-vous ?</string>
+    <string name="onboarding_stores_text">FreeDrop ne vous montre et ne vous notifie que les jeux des boutiques cochées. Vous pourrez changer d\'avis dans les Réglages.</string>
     <string name="onboarding_later">Ces réglages restent accessibles dans le menu ⋮ en haut à droite → « Réglages » → « Fiabilité des notifications ».</string>
 
     <!-- Fiabilité des notifications -->
@@ -111,4 +168,44 @@
     <string name="open_app_settings">Ouvrir les paramètres de l\'appli</string>
     <string name="step_lock_title">3. Facultatif : verrouiller l\'appli</string>
     <string name="step_lock_text">Dans les applis récentes, appuyez longuement sur FreeDrop et touchez le cadenas : MIUI ne la fermera plus en libérant la mémoire.</string>
+
+    <!-- Journal des vérifications (V4) -->
+    <string name="journal_title">Journal des vérifications</string>
+    <string name="journal_open">Voir le journal des vérifications</string>
+    <string name="journal_empty">Aucune vérification enregistrée pour l\'instant.</string>
+    <string name="journal_help">Les %d dernières vérifications, de la plus récente à la plus ancienne. Si aucune ligne « En arrière-plan » n\'apparaît pendant la nuit, le téléphone bloque les vérifications : refaites les réglages de l\'écran Fiabilité.</string>
+    <string name="journal_origin_open">Ouverture de l\'appli</string>
+    <string name="journal_origin_pull">Actualisation (tirer vers le bas)</string>
+    <string name="journal_origin_background">En arrière-plan</string>
+    <string name="journal_origin_button">Bouton « Vérifier maintenant »</string>
+    <string name="journal_no_new_games">Aucun nouveau jeu</string>
+    <plurals name="journal_new_games">
+        <item quantity="one">%d nouveau jeu</item>
+        <item quantity="many">%d nouveaux jeux</item>
+        <item quantity="other">%d nouveaux jeux</item>
+    </plurals>
+    <string name="journal_all_failed">Échec : aucune source n\'a répondu</string>
+    <string name="journal_errors">En panne : %s</string>
+
+    <!-- Plus de jeux et de sources (V6) -->
+    <string name="badge_drm_free">DRM-Free</string>
+    <string name="kind_badge_dlc">DLC</string>
+    <string name="bar_other">Autres</string>
+    <string name="bar_stores_title">Boutons de la barre</string>
+    <string name="bar_stores_help">Choisissez jusqu\'à %d boutiques : toucher leur bouton n\'affiche que leurs jeux.</string>
+    <string name="filter_empty">Aucun jeu gratuit sur %s en ce moment.</string>
+    <string name="notif_prime_title">Jeux Prime Gaming du mois</string>
+    <string name="notif_prime_text">Touchez pour voir les jeux offerts aux abonnés Prime.</string>
+
+    <!-- Widget d'écran d'accueil (V7) -->
+    <string name="widget_label">Jeux gratuits en cours</string>
+    <string name="widget_description">Les jeux gratuits pas encore ajoutés et le temps qu\'il leur reste. Toucher un jeu ouvre sa page pour l\'ajouter.</string>
+    <string name="widget_loading">Chargement…</string>
+    <string name="widget_empty">Aucun jeu gratuit en ce moment.</string>
+    <string name="widget_game_details">%1$s · %2$s</string>
+    <plurals name="widget_count">
+        <item quantity="one">%d jeu</item>
+        <item quantity="many">%d jeux</item>
+        <item quantity="other">%d jeux</item>
+    </plurals>
 </resources>

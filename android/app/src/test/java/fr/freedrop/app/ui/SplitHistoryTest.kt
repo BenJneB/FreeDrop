@@ -4,6 +4,7 @@ import fr.freedrop.app.data.db.GameEntity
 import fr.freedrop.app.data.source.Source
 import fr.freedrop.app.data.source.Store
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
@@ -20,12 +21,49 @@ class SplitHistoryTest {
         claimed: Boolean = false,
         dismissed: Boolean = false,
         lastSeenAt: String = "2026-12-03T10:00:00Z",
+        worthCents: Long? = null,
+        currency: String? = null,
     ) = GameEntity(
         id = id, title = id, source = Source.GAMERPOWER, store = Store.STEAM, url = "https://example.com", imageUrl = null,
         startsAt = startsAt?.let(Instant::parse), endsAt = endsAt?.let(Instant::parse),
         firstSeenAt = now, lastSeenAt = Instant.parse(lastSeenAt), available = available,
-        claimed = claimed, dismissed = dismissed,
+        claimed = claimed, dismissed = dismissed, worthCents = worthCents, currency = currency,
     )
+
+    @Test
+    fun `total economise en euros, dollars comptes un pour un, autre devise a part, recuperes seulement`() {
+        val history = splitHistory(
+            listOf(
+                entity("a", claimed = true, worthCents = 1999, currency = "USD"),
+                entity("b", claimed = true, worthCents = 1999, currency = "EUR"),
+                entity("c", claimed = true, worthCents = 6496, currency = "EUR", available = false),
+                entity("d", claimed = true, worthCents = 1298, currency = "USD"),
+                entity("e", claimed = true, worthCents = 500, currency = "GBP"),
+                entity("sans-valeur", claimed = true),
+                entity("non-recupere", worthCents = 9999, currency = "EUR"),
+                entity("ignore", dismissed = true, worthCents = 9999, currency = "EUR"),
+            ),
+            now,
+        )
+        assertEquals(listOf("EUR" to 11792L, "GBP" to 500L), history.saved.totals.toList())
+        assertTrue(history.saved.approximate)
+    }
+
+    @Test
+    fun `total sans dollars exact`() {
+        val saved = savings(listOf(entity("a", claimed = true, worthCents = 1999, currency = "EUR")))
+        assertEquals(mapOf("EUR" to 1999L), saved.totals)
+        assertFalse(saved.approximate)
+    }
+
+    @Test
+    fun `montants formates selon la devise`() {
+        // Les espaces des formats français varient selon la version de Java / Android (insécable ou fine).
+        fun plain(text: String) = text.replace('\u00A0', ' ').replace('\u202F', ' ')
+        assertEquals("84,95 €", plain(formatMoney(8495, "EUR")))
+        assertEquals("1 234,50 €", plain(formatMoney(123450, "EUR")))
+        assertEquals("5,00 XYZ", plain(formatMoney(500, "XYZ")))
+    }
 
     @Test
     fun `recuperes, ignores et termines, du plus recent au plus ancien`() {

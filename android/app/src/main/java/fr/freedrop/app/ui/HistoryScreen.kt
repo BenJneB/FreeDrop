@@ -44,6 +44,9 @@ fun HistoryScreen(onBack: () -> Unit, viewModel: HistoryViewModel = viewModel(fa
             return@Scaffold
         }
         LazyColumn(modifier = Modifier.fillMaxSize().padding(padding)) {
+            if (current.saved.totals.isNotEmpty()) {
+                item(key = "saved") { SavedTotal(current.saved) }
+            }
             section(R.string.history_claimed, current.claimed, current.now) { game ->
                 TextButton(onClick = { viewModel.unclaim(game) }) { Text(stringResource(R.string.undo)) }
             }
@@ -71,6 +74,17 @@ private fun LazyListScope.section(
     items(games, key = { "$title-${it.id}" }) { game -> HistoryRow(game, now, action) }
 }
 
+/** « Économisé : ~26,18 € » : prix habituels des jeux récupérés, avec une note si des dollars y sont comptés. */
+@Composable
+private fun SavedTotal(saved: Savings) {
+    val separator = stringResource(R.string.history_saved_sum_separator)
+    val total = saved.totals.entries.joinToString(separator) { (currency, cents) -> formatMoney(cents, currency) }
+    Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
+        SectionTitle(stringResource(if (saved.approximate) R.string.history_saved_approx else R.string.history_saved, total))
+        if (saved.approximate) HelpText(stringResource(R.string.history_saved_dollars_note))
+    }
+}
+
 @Composable
 private fun HistoryRow(game: GameEntity, now: Instant, action: (@Composable (GameEntity) -> Unit)?) {
     ListItem(
@@ -78,6 +92,7 @@ private fun HistoryRow(game: GameEntity, now: Instant, action: (@Composable (Gam
         supportingContent = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 4.dp)) {
                 StoreBadge(game.store)
+                if (game.claimed) game.worth?.let { WorthText(it) }
                 Text(endText(game, now), style = MaterialTheme.typography.bodySmall)
             }
         },

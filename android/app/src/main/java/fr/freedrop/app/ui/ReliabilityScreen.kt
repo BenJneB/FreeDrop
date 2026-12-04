@@ -26,10 +26,10 @@ import java.time.Instant
 
 /**
  * Écran « Fiabilité des notifications » : dernières vérifications réussies (pour voir si l'arrière-plan tourne),
- * état des notifications, et réglages Xiaomi pour que MIUI ne tue pas les vérifications.
+ * lien vers le journal, état des notifications, et réglages Xiaomi pour que MIUI ne tue pas les vérifications.
  */
 @Composable
-fun ReliabilityScreen(onBack: () -> Unit) {
+fun ReliabilityScreen(onBack: () -> Unit, onOpenJournal: () -> Unit) {
     val settings = LocalContext.current.appContainer.settings
     val times by settings.checkTimes.collectAsStateWithLifecycle(CheckTimes())
     val prefs by settings.prefs.collectAsStateWithLifecycle(UserPrefs())
@@ -38,7 +38,10 @@ fun ReliabilityScreen(onBack: () -> Unit) {
             modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
-            Section(stringResource(R.string.reliability_last_check)) { LastChecks(times, prefs.checkIntervalHours) }
+            Section(stringResource(R.string.reliability_last_check)) {
+                LastChecks(times, prefs.checkIntervalHours)
+                OutlinedButton(onClick = onOpenJournal) { Text(stringResource(R.string.journal_open)) }
+            }
             Section(stringResource(R.string.reliability_notifications)) { NotificationPermissionStep() }
             Section(stringResource(R.string.reliability_background)) { BackgroundSteps() }
         }

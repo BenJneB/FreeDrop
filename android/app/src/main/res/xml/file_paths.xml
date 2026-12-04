@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Seul le dossier des APK de mise à jour est partagé (voir ApkInstaller). -->
+<paths>
+    <cache-path name="updates" path="updates/" />
+</paths>
