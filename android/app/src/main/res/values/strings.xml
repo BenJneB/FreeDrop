@@ -23,8 +23,37 @@
     <string name="notif_test_title">Notification de test</string>
     <string name="notif_test_text">Les notifications de FreeDrop fonctionnent.</string>
     <string name="notifications_blocked">Notifications désactivées : autorisez-les dans les réglages d\'Android</string>
-    <string name="menu_reliability">Fiabilité des notifications</string>
     <string name="back">Retour</string>
+    <string name="channel_reminders">Rappels avant la fin d\'un jeu</string>
+    <string name="notif_reminder_title">Dernier jour : %s</string>
+    <string name="notif_reminder_text">Gratuit sur %1$s jusqu\'au %2$s</string>
+
+    <!-- Historique -->
+    <string name="history_title">Historique</string>
+    <string name="history_empty">Rien pour l\'instant.\nLes jeux récupérés, ignorés ou terminés apparaîtront ici.</string>
+    <string name="history_claimed">Récupérés</string>
+    <string name="history_dismissed">Ignorés</string>
+    <string name="history_ended">Terminés sans être récupérés</string>
+    <string name="history_until">jusqu\'au %s</string>
+    <string name="history_ended_at">terminé le %s</string>
+    <string name="history_last_seen">vu pour la dernière fois le %s</string>
+    <string name="action_restore">Rétablir</string>
+
+    <!-- Réglages -->
+    <string name="settings_title">Réglages</string>
+    <string name="settings_stores">Boutiques suivies</string>
+    <string name="settings_stores_help">Les jeux des boutiques décochées ne sont ni affichés ni notifiés.</string>
+    <string name="settings_frequency">Vérification en arrière-plan</string>
+    <string name="settings_frequency_hours">Toutes les %d h</string>
+    <string name="settings_frequency_help">Android peut retarder une vérification (batterie faible, pas de réseau). L\'appli vérifie aussi à chaque ouverture.</string>
+    <string name="settings_reminder">Rappel</string>
+    <string name="settings_reminder_text">Prévenir 24 h avant la fin d\'un jeu pas encore récupéré</string>
+    <string name="settings_tools">Outils</string>
+    <string name="check_now">Vérifier maintenant</string>
+    <string name="check_running">Vérification…</string>
+    <string name="check_done">Vérification terminée</string>
+    <string name="check_partial">Vérification terminée, source indisponible — %s</string>
+    <string name="check_failed">Vérification impossible, réessayez plus tard</string>
 
     <!-- Assistant de premier lancement -->
     <string name="onboarding_step">Étape %1$d sur %2$d</string>
@@ -36,7 +65,7 @@
     <string name="onboarding_background_text">Les téléphones Xiaomi arrêtent les applis en arrière-plan pour économiser la batterie. Sans ces réglages, les vérifications n\'ont pas lieu et aucune notification n\'arrive.</string>
     <string name="onboarding_accounts_title">Se connecter une fois dans Chrome</string>
     <string name="onboarding_accounts_text">Le bouton « Récupérer » ouvre la page du jeu dans Chrome. Connectez-vous une fois dans Chrome à Epic Games, GOG, Steam, Amazon (Prime Gaming) et Ubisoft : récupérer un jeu ne prendra ensuite que quelques secondes.\n\nFreeDrop ne voit jamais vos comptes ni vos mots de passe.</string>
-    <string name="onboarding_later">Ces réglages restent accessibles dans le menu ⋮ en haut à droite → « Fiabilité des notifications ».</string>
+    <string name="onboarding_later">Ces réglages restent accessibles dans le menu ⋮ en haut à droite → « Réglages » → « Fiabilité des notifications ».</string>
 
     <!-- Fiabilité des notifications -->
     <string name="reliability_title">Fiabilité des notifications</string>
@@ -47,7 +76,7 @@
     <string name="last_check_background">Dont en arrière-plan : %s</string>
     <string name="last_check_never">jamais</string>
     <string name="last_check_at">%1$s (%2$s)</string>
-    <string name="last_check_help">L\'appli vérifie à chaque ouverture, et en arrière-plan environ toutes les 6 h (la première fois 6 h après l\'installation). Si la dernière vérification en arrière-plan date de plus d\'une journée, le téléphone la bloque sans doute : refaites les réglages ci-dessous.</string>
+    <string name="last_check_help">L\'appli vérifie à chaque ouverture, et en arrière-plan environ toutes les %d h (fréquence réglable dans les Réglages ; la première fois une période après l\'installation). Si la dernière vérification en arrière-plan date de plus d\'une journée, le téléphone la bloque sans doute : refaites les réglages ci-dessous.</string>
     <string name="ago_now">à l\'instant</string>
     <string name="ago_minutes">il y a %d min</string>
     <string name="ago_hours">il y a %d h</string>

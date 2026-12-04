@@ -14,6 +14,10 @@ abstract class GameDao {
     @Query("SELECT * FROM games WHERE available = 1 AND claimed = 0 AND dismissed = 0")
     abstract fun observeVisible(): Flow<List<GameEntity>>
 
+    /** Tous les jeux gardés en base (écran Historique). */
+    @Query("SELECT * FROM games")
+    abstract fun observeAll(): Flow<List<GameEntity>>
+
     @Query("SELECT * FROM games")
     abstract suspend fun getAll(): List<GameEntity>
 
@@ -21,8 +25,19 @@ abstract class GameDao {
     @Query("SELECT * FROM games WHERE available = 1 AND notified = 0 AND claimed = 0 AND dismissed = 0")
     abstract suspend fun getNotNotified(): List<GameEntity>
 
-    @Query("UPDATE games SET notified = 1 WHERE id IN (:ids)")
-    abstract suspend fun markNotified(ids: List<String>)
+    /** Marque notifiés ; ceux qui finissent avant [remindCutoff] sont aussi marqués rappelés (annoncés à temps). */
+    @Query(
+        "UPDATE games SET notified = 1, reminded = (reminded OR (endsAt IS NOT NULL AND endsAt <= :remindCutoff)) " +
+            "WHERE id IN (:ids)",
+    )
+    abstract suspend fun markNotified(ids: List<String>, remindCutoff: Instant)
+
+    /** Jeux encore proposés, ni récupérés ni ignorés, avec une date de fin et sans rappel envoyé (filtrés ensuite). */
+    @Query("SELECT * FROM games WHERE available = 1 AND reminded = 0 AND claimed = 0 AND dismissed = 0 AND endsAt IS NOT NULL")
+    abstract suspend fun getNotReminded(): List<GameEntity>
+
+    @Query("UPDATE games SET reminded = 1 WHERE id IN (:ids)")
+    abstract suspend fun markReminded(ids: List<String>)
 
     @Upsert
     abstract suspend fun upsertAll(games: List<GameEntity>)

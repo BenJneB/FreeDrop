@@ -2,13 +2,18 @@ package fr.freedrop.app.work
 
 import fr.freedrop.app.data.AppSettings
 import fr.freedrop.app.data.GameRepository
+import fr.freedrop.app.data.db.GameEntity
 import fr.freedrop.app.data.source.Source
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.time.Instant
 
 /**
- * Une vérification complète, la même pour l'appli et l'arrière-plan : sources → base → notifications.
+ * Une vérification complète, la même pour l'appli et l'arrière-plan : sources → base → notifications
+ * (nouveaux jeux, puis rappels avant la fin), pour les boutiques suivies seulement.
  * Une vérification où au moins une source a répondu est notée dans [settings] (écran « Fiabilité »).
  * Le verrou évite qu'une vérification de l'appli et une du Worker, simultanées, notifient deux fois le même jeu.
  */
@@ -22,21 +27,57 @@ class GameChecker(
 
     /** Renvoie les erreurs des sources en panne (vide si tout va bien). [background] : lancée par le Worker. */
     suspend fun check(background: Boolean = false): Map<Source, String> = mutex.withLock {
+        // Toute première vérification : les jeux du moment s'affichent dans l'appli, inutile de les notifier.
+        val firstCheck = settings.checkTimes.first().any == null
         val errors = repository.refresh()
         if (errors.size < Source.entries.size) settings.recordCheck(Instant.now(), background)
-        notifyPendingLocked()
+        notifyPendingLocked(silent = firstCheck)
         errors
     }
 
     /** Notifie les jeux en cours pas encore notifiés, sans interroger les sources (ex. permission tout juste accordée). */
-    suspend fun notifyPending() = mutex.withLock { notifyPendingLocked() }
+    suspend fun notifyPending() = mutex.withLock { notifyPendingLocked(silent = false) }
 
-    private suspend fun notifyPendingLocked() {
-        // Sans permission, on ne marque rien : les jeux seront notifiés quand elle sera accordée.
-        if (!notifier.canNotify()) return
-        val games = repository.gamesToNotify()
+    /**
+     * Annonce les jeux pas encore notifiés, puis les rappels. Les jeux des boutiques non suivies (ou tous si [silent])
+     * sont marqués notifiés sans notification : recocher une boutique n'annonce pas d'un coup ses vieilles offres.
+     * Sans permission ou canal coupé, les jeux à annoncer ne sont pas marqués : ils le seront une fois réactivés.
+     * Un jeu annoncé qui se termine bientôt est marqué rappelé en même temps (voir [GameRepository.markNotified]).
+     */
+    private suspend fun notifyPendingLocked(silent: Boolean) {
+        val prefs = settings.prefs.first()
+        val (toAnnounce, skipped) = repository.gamesToNotify().partition { !silent && prefs.follows(it.store) }
+        if (skipped.isNotEmpty()) repository.markNotified(skipped.map { it.id })
+        if (toAnnounce.isNotEmpty() && notifier.canNotify(Notifier.CHANNEL_NEW_GAMES)) {
+            show(toAnnounce, reminder = false) { repository.markNotified(it) }
+        }
+        if (prefs.remindersEnabled && notifier.canNotify(Notifier.CHANNEL_REMINDERS)) {
+            show(repository.gamesToRemind(), reminder = true) { repository.markReminded(it) }
+        }
+    }
+
+    /**
+     * Charge les images (annulable : rien n'est encore affiché), puis affiche et marque sans pouvoir être annulé
+     * entre les deux. Seuls les jeux réellement affichés sont marqués, même si l'affichage échoue à mi-chemin :
+     * un jeu n'est donc jamais notifié deux fois, ni marqué sans avoir été montré.
+     */
+    private suspend fun show(games: List<GameEntity>, reminder: Boolean, mark: suspend (List<String>) -> Unit) {
         if (games.isEmpty()) return
-        notifier.notifyGames(games)
-        repository.markNotified(games.map { it.id })
+        val prepared = notifier.prepare(games)
+        val grouped = !reminder && games.size > Notifier.GROUP_THRESHOLD
+        val shown = mutableListOf<String>()
+        withContext(NonCancellable) {
+            try {
+                for (item in prepared) {
+                    notifier.show(item, reminder, grouped)
+                    shown += item.game.id
+                }
+                if (grouped) notifier.showSummary(games)
+                // Un rappel sort sa notification du groupe : le résumé peut se retrouver seul.
+                if (reminder) notifier.cancelOrphanSummary()
+            } finally {
+                if (shown.isNotEmpty()) mark(shown)
+            }
+        }
     }
 }

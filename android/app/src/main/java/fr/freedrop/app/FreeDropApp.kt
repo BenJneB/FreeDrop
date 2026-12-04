@@ -16,15 +16,23 @@ import fr.freedrop.app.data.settingsDataStore
 import fr.freedrop.app.work.CheckWorker
 import fr.freedrop.app.work.GameChecker
 import fr.freedrop.app.work.Notifier
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 /** Application : porte le petit conteneur de dépendances, créé une seule fois par processus. */
 class FreeDropApp : Application(), SingletonImageLoader.Factory {
     val container by lazy { AppContainer(this) }
+    /** Tâches de l'appli qui ne dépendent d'aucun écran. */
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     override fun onCreate() {
         super.onCreate()
-        Notifier(this).createChannel()
-        CheckWorker.schedule(this)
+        container.notifier.createChannels()
+        // La fréquence est un réglage : il faut le lire (DataStore) avant de planifier, hors du thread principal.
+        appScope.launch { CheckWorker.schedule(this@FreeDropApp, container.settings.prefs.first().checkIntervalHours) }
     }
 
     /** Coil télécharge les images avec le même client HTTP que les sources. */
@@ -38,8 +46,8 @@ class AppContainer(context: Context) {
     private val database = AppDatabase.create(context)
     /** Construit au premier téléchargement (hors du thread principal), pas au démarrage. */
     val httpClient by lazy { newHttpClient() }
-    val repository = GameRepository(database.gameDao(), GameSources(OkHttpGet { httpClient }))
     val settings = AppSettings(context.settingsDataStore)
+    val repository = GameRepository(database.gameDao(), GameSources(OkHttpGet { httpClient }), settings.prefs)
     val notifier = Notifier(context)
     val checker = GameChecker(repository, notifier, settings)
 }

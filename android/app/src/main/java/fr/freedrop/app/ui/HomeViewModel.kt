@@ -8,6 +8,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import fr.freedrop.app.data.GameRepository
 import fr.freedrop.app.data.db.GameEntity
+import fr.freedrop.app.data.source.describeErrors
 import fr.freedrop.app.data.db.isExpired
 import fr.freedrop.app.data.db.isUpcoming
 import fr.freedrop.app.appContainer
@@ -62,9 +63,10 @@ class HomeViewModel(
         }
     }
 
-    val state: StateFlow<HomeState> = combine(repository.visibleGames, refreshing, ticks) { games, isRefreshing, _ ->
-        splitGames(games, Instant.now()).copy(refreshing = isRefreshing, loaded = true)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeState())
+    val state: StateFlow<HomeState> =
+        combine(repository.visibleGames, refreshing, ticks) { games, isRefreshing, _ ->
+            splitGames(games, Instant.now()).copy(refreshing = isRefreshing, loaded = true)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeState())
 
     init {
         refresh() // une vérification à chaque ouverture de l'appli
@@ -77,8 +79,7 @@ class HomeViewModel(
             try {
                 val errors = checker.check()
                 if (errors.isNotEmpty()) {
-                    val detail = errors.entries.joinToString(" ; ") { (source, message) -> "${source.label} : $message" }
-                    messageChannel.send(HomeMessage("Source indisponible — $detail"))
+                    messageChannel.send(HomeMessage("Source indisponible — ${describeErrors(errors)}"))
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -91,27 +92,15 @@ class HomeViewModel(
         }
     }
 
-    /** Permission de notifier tout juste accordée : notifie les jeux en cours qui ne l'ont pas encore été. */
-    fun onNotificationsAllowed() = viewModelScope.launch {
-        try {
-            checker.notifyPending()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.w(TAG, "Échec des notifications en attente", e)
-        }
-    }
-
-    /** Envoie la notification de test ; faux si les notifications sont bloquées. */
-    fun sendTestNotification(): Boolean = notifier.notifyTest()
-
     fun markClaimed(game: GameEntity) = viewModelScope.launch {
         repository.setClaimed(game.id, true)
+        notifier.cancel(game.id) // sa notification (ou son rappel) n'a plus lieu d'être
         messageChannel.send(HomeMessage("« ${game.title} » marqué comme récupéré") { setClaimed(game.id, false) })
     }
 
     fun dismiss(game: GameEntity) = viewModelScope.launch {
         repository.setDismissed(game.id, true)
+        notifier.cancel(game.id)
         messageChannel.send(HomeMessage("« ${game.title} » ignoré") { setDismissed(game.id, false) })
     }
 
