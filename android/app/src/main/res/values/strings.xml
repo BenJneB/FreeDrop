@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<!-- tools:ignore="PluralsCandidate" : nombres toujours supérieurs à 1 (résumé dès 4 jeux, étapes, 50 lignes, 3 boutons). -->
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">FreeDrop</string>
     <string name="home_empty">Aucun jeu gratuit en cours.\nTirez vers le bas pour vérifier à nouveau.</string>
     <string name="home_loading">Recherche des jeux gratuits…</string>
@@ -24,7 +25,7 @@
     <string name="worth_was">Prix habituel %s, gratuit</string>
     <string name="description_more">Lire la suite</string>
     <string name="description_less">Réduire</string>
-    <string name="notif_summary_title">%d nouveaux jeux gratuits</string>
+    <string name="notif_summary_title" tools:ignore="PluralsCandidate">%d nouveaux jeux gratuits</string>
     <string name="notif_test_title">Notification de test</string>
     <string name="notif_test_text">Les notifications de FreeDrop fonctionnent.</string>
     <string name="notifications_blocked">Notifications désactivées : autorisez-les dans les réglages d\'Android</string>
@@ -126,7 +127,7 @@
     <string name="notif_update_text">Touchez pour l\'installer depuis les Réglages.</string>
 
     <!-- Assistant de premier lancement -->
-    <string name="onboarding_step">Étape %1$d sur %2$d</string>
+    <string name="onboarding_step" tools:ignore="PluralsCandidate">Étape %1$d sur %2$d</string>
     <string name="onboarding_next">Suivant</string>
     <string name="onboarding_finish">Commencer</string>
     <string name="onboarding_notif_title">Être prévenu des jeux gratuits</string>
@@ -173,7 +174,7 @@
     <string name="journal_title">Journal des vérifications</string>
     <string name="journal_open">Voir le journal des vérifications</string>
     <string name="journal_empty">Aucune vérification enregistrée pour l\'instant.</string>
-    <string name="journal_help">Les %d dernières vérifications, de la plus récente à la plus ancienne. Si aucune ligne « En arrière-plan » n\'apparaît pendant la nuit, le téléphone bloque les vérifications : refaites les réglages de l\'écran Fiabilité.</string>
+    <string name="journal_help" tools:ignore="PluralsCandidate">Les %d dernières vérifications, de la plus récente à la plus ancienne. Si aucune ligne « En arrière-plan » n\'apparaît pendant la nuit, le téléphone bloque les vérifications : refaites les réglages de l\'écran Fiabilité.</string>
     <string name="journal_origin_open">Ouverture de l\'appli</string>
     <string name="journal_origin_pull">Actualisation (tirer vers le bas)</string>
     <string name="journal_origin_background">En arrière-plan</string>
@@ -192,7 +193,7 @@
     <string name="kind_badge_dlc">DLC</string>
     <string name="bar_other">Autres</string>
     <string name="bar_stores_title">Boutons de la barre</string>
-    <string name="bar_stores_help">Choisissez jusqu\'à %d boutiques : toucher leur bouton n\'affiche que leurs jeux.</string>
+    <string name="bar_stores_help" tools:ignore="PluralsCandidate">Choisissez jusqu\'à %d boutiques : toucher leur bouton n\'affiche que leurs jeux.</string>
     <string name="filter_empty">Aucun jeu gratuit sur %s en ce moment.</string>
     <string name="notif_prime_title">Jeux Prime Gaming du mois</string>
     <string name="notif_prime_text">Touchez pour voir les jeux offerts aux abonnés Prime.</string>

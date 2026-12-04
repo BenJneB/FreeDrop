@@ -257,6 +257,11 @@ Un commit par jalon (fait par l'utilisateur).
   Accessibilité : polices toutes en `sp` (widget compris), images décoratives (`contentDescription = null`, titre lu
   juste après), prix barré déjà lu « Prix habituel … » ; ajoutés : titres (`heading`) des sections, des cartes et de
   l'assistant pour la navigation par titres de TalkBack, barre de filtres défilable si la police est grande.
+  **CI (demandé le 2026-12-04)** : jobs séparés « Tests unitaires » et « Android Lint » en parallèle, « APK et
+  Release » seulement s'ils passent (`needs`) ; rapport HTML joint en cas d'échec ; Lint strict (`warningsAsErrors`,
+  exceptions dans `app/lint.xml`, versions de dépendances laissées à Dependabot) ; avertissements Kotlin = erreurs
+  quand `CI=true`. ktlint essayé puis écarté pour l'instant : ~600 écarts avec le style du projet, `ktlintFormat`
+  donne des coupures médiocres (à trancher : reformater tout le code ou s'en passer).
   **Reste** : captures d'écran ; test avec une grande taille de police (réglage système : à faire par l'utilisateur).
 
 ## 6. Consignes de travail pour Claude Code

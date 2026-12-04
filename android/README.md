@@ -49,8 +49,16 @@ Dans le dépôt : **Settings › Secrets and variables › Actions › New repos
 
 ## 3. Construire l'APK
 
-Le workflow se lance tout seul sur chaque **pull request** qui modifie le dossier `android/` : il lance les tests
-et dépose l'APK dans les **artefacts** du passage (fichier zip, visible une fois connecté à GitHub).
+Le workflow se lance tout seul sur chaque **pull request** qui modifie le dossier `android/`. Deux contrôles
+tournent en parallèle, dans des jobs séparés :
+- **Tests unitaires** (`./gradlew testDebugUnitTest`) ; en CI, un avertissement du compilateur Kotlin fait aussi
+  échouer ;
+- **Android Lint** (`./gradlew lintDebug`), en mode strict : le moindre avertissement fait échouer (exceptions
+  dans `app/lint.xml` ; les versions des dépendances sont laissées à Dependabot).
+
+En cas d'échec, le rapport HTML est joint au passage (`rapport-tests` ou `rapport-lint`). Si les deux passent, le
+job **APK et Release** dépose l'APK dans les **artefacts** du passage (fichier zip, visible une fois connecté à
+GitHub).
 
 Chaque **fusion sur `main`** qui modifie `android/` publie une Release `android-v0.2.N` contenant
 `freedrop-0.2.N.apk`, marquée « dernière version ». Son texte donne le `versionCode` (lu par la mise à jour

@@ -237,7 +237,7 @@ class MoreSourcesTest {
         }
 
     @Test
-    fun `itch io - page avec un prix ecartee, promotion a 100 % ou prix libre gardee`() {
+    fun `itch io - page avec un prix ecartee, promotion totale ou prix libre gardee`() {
         assertEquals(true, itchPageIsFree("""<div class="sale_rate">100%</span> Off"""))
         assertEquals(true, itchPageIsFree("""<div class="buy_message"><span class="sub">Name your own price</span>"""))
         assertEquals(false, itchPageIsFree("""<div class="buy_message"><span itemprop="price" class="dollars">$3.00 USD"""))
