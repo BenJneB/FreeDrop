@@ -283,7 +283,7 @@ class MoreSourcesTest {
         assertTrue(Source.ITAD in result.queried)
         assertTrue(result.games.any { it.id == "itad:g16541" })
         assertTrue(headers.count { it == mapOf(ITAD_KEY_HEADER to "cle-secrete") } == 2)
-        assertTrue(headers.filter { it.isNotEmpty() }.size == 2) // la clé ne part que chez IsThereAnyDeal
+        assertTrue(headers.filter { ITAD_KEY_HEADER in it }.size == 2) // la clé ne part que chez IsThereAnyDeal
 
         val failing = runBlocking { GameSources(http(itadFails = true)) { "cle" }.fetchAll(NOW) }
         assertEquals(SourceError.Http(403), failing.errors[Source.ITAD])

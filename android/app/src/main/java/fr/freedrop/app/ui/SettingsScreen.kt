@@ -101,22 +101,8 @@ fun SettingsScreen(
                 Frequency(current.checkIntervalHours, viewModel::setCheckIntervalHours)
             }
             SettingsSection(stringResource(R.string.settings_reminder)) {
-                LabeledRow(
-                    text = stringResource(R.string.settings_reminder_text),
-                    modifier = Modifier.toggleable(
-                        value = current.remindersEnabled,
-                        role = Role.Switch,
-                        onValueChange = viewModel::setRemindersEnabled,
-                    ),
-                ) { Switch(checked = current.remindersEnabled, onCheckedChange = null) }
-                LabeledRow(
-                    text = stringResource(R.string.settings_prime_reminder_text),
-                    modifier = Modifier.toggleable(
-                        value = current.primeReminder,
-                        role = Role.Switch,
-                        onValueChange = viewModel::setPrimeReminder,
-                    ),
-                ) { Switch(checked = current.primeReminder, onCheckedChange = null) }
+                SwitchRow(stringResource(R.string.settings_reminder_text), current.remindersEnabled, viewModel::setRemindersEnabled)
+                SwitchRow(stringResource(R.string.settings_prime_reminder_text), current.primeReminder, viewModel::setPrimeReminder)
                 HelpText(stringResource(R.string.settings_prime_reminder_help), modifier = Modifier.padding(horizontal = 16.dp))
             }
             SettingsSection(stringResource(R.string.settings_tools)) {
@@ -162,6 +148,14 @@ private fun LabeledRow(text: String, modifier: Modifier, help: String? = null, c
         }
         control()
     }
+}
+
+@Composable
+private fun SwitchRow(text: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    LabeledRow(
+        text = text,
+        modifier = Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onChange),
+    ) { Switch(checked = checked, onCheckedChange = null) }
 }
 
 @Composable
@@ -237,8 +231,9 @@ private fun Sources(
         for (source in Source.entries) {
             val state = status[source] ?: SourceStatus()
             val lastAnswer = state.lastAnswer?.let { agoText(it, now) } ?: stringResource(R.string.source_never)
+            val disabled = source == Source.ITAD && !hasKey
             val text = when {
-                source == Source.ITAD && !hasKey -> stringResource(R.string.source_disabled)
+                disabled -> stringResource(R.string.source_disabled)
                 state.lastError != null ->
                     stringResource(R.string.source_failed, describeError(resources, state.lastError), lastAnswer)
                 state.lastAnswer != null -> stringResource(R.string.source_ok, lastAnswer)
@@ -249,7 +244,7 @@ private fun Sources(
                 Text(
                     text,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = if (state.lastError != null && (source != Source.ITAD || hasKey)) {
+                    color = if (state.lastError != null && !disabled) {
                         MaterialTheme.colorScheme.error
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant

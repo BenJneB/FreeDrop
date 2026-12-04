@@ -43,7 +43,7 @@ data class GameEntity(
     val currency: String? = null,
     /** Courte présentation du jeu, null si la source n'en donne pas d'utile. */
     val description: String? = null,
-    /** Type de contenu (jeu PC, jeu Android, DLC) ; colonnes `kind` et `drmFree` ajoutées en version 6. */
+    /** Type de contenu (jeu PC, DLC) ; colonnes `kind` et `drmFree` ajoutées en version 6. */
     @ColumnInfo(defaultValue = "GAME") val kind: Kind = Kind.GAME,
     /** Offre sans DRM (badge « DRM-Free »). */
     @ColumnInfo(defaultValue = "0") val drmFree: Boolean = false,

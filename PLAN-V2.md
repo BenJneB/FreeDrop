@@ -239,6 +239,25 @@ Un commit par jalon (fait par l'utilisateur).
 - [ ] **V8 — Finitions**
   README (`android/README.md`) : mise à jour intégrée, widget, journal, types de contenus ; captures d'écran ;
   relecture accessibilité (descriptions des images, tailles de police) ; `/code-review` et `/simplify` sur V1–V7.
+  Fait (2026-12-04) : README réécrit (assistant en 4 étapes, accueil et barre de filtres, widget, historique et total,
+  Réglages, journal, mises à jour, sources, build local) ; captures prévues dans `android/docs/` (accueil, historique,
+  réglages, widget).
+  `/code-review --fix` sur `dev...HEAD` : `mergeFetch` garde date de fin / prix / description / image de l'ancienne
+  ligne quand la source qui répond ne les donne pas ; `markNotified` / `markReminded` par paquets de 500 ids (limite
+  SQLite d'Android ≤ 10) ; id de ligne du widget sur 62 bits ; filtre de la barre gardé après recréation du
+  processus ; pages itch.io en `Accept: text/html`, annulation relancée ; repli `ACTION_VIEW` rétabli dans
+  `openInBrowser` ; ouverture des Réglages par notification consommée pendant l'assistant. **Non corrigé** : un DLC et
+  un jeu de même titre sur la même boutique sont dédoublonnés (le type n'est pas dans `dedupeKey` : l'ajouter
+  recréerait des doublons si IsThereAnyDeal et GamerPower classent la même offre différemment) — à trancher.
+  `/simplify` : `Shortcuts.kt` supprimé (`filteredBy` dans `HomeViewModel.kt`, `PRIME_GAMING_URL` dans `Notifier`,
+  chaîne `bar_other`) ; `Notifier.notifySimple` / `browserIntent` ; `AppContainer.claimInBackground` (notification et
+  widget) ; `Worth.parsed` (Steam et GamerPower) ; `UpdateChecker` prend un `HttpGet` ; pages itch.io lues 4 à la fois ;
+  `SwitchRow` ; `EmptyState` sans paramètre mort ; champ GamerPower `type` retiré ; `RefreshResult` sans valeurs par
+  défaut. Reportés : voir annexe B (V8).
+  Accessibilité : polices toutes en `sp` (widget compris), images décoratives (`contentDescription = null`, titre lu
+  juste après), prix barré déjà lu « Prix habituel … » ; ajoutés : titres (`heading`) des sections, des cartes et de
+  l'assistant pour la navigation par titres de TalkBack, barre de filtres défilable si la police est grande.
+  **Reste** : captures d'écran ; test avec une grande taille de police (réglage système : à faire par l'utilisateur).
 
 ## 6. Consignes de travail pour Claude Code
 
@@ -282,6 +301,17 @@ Choix encore discutables (les autres sont considérés comme acquis). Pour chacu
 - Rappels dans le groupe de notifications au lieu de `cancelOrphanSummary` (vérifier le comportement sur MIUI).
 - 1re vérification silencieuse détectée via la date de vérification (alternative « base vide » écartée : risque si la purge vide la base).
 - Coroutine du `ClaimReceiver` : utiliser un scope d'application partagé.
+
+- **Reportés de V8 (/simplify)** : identité métier (`dedupeKey`) en colonne pour simplifier `mergeFetch` (migration)
+  et une seule fonction « compléter ce qui manque » (`dedupe` / `mergeFetch`) ; `lastSeenAt` réécrit à chaque
+  vérification (toutes les lignes, et le widget redessiné même sans changement) ; widget redessiné par trois
+  mécanismes (`provideContent`, `follow`, `CheckWorker`) et `follow` lancé même sans widget posé ; listes d'une même
+  source lues en série ; verdict itch.io non mémorisé (pages relues à chaque vérification) ; flux `visibleGames`
+  partagé (`shareIn`) ; un seul `edit` DataStore par vérification ; planification du Worker à chaque démarrage du
+  processus ; règle « ITAD sans clé » à quatre endroits (`enabledSources`) ; filtre de la barre dans le ViewModel ;
+  reconnaissance des boutiques commune à ITAD et GamerPower (mots-clés sur `Store`) ; helper `logFailure` pour les
+  8 `try/catch` qui journalisent ; `formatPrice` d'ITAD vs `formatMoney` (changerait « $19.99 » en « 19,99 $US ») ;
+  `SourcesOutcome` commun à `FetchResult` / `RefreshResult`.
 
 ## Annexe C — Obtenir une clé IsThereAnyDeal
 

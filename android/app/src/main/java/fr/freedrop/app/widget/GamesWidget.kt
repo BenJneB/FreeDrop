@@ -44,6 +44,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import java.time.Instant
+import java.util.UUID
 
 /**
  * Widget d'écran d'accueil (V7) : jeux en cours, comme l'accueil de l'appli (boutiques et types suivis, ni récupérés
@@ -132,11 +133,15 @@ internal fun WidgetContent(games: List<GameEntity>?, now: Instant) {
             games == null -> Message(context.getString(R.string.widget_loading))
             games.isEmpty() -> Message(context.getString(R.string.widget_empty))
             else -> LazyColumn(GlanceModifier.fillMaxSize()) {
-                items(games, itemId = { it.id.hashCode().toLong() }) { game -> GameRow(game, now) }
+                items(games, itemId = { widgetItemId(it.id) }) { game -> GameRow(game, now) }
             }
         }
     }
 }
+
+/** Id stable d'une ligne sur 62 bits (un hashCode sur 32 bits peut faire collisionner deux jeux). */
+internal fun widgetItemId(gameId: String): Long =
+    UUID.nameUUIDFromBytes(gameId.toByteArray(Charsets.UTF_8)).mostSignificantBits ushr 2 // ids négatifs réservés par Glance
 
 /** Une ligne : titre et détails. La toucher ouvre la page du jeu pour l'ajouter et le marque récupéré. */
 @Composable

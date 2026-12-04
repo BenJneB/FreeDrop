@@ -7,15 +7,16 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import fr.freedrop.app.data.dataOrEmpty
+import fr.freedrop.app.data.source.HttpGet
 import fr.freedrop.app.data.source.HttpStatusException
+import java.time.Duration
+import java.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
-import java.time.Duration
-import java.time.Instant
 
 /**
  * Cherche une version plus récente dans les Releases GitHub et retient la dernière trouvée (DataStore des réglages),
@@ -25,7 +26,7 @@ import java.time.Instant
  */
 class UpdateChecker(
     private val store: DataStore<Preferences>,
-    private val get: (url: String) -> String,
+    private val get: HttpGet,
     private val repository: String,
     private val currentVersionCode: Int,
     val enabled: Boolean,
@@ -88,7 +89,7 @@ class UpdateChecker(
     /** Dernière Release lisible, ou null si le dépôt n'en a aucune (GitHub répond 404). */
     private fun fetchLatest(): AvailableUpdate? {
         val body = try {
-            get(latestReleaseUrl(repository))
+            get(latestReleaseUrl(repository), emptyMap())
         } catch (e: HttpStatusException) {
             if (e.code == 404) return null
             throw e

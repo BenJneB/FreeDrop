@@ -37,7 +37,7 @@ fun customTabIntent(context: Context, url: String): Intent {
 
 /**
  * Ouvre [url] avec [customTabIntent]. Échec (Chrome désinstallé ou désactivé depuis la recherche mise en cache) :
- * nouvelle recherche, donc navigateur par défaut si Chrome n'est plus là, puis message.
+ * nouvelle recherche, donc navigateur par défaut si Chrome n'est plus là, puis simple `ACTION_VIEW`, puis message.
  */
 fun openInBrowser(context: Context, url: String) {
     repeat(2) {
@@ -47,6 +47,12 @@ fun openInBrowser(context: Context, url: String) {
         } catch (_: ActivityNotFoundException) {
             chromeLookup = null
         }
+    }
+    // Chrome toujours trouvé mais qui refuse l'onglet : simple ouverture par le navigateur par défaut.
+    try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        return
+    } catch (_: ActivityNotFoundException) {
     }
     Toast.makeText(context, R.string.no_browser, Toast.LENGTH_LONG).show()
 }

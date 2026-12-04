@@ -1,6 +1,7 @@
 package fr.freedrop.app.data.source
 
 import fr.freedrop.app.BuildConfig
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -104,15 +105,21 @@ class GameSources(private val get: HttpGet, private val itadKey: suspend () -> S
         )
     }
 
+    /** Pages itch.io lues au plus 4 à la fois (appels bloquants : la limite par hôte d'OkHttp ne s'applique pas). */
+    private val itchPages = Dispatchers.IO.limitedParallelism(4)
+
     /**
      * Écarte les offres itch.io dont la page montre un prix (voir [itchPageIsFree]) : une page par offre itch.io, en
      * parallèle. Page illisible ou injoignable : l'offre est gardée (une panne d'itch.io ne vide pas la liste).
      */
     private suspend fun withoutPaidItch(games: List<Game>): List<Game> = coroutineScope {
         val paid = games.filter { it.store == Store.ITCH }.map { game ->
-            async(Dispatchers.IO) {
+            async(itchPages) {
                 val free = try {
-                    itchPageIsFree(get(game.url, emptyMap()))
+                    // Page HTML : l'en-tête Accept par défaut de l'appli (JSON) ne convient pas.
+                    itchPageIsFree(get(game.url, mapOf("Accept" to "text/html")))
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     log.log(Level.INFO, "Page itch.io illisible : ${game.url}", e)
                     null
@@ -177,9 +184,7 @@ fun newHttpClient(): OkHttpClient = OkHttpClient.Builder()
  * Téléchargement HTTP avec un User-Agent explicite. [client] n'est demandé qu'au premier appel,
  * déjà hors du thread principal.
  */
-class OkHttpGet(private val client: () -> OkHttpClient) : (String) -> String, HttpGet {
-    override fun invoke(url: String): String = invoke(url, emptyMap())
-
+class OkHttpGet(private val client: () -> OkHttpClient) : HttpGet {
     override fun invoke(url: String, headers: Map<String, String>): String {
         val request = Request.Builder()
             .url(url)

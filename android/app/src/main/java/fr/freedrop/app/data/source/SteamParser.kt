@@ -56,8 +56,7 @@ internal fun parseEuros(price: String): Worth? {
     val text = unescapeHtml(price).trim().takeIf(String::isNotEmpty) ?: return null
     val match = EUROS.matchEntire(text) ?: return Worth(text)
     val (units, cents) = match.destructured
-    val amount = units.filter(Char::isDigit).toLongOrNull()?.takeIf { it < Long.MAX_VALUE / 100 } ?: return Worth(text)
-    return (amount * 100 + cents.toLong()).takeIf { it > 0 }?.let { Worth(text, it, "EUR") }
+    return Worth.parsed(text, units.filter(Char::isDigit), cents, "EUR")
 }
 
 private val ENTITY = Regex("""&(#\d+|#x[0-9a-fA-F]+|amp|lt|gt|quot|apos|nbsp);""")

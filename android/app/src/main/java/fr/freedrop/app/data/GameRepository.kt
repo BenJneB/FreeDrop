@@ -25,6 +25,9 @@ private val PURGE_AFTER: Duration = Duration.ofDays(180)
 /** Un rappel part quand il reste moins que ça avant la fin d'un jeu non récupéré. */
 val REMIND_BEFORE: Duration = Duration.ofHours(24)
 
+/** Taille des paquets d'ids d'une requête `IN (…)`, sous la limite de 999 paramètres des anciens SQLite. */
+private const val SQL_CHUNK = 500
+
 /** Point d'entrée unique vers les jeux : la base pour l'affichage, les sources pour la mise à jour. */
 class GameRepository(
     private val dao: GameDao,
@@ -72,12 +75,18 @@ class GameRepository(
     suspend fun gamesToNotify(): List<GameEntity> = selectToNotify(dao.getNotNotified(), clock())
 
     /** Marque notifiés ; un jeu qui se termine dans moins de [REMIND_BEFORE] n'aura pas en plus de rappel. */
-    suspend fun markNotified(ids: List<String>) = dao.markNotified(ids, remindCutoff = clock() + REMIND_BEFORE)
+    suspend fun markNotified(ids: List<String>) {
+        val cutoff = clock() + REMIND_BEFORE
+        // Par paquets : SQLite d'Android 8-10 refuse plus de 999 paramètres par requête.
+        for (chunk in ids.chunked(SQL_CHUNK)) dao.markNotified(chunk, remindCutoff = cutoff)
+    }
 
     /** Jeux en cours, de toutes les boutiques, qui se terminent dans moins de [REMIND_BEFORE], sans rappel envoyé. */
     suspend fun gamesToRemind(): List<GameEntity> = selectToRemind(dao.getNotReminded(), clock())
 
-    suspend fun markReminded(ids: List<String>) = dao.markReminded(ids)
+    suspend fun markReminded(ids: List<String>) {
+        for (chunk in ids.chunked(SQL_CHUNK)) dao.markReminded(chunk)
+    }
 
     suspend fun setClaimed(id: String, claimed: Boolean) = dao.setClaimed(id, claimed)
 
@@ -91,9 +100,9 @@ class GameRepository(
 data class RefreshResult(
     val errors: Map<Source, SourceError>,
     val newGames: Int,
-    val allFailed: Boolean = false,
+    val allFailed: Boolean,
     /** Sources interrogées (IsThereAnyDeal seulement avec une clé). */
-    val queried: Set<Source> = Source.entries.toSet(),
+    val queried: Set<Source>,
 )
 
 /** Parmi des jeux jamais notifiés, ceux à notifier maintenant : en cours (un jeu à venir le sera quand il démarre). */
@@ -160,7 +169,16 @@ internal fun mergeFetch(existing: List<GameEntity>, result: FetchResult, now: In
             ?: availableByKey[dedupeKey(game.title, game.store)]?.firstOrNull { it.id !in fetchedIds }
                 ?.also { replaced += it.id } // retirée plus bas, même si sa source est en panne
         old?.let {
+            // Ce qu'une autre source avait complété (date de fin, prix de GamerPower pour une offre Steam) est gardé
+            // si elle est en panne cette fois-ci : sinon le rappel avant la fin serait perdu le temps de la panne.
+            val keepWorth = fresh.worth == null
             fresh.copy(
+                imageUrl = fresh.imageUrl ?: it.imageUrl,
+                endsAt = fresh.endsAt ?: it.endsAt,
+                worth = if (keepWorth) it.worth else fresh.worth,
+                worthCents = if (keepWorth) it.worthCents else fresh.worthCents,
+                currency = if (keepWorth) it.currency else fresh.currency,
+                description = fresh.description ?: it.description,
                 firstSeenAt = it.firstSeenAt,
                 notified = it.notified,
                 claimed = it.claimed,

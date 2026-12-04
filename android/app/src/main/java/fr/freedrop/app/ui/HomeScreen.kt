@@ -1,8 +1,8 @@
 package fr.freedrop.app.ui
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -14,18 +14,20 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -38,10 +40,10 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,9 +53,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -67,6 +69,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import fr.freedrop.app.R
+import fr.freedrop.app.data.DEFAULT_BAR_STORES
 import fr.freedrop.app.data.MAX_BAR_STORES
 import fr.freedrop.app.data.db.GameEntity
 import fr.freedrop.app.data.source.Kind
@@ -84,10 +87,12 @@ fun HomeScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     // Boutique choisie dans la barre du bas (null : toutes).
     var filter by rememberSaveable { mutableStateOf<Store?>(null) }
-    val barStores by viewModel.barStores.collectAsStateWithLifecycle()
+    val savedBarStores by viewModel.barStores.collectAsStateWithLifecycle()
+    val barStores = savedBarStores ?: DEFAULT_BAR_STORES
     var choosing by rememberSaveable { mutableStateOf(false) }
-    // Boutique retirée de la barre : son filtre n'a plus de bouton pour être enlevé.
-    if (filter != null && filter !in barStores) filter = null
+    // Boutique retirée de la barre : son filtre n'a plus de bouton pour être enlevé. Pas avant la lecture des
+    // réglages : un filtre restauré (processus recréé) serait effacé par la barre par défaut.
+    if (savedBarStores != null && filter != null && filter !in barStores) filter = null
     if (choosing) BarStoresSheet(barStores, onChange = viewModel::setBarStores, onDismiss = { choosing = false })
     val snackbar = remember { SnackbarHostState() }
     val undoLabel = stringResource(R.string.undo)
@@ -113,7 +118,7 @@ fun HomeScreen(
             onRefresh = viewModel::refresh,
             modifier = Modifier.fillMaxSize().padding(padding),
         ) {
-            GameList(state.filteredBy(filter), filter, onClaimed = viewModel::markClaimed, onDismiss = viewModel::dismiss)
+            GameList(remember(state, filter) { state.filteredBy(filter) }, filter, onClaimed = viewModel::markClaimed, onDismiss = viewModel::dismiss)
         }
     }
 }
@@ -131,7 +136,9 @@ private val CompactPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
 @Composable
 private fun GameList(state: HomeState, filter: Store?, onClaimed: (GameEntity) -> Unit, onDismiss: (GameEntity) -> Unit) {
     val context = LocalContext.current
-    val (current, upcoming, now) = Triple(state.current, state.upcoming, state.now)
+    val current = state.current
+    val upcoming = state.upcoming
+    val now = state.now
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -169,7 +176,7 @@ private fun GameList(state: HomeState, filter: Store?, onClaimed: (GameEntity) -
                 Text(
                     stringResource(R.string.section_upcoming),
                     style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(top = 8.dp),
+                    modifier = Modifier.padding(top = 8.dp).semantics { heading() },
                 )
             }
             items(upcoming, key = { it.id }) { game ->
@@ -191,7 +198,9 @@ private fun GameList(state: HomeState, filter: Store?, onClaimed: (GameEntity) -
 private fun StoreFilterBar(stores: List<Store>, selected: Store?, onSelect: (Store?) -> Unit, onChoose: () -> Unit) {
     Surface(tonalElevation = 3.dp) {
         Row(
-            modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 4.dp),
+            // Défilable : avec une grande police, les boutons ne tiennent plus sur la largeur de l'écran.
+            modifier = Modifier.fillMaxWidth().navigationBarsPadding().horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         ) {
             for (store in stores) {
@@ -201,7 +210,7 @@ private fun StoreFilterBar(stores: List<Store>, selected: Store?, onSelect: (Sto
                     label = { Text(store.shortLabel, maxLines = 1) },
                 )
             }
-            AssistChip(onClick = onChoose, label = { Text(stringResource(R.string.shortcuts_other)) })
+            AssistChip(onClick = onChoose, label = { Text(stringResource(R.string.bar_other)) })
         }
     }
 }
@@ -255,7 +264,7 @@ private fun GameCard(game: GameEntity, subtitle: String, actions: @Composable ()
             )
         }
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(game.title, style = MaterialTheme.typography.titleLarge)
+            Text(game.title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
             game.worth?.let { WorthText(it) }
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -354,7 +363,7 @@ fun StoreBadge(store: Store) {
     Badge(store.label, color, Color.White)
 }
 
-/** Étiquettes « DRM-Free », « Android », « DLC » (rien pour un jeu PC). */
+/** Étiquettes « DRM-Free », « DLC » (rien pour un jeu PC). */
 @Composable
 fun GameBadges(game: GameEntity) {
     val outline = MaterialTheme.colorScheme.secondaryContainer

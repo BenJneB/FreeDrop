@@ -44,7 +44,6 @@ internal fun cleanGamerPowerTitle(title: String?, kind: Kind = Kind.GAME): Strin
 internal fun parseGamerPower(body: String, kind: Kind = Kind.GAME): List<Game> =
     SourceJson.decodeFromString<List<GamerPowerGiveaway>>(body).mapNotNull { g ->
         if (g.status != "Active") return@mapNotNull null
-        // La liste Android contient aussi des bonus de jeux multiplateformes : seuls les jeux sont des « jeux Android ».
         val id = g.id ?: return@mapNotNull null // sans id, deux offres s'écraseraient en base (`gp:null`)
         val store = storeOf(g) ?: return@mapNotNull null
         val url = g.openGiveawayUrl?.takeIf(String::isNotBlank)
@@ -80,10 +79,7 @@ internal fun parseWorth(worth: String?): Worth? {
     val text = worth?.trim()?.takeIf { it.isNotEmpty() && !it.equals("N/A", ignoreCase = true) } ?: return null
     val match = DOLLARS.matchEntire(text) ?: return Worth(text)
     val (units, decimals) = match.destructured
-    // Montant démesuré (hors des Long) : affiché tel quel, sans faire échouer toute la source.
-    val dollars = units.toLongOrNull()?.takeIf { it <= Long.MAX_VALUE / 100 - 1 } ?: return Worth(text)
-    val cents = dollars * 100 + decimals.padEnd(2, '0').toLong()
-    return if (cents > 0) Worth(text, cents, "USD") else null
+    return Worth.parsed(text, units, decimals, "USD")
 }
 
 /**
@@ -100,9 +96,9 @@ private fun storeOf(g: GamerPowerGiveaway): Store? {
     val text = "$platformsAndTitle ${g.description.orEmpty().lowercase()}"
     if (AMAZON.containsMatchIn(text) || PRIME.containsMatchIn(platformsAndTitle)) return Store.AMAZON
     if ("epic games store" in platforms) return null
-    val store = OTHER_STORES.firstOrNull { (re, _) -> re.containsMatchIn(platforms) }?.second
-        ?: OTHER_STORES.firstOrNull { (re, _) -> re.containsMatchIn(platformsAndTitle) }?.second
-        ?: OTHER_STORES.firstOrNull { (re, _) -> re.containsMatchIn(text) }?.second
+    val store = listOf(platforms, platformsAndTitle, text).firstNotNullOfOrNull { t ->
+        OTHER_STORES.firstOrNull { (re, _) -> re.containsMatchIn(t) }?.second
+    }
     return when (store) {
         Store.EPIC -> null
         null -> Store.OTHER
@@ -118,8 +114,6 @@ private class GamerPowerGiveaway(
     val worth: String? = null,
     val platforms: String = "",
     val status: String = "Active",
-    /** « Game », « DLC », « Early Access ». */
-    val type: String? = null,
     val image: String? = null,
     val thumbnail: String? = null,
     @SerialName("end_date") val endDate: String? = null,

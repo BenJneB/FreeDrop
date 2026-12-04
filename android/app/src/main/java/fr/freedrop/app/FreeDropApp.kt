@@ -76,6 +76,21 @@ class AppContainer(context: Context) {
         enabled = BuildConfig.UPDATES_ENABLED,
     )
     val installer = ApkInstaller(context) { httpClient }
+
+    /**
+     * « Déjà récupéré » hors de l'appli (action d'une notification, jeu touché dans le widget) : retire la notification
+     * et marque le jeu, puis [onDone]. Un échec est journalisé par [appScope].
+     */
+    fun claimInBackground(gameId: String, onDone: () -> Unit = {}) {
+        notifier.cancel(gameId)
+        appScope.launch(Dispatchers.IO) {
+            try {
+                repository.setClaimed(gameId, true)
+            } finally {
+                onDone()
+            }
+        }
+    }
 }
 
 val Context.appContainer: AppContainer

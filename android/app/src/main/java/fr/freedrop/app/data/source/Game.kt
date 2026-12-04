@@ -30,7 +30,19 @@ data class Game(
  * Prix habituel d'un jeu : [text] tel que la source l'affiche (« 19,99 € », « $19.99 »), plus le montant en
  * centimes et la devise (code ISO, ex. « EUR ») quand ils sont lisibles, pour le total économisé.
  */
-data class Worth(val text: String, val cents: Long? = null, val currency: String? = null)
+data class Worth(val text: String, val cents: Long? = null, val currency: String? = null) {
+    companion object {
+        /**
+         * [text] dont le montant lu vaut [units] unités et [decimals] (« 5 » = 50 centimes) ; montant démesuré (hors
+         * des Long) : texte seul, sans faire échouer toute la source ; montant nul : null (rien à afficher).
+         */
+        fun parsed(text: String, units: String, decimals: String, currency: String): Worth? {
+            val amount = units.toLongOrNull()?.takeIf { it < Long.MAX_VALUE / 100 } ?: return Worth(text)
+            val cents = amount * 100 + decimals.padEnd(2, '0').toLong()
+            return if (cents > 0) Worth(text, cents, currency) else null
+        }
+    }
+}
 
 /** Description à garder : sans espaces superflus, null si vide ou identique au titre (Epic la remplit souvent ainsi). */
 fun cleanDescription(description: String?, title: String): String? {

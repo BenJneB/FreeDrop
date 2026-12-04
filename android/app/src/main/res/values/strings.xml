@@ -190,7 +190,7 @@
     <!-- Plus de jeux et de sources (V6) -->
     <string name="badge_drm_free">DRM-Free</string>
     <string name="kind_badge_dlc">DLC</string>
-    <string name="shortcuts_other">Autres</string>
+    <string name="bar_other">Autres</string>
     <string name="bar_stores_title">Boutons de la barre</string>
     <string name="bar_stores_help">Choisissez jusqu\'à %d boutiques : toucher leur bouton n\'affiche que leurs jeux.</string>
     <string name="filter_empty">Aucun jeu gratuit sur %s en ce moment.</string>

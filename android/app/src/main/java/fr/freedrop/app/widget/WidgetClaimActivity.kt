@@ -4,14 +4,11 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import android.util.Log
 import android.widget.Toast
 import androidx.core.net.toUri
 import fr.freedrop.app.R
 import fr.freedrop.app.appContainer
 import fr.freedrop.app.ui.openInBrowser
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 
 /**
  * Jeu touché dans le widget : ouvre la page du jeu pour l'ajouter à sa bibliothèque et le marque récupéré (il sort du
@@ -25,15 +22,7 @@ class WidgetClaimActivity : Activity() {
         val gameId = intent.data?.schemeSpecificPart
         val url = intent.getStringExtra(EXTRA_URL)
         if (gameId != null && url != null) {
-            val container = appContainer
-            container.notifier.cancel(gameId)
-            container.appScope.launch(Dispatchers.IO) {
-                try {
-                    container.repository.setClaimed(gameId, true)
-                } catch (e: Exception) {
-                    Log.w(TAG, "Impossible de marquer $gameId comme récupéré", e)
-                }
-            }
+            appContainer.claimInBackground(gameId)
             intent.getStringExtra(EXTRA_TITLE)?.let {
                 Toast.makeText(this, getString(R.string.home_claimed, it), Toast.LENGTH_LONG).show()
             }
@@ -43,7 +32,6 @@ class WidgetClaimActivity : Activity() {
     }
 
     companion object {
-        private const val TAG = "WidgetClaimActivity"
         private const val EXTRA_URL = "url"
         private const val EXTRA_TITLE = "title"
 
