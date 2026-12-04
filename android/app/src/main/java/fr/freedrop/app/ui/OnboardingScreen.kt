@@ -26,10 +26,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import fr.freedrop.app.R
+import fr.freedrop.app.appContainer
+import fr.freedrop.app.data.source.Store
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 
-private const val PAGE_COUNT = 3
+private const val PAGE_COUNT = 4
 
-/** Assistant de premier lancement : notifications, réglages Xiaomi, puis rappel de se connecter dans Chrome. */
+/**
+ * Assistant de premier lancement : notifications, réglages Xiaomi, boutiques suivies, puis rappel de se connecter dans
+ * Chrome. Une installation qui l'a déjà terminé ne le revoit pas (donc pas non plus l'étape des boutiques, ajoutée
+ * en V6).
+ */
 @Composable
 fun OnboardingScreen(onFinish: () -> Unit) {
     var page by rememberSaveable { mutableIntStateOf(0) }
@@ -50,7 +60,10 @@ fun OnboardingScreen(onFinish: () -> Unit) {
                     when (page) {
                         0 -> Page(R.string.onboarding_notif_title, R.string.onboarding_notif_text) { NotificationPermissionStep() }
                         1 -> Page(R.string.onboarding_background_title, R.string.onboarding_background_text) { BackgroundSteps() }
+                        2 -> Page(R.string.onboarding_stores_title, R.string.onboarding_stores_text) { StoresStep() }
                         else -> Page(R.string.onboarding_accounts_title, R.string.onboarding_accounts_text) {
+                            Text(stringResource(R.string.onboarding_accounts_small), style = MaterialTheme.typography.titleSmall)
+                            StoreSignupLinks(Store.entries.filter { it.small })
                             HelpText(stringResource(R.string.onboarding_later))
                         }
                     }
@@ -69,6 +82,16 @@ fun OnboardingScreen(onFinish: () -> Unit) {
             }
         }
     }
+}
+
+/** Mêmes cases que Réglages › Boutiques suivies, enregistrées tout de suite. */
+@Composable
+private fun StoresStep() {
+    val settings = LocalContext.current.appContainer.settings
+    val scope = rememberCoroutineScope()
+    val prefs by settings.prefs.collectAsStateWithLifecycle(initialValue = null)
+    val current = prefs ?: return
+    Column { StoreChoices(current) { store, followed -> scope.launch { settings.setStoreFollowed(store, followed) } } }
 }
 
 @Composable

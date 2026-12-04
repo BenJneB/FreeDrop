@@ -49,6 +49,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
@@ -58,6 +59,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import fr.freedrop.app.R
 import fr.freedrop.app.data.db.GameEntity
+import fr.freedrop.app.data.source.Kind
 import fr.freedrop.app.data.source.Store
 import java.time.Duration
 import java.time.Instant
@@ -94,15 +96,7 @@ fun HomeScreen(
             onRefresh = viewModel::refresh,
             modifier = Modifier.fillMaxSize().padding(padding),
         ) {
-            if (state.loaded && state.current.isEmpty() && state.upcoming.isEmpty()) {
-                // Défilable pour que le geste « tirer pour rafraîchir » marche aussi quand la liste est vide.
-                EmptyState(
-                    stringResource(if (state.refreshing) R.string.home_loading else R.string.home_empty),
-                    scrollable = true,
-                )
-            } else {
-                GameList(state.current, state.upcoming, state.now, onClaimed = viewModel::markClaimed, onDismiss = viewModel::dismiss)
-            }
+            GameList(state, onClaimed = viewModel::markClaimed, onDismiss = viewModel::dismiss)
         }
     }
 }
@@ -113,20 +107,29 @@ fun HomeScreen(
  */
 private val CompactPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
 
+/**
+ * Jeux en cours, jeux à venir, puis les raccourcis vers les boutiques non surveillées. Liste vide : un message à la
+ * place des jeux (la liste reste défilable, pour que « tirer pour rafraîchir » marche aussi).
+ */
 @Composable
-private fun GameList(
-    current: List<GameEntity>,
-    upcoming: List<GameEntity>,
-    now: Instant,
-    onClaimed: (GameEntity) -> Unit,
-    onDismiss: (GameEntity) -> Unit,
-) {
+private fun GameList(state: HomeState, onClaimed: (GameEntity) -> Unit, onDismiss: (GameEntity) -> Unit) {
     val context = LocalContext.current
+    val (current, upcoming, now) = Triple(state.current, state.upcoming, state.now)
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
+        if (state.loaded && current.isEmpty() && upcoming.isEmpty()) {
+            item(key = "empty") {
+                Text(
+                    stringResource(if (state.refreshing) R.string.home_loading else R.string.home_empty),
+                    style = MaterialTheme.typography.bodyLarge,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 96.dp),
+                )
+            }
+        }
         items(current, key = { it.id }) { game ->
             GameCard(game, subtitle = remainingText(game.endsAt, now)) {
                 Button(onClick = { openInBrowser(context, game.url) }, contentPadding = CompactPadding) {
@@ -156,6 +159,23 @@ private fun GameList(
                 }
             }
         }
+        if (state.loaded) item(key = "shortcuts") { Shortcuts() }
+    }
+}
+
+/** Rangée de boutons vers les boutiques que l'appli ne surveille pas (Prime Gaming d'abord). */
+@Composable
+private fun Shortcuts() {
+    val context = LocalContext.current
+    Column(modifier = Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        HelpText(stringResource(R.string.shortcuts_title))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (shortcut in STORE_SHORTCUTS) {
+                OutlinedButton(onClick = { openInBrowser(context, shortcut.url) }, contentPadding = CompactPadding) {
+                    Text(stringResource(shortcut.label))
+                }
+            }
+        }
     }
 }
 
@@ -173,8 +193,13 @@ private fun GameCard(game: GameEntity, subtitle: String, actions: @Composable ()
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(game.title, style = MaterialTheme.typography.titleLarge)
             game.worth?.let { WorthText(it) }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
                 StoreBadge(game.store)
+                GameBadges(game)
                 Text(subtitle, style = MaterialTheme.typography.bodyMedium)
             }
             game.description?.let { CollapsibleDescription(it) }
@@ -258,9 +283,31 @@ fun StoreBadge(store: Store) {
         Store.GOG -> Color(0xFF86328A)
         Store.AMAZON -> Color(0xFF00A8E1)
         Store.UBISOFT -> Color(0xFF0070FF)
+        Store.GOOGLE_PLAY -> Color(0xFF01875F)
+        Store.ITCH -> Color(0xFFD93A3A)
+        Store.INDIEGALA -> Color(0xFFB5121B)
+        Store.OTHER -> Color(0xFF5F6368)
     }
-    Surface(color = color, contentColor = Color.White, shape = MaterialTheme.shapes.small) {
-        Text(store.label, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
+    Badge(store.label, color, Color.White)
+}
+
+/** Étiquettes « DRM-Free », « Android », « DLC » (rien pour un jeu PC). */
+@Composable
+fun GameBadges(game: GameEntity) {
+    val outline = MaterialTheme.colorScheme.secondaryContainer
+    val onOutline = MaterialTheme.colorScheme.onSecondaryContainer
+    when (game.kind) {
+        Kind.ANDROID -> Badge(stringResource(R.string.kind_badge_android), outline, onOutline)
+        Kind.DLC -> Badge(stringResource(R.string.kind_badge_dlc), outline, onOutline)
+        Kind.GAME -> Unit
+    }
+    if (game.drmFree) Badge(stringResource(R.string.badge_drm_free), outline, onOutline)
+}
+
+@Composable
+private fun Badge(text: String, color: Color, contentColor: Color) {
+    Surface(color = color, contentColor = contentColor, shape = MaterialTheme.shapes.small) {
+        Text(text, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
     }
 }
 

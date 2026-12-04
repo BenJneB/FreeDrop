@@ -48,7 +48,7 @@ fun describeErrors(res: Resources, errors: Map<Source, SourceError>): String =
         res.getString(R.string.source_error_item, source.label, describeError(res, error))
     }
 
-private fun describeError(res: Resources, error: SourceError): String = when (error) {
+internal fun describeError(res: Resources, error: SourceError): String = when (error) {
     is SourceError.Http -> res.getString(R.string.source_error_http, error.code)
     SourceError.NoNetwork -> res.getString(R.string.source_error_no_network)
     SourceError.Timeout -> res.getString(R.string.source_error_timeout)

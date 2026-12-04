@@ -2,21 +2,21 @@ package fr.freedrop.app.work
 
 import fr.freedrop.app.data.AppSettings
 import fr.freedrop.app.data.GameRepository
+import fr.freedrop.app.data.RefreshResult
 import fr.freedrop.app.data.db.CheckOrigin
 import fr.freedrop.app.data.db.GameEntity
-import fr.freedrop.app.data.source.Source
-import fr.freedrop.app.data.source.SourceError
-import fr.freedrop.app.data.source.allSourcesFailed
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.time.Instant
+import java.time.YearMonth
+import java.time.ZoneId
 
 /**
  * Une vérification complète, la même pour l'appli et l'arrière-plan : sources → base → notifications
- * (nouveaux jeux, puis rappels avant la fin), pour les boutiques suivies seulement.
+ * (nouveaux jeux, rappels avant la fin, rappel mensuel Prime Gaming), pour les boutiques et types suivis seulement.
  * Une vérification où au moins une source a répondu est notée dans [settings] (écran « Fiabilité ») ; toutes, même
  * celles où aucune source n'a répondu, vont dans le journal (écran « Journal »).
  * Le verrou évite qu'une vérification de l'appli et une du Worker, simultanées, notifient deux fois le même jeu.
@@ -26,12 +26,13 @@ class GameChecker(
     private val notifier: GameNotifier,
     private val settings: AppSettings,
     private val clock: () -> Instant = Instant::now,
+    private val zone: () -> ZoneId = ZoneId::systemDefault,
 ) {
 
     private val mutex = Mutex()
 
-    /** Renvoie les erreurs des sources en panne (vide si tout va bien). [origin] : ce qui a lancé la vérification. */
-    suspend fun check(origin: CheckOrigin): Map<Source, SourceError> = mutex.withLock {
+    /** Renvoie le résultat des sources (erreurs, panne totale). [origin] : ce qui a lancé la vérification. */
+    suspend fun check(origin: CheckOrigin): RefreshResult = mutex.withLock {
         val background = origin == CheckOrigin.BACKGROUND
         // Toute première vérification, faite dans l'appli : les jeux du moment s'y affichent, inutile de les notifier.
         // En arrière-plan (Worker passé avant la première ouverture, mise à jour depuis une version sans réglages),
@@ -39,29 +40,44 @@ class GameChecker(
         val firstCheck = !background && settings.checkTimes.first().any == null
         val refresh = repository.refresh()
         repository.logCheck(origin, refresh)
-        if (!allSourcesFailed(refresh.errors)) settings.recordCheck(clock(), background)
+        settings.recordSources(clock(), refresh.queried, refresh.errors)
+        if (!refresh.allFailed) settings.recordCheck(clock(), background)
         notifyPendingLocked(silent = firstCheck)
-        refresh.errors
+        remindPrimeGaming()
+        refresh
+    }
+
+    /**
+     * Rappel « Voir les jeux Prime Gaming », une fois par mois (à la première vérification du mois), s'il est activé.
+     * Prime Gaming n'a pas de source utilisable sans compte : l'appli ne sait pas ce qui est offert, seulement que
+     * l'offre change chaque mois. Sans permission, le rappel sera retenté à la vérification suivante.
+     */
+    private suspend fun remindPrimeGaming() {
+        if (!settings.prefs.first().primeReminder) return
+        val month = YearMonth.from(clock().atZone(zone())).toString()
+        if (settings.primeRemindedMonth() == month) return
+        if (notifier.notifyPrimeGaming()) settings.setPrimeRemindedMonth(month)
     }
 
     /** Notifie les jeux en cours pas encore notifiés, sans interroger les sources (ex. permission tout juste accordée). */
     suspend fun notifyPending() = mutex.withLock { notifyPendingLocked(silent = false) }
 
     /**
-     * Annonce les jeux pas encore notifiés, puis les rappels. Les jeux des boutiques non suivies (ou tous si [silent])
-     * sont marqués notifiés sans notification : recocher une boutique n'annonce pas d'un coup ses vieilles offres.
+     * Annonce les jeux pas encore notifiés, puis les rappels. Les jeux des boutiques ou types non suivis (ou tous si
+     * [silent]) sont marqués notifiés sans notification : recocher une boutique n'annonce pas d'un coup ses vieilles
+     * offres.
      * Sans permission ou canal coupé, les jeux à annoncer ne sont pas marqués : ils le seront une fois réactivés.
      * Un jeu annoncé qui se termine bientôt est marqué rappelé en même temps (voir [GameRepository.markNotified]).
      */
     private suspend fun notifyPendingLocked(silent: Boolean) {
         val prefs = settings.prefs.first()
-        val (toAnnounce, skipped) = repository.gamesToNotify().partition { !silent && prefs.follows(it.store) }
+        val (toAnnounce, skipped) = repository.gamesToNotify().partition { !silent && prefs.shows(it) }
         if (skipped.isNotEmpty()) repository.markNotified(skipped.map { it.id })
         if (toAnnounce.isNotEmpty() && notifier.canNotify(Notifier.CHANNEL_NEW_GAMES)) {
             show(toAnnounce, reminder = false) { repository.markNotified(it) }
         }
         if (prefs.remindersEnabled && notifier.canNotify(Notifier.CHANNEL_REMINDERS)) {
-            show(repository.gamesToRemind().filter { prefs.follows(it.store) }, reminder = true) { repository.markReminded(it) }
+            show(repository.gamesToRemind().filter(prefs::shows), reminder = true) { repository.markReminded(it) }
         }
     }
 

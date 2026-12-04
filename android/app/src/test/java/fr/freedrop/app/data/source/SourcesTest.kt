@@ -129,21 +129,21 @@ class SourcesTest {
                 giveaway(3, "Lunaire", "Epic adventure on the lunar surface.", "PC, Epic Games Store"),
             ).joinToString(",") + "]",
         )
-        assertEquals(listOf("Primeval"), games.map { it.title })
-        assertEquals(Store.STEAM, games.single().store)
+        // « Steampunk » n'est pas Steam : sa plateforme itch.io compte ; « Lunaire » reste une offre Epic, écartée.
+        assertEquals(listOf("Primeval" to Store.STEAM, "Steampunk" to Store.ITCH), games.map { it.title to it.store })
     }
 
     @Test
     fun `gamerpower filtre les boutiques et les offres inactives`() {
         assertEquals(
-            listOf("Jeu Steam (Steam)", "Jeu GOG", "Jeu Prime", "JEU GRATUIT", "Jeu Ubisoft"),
+            listOf("Jeu Steam", "Jeu GOG", "Jeu Prime", "Jeu Itch", "JEU GRATUIT", "Jeu Ubisoft"),
             gamerPower.map { it.title },
         )
     }
 
     @Test
     fun `gamerpower offre steam complete`() {
-        val game = gamerPower.byTitle("Jeu Steam (Steam)")
+        val game = gamerPower.byTitle("Jeu Steam")
         assertEquals("gp:101", game.id)
         assertEquals(Store.STEAM, game.store)
         assertEquals("https://www.gamerpower.com/open/101", game.url)
@@ -153,7 +153,7 @@ class SourcesTest {
 
     @Test
     fun `gamerpower valeur et description`() {
-        val game = gamerPower.byTitle("Jeu Steam (Steam)")
+        val game = gamerPower.byTitle("Jeu Steam")
         assertEquals(Worth("$19.99", 1999, "USD"), game.worth)
         assertEquals("Grab it for free on Steam!", game.description)
         assertNull(gamerPower.byTitle("Jeu GOG").worth) // champ absent
@@ -216,10 +216,13 @@ class SourcesTest {
 
     // --- Ensemble des sources ---
 
-    private fun fakeHttp(epicBody: () -> String, gamerPowerBody: () -> String): (String) -> String = { url ->
+    /** Epic et GamerPower (jeux PC) d'après les fonctions données ; Steam et les autres listes GamerPower vides. */
+    private fun fakeHttp(epicBody: () -> String, gamerPowerBody: () -> String): HttpGet = { url, _ ->
         when (url) {
             EPIC_URL -> epicBody()
             GAMERPOWER_URL -> gamerPowerBody()
+            GAMERPOWER_ANDROID_URL, GAMERPOWER_LOOT_URL -> "[]"
+            STEAM_GAMES_URL, STEAM_DLC_URL -> STEAM_EMPTY
             else -> error("URL inattendue : $url")
         }
     }
@@ -227,14 +230,14 @@ class SourcesTest {
     private fun GameSources.fetchAllBlocking() = runBlocking { fetchAll(NOW) }
 
     @Test
-    fun `doublon de titre garde la premiere source`() {
+    fun `meme titre sur deux boutiques - deux offres`() {
         val result = GameSources(fakeHttp({ fixture("epic.json") }, { fixture("gamerpower.json") })).fetchAllBlocking()
         val gratuits = result.games.filter { it.title.lowercase() == "jeu gratuit" }
-        assertEquals(1, gratuits.size)
-        assertEquals(Store.EPIC, gratuits.single().store)
-        assertEquals(3 + 5 - 1, result.games.size)
+        assertEquals(listOf(Store.EPIC, Store.STEAM), gratuits.map { it.store })
+        assertEquals(3 + 6, result.games.size)
         assertEquals(listOf("Jeu Futur"), result.upcoming.map { it.title })
         assertTrue(result.errors.isEmpty())
+        assertEquals(Source.entries.toSet() - Source.ITAD, result.queried) // pas de clé IsThereAnyDeal
     }
 
     @Test
@@ -242,8 +245,9 @@ class SourcesTest {
         val result = GameSources(
             fakeHttp({ throw HttpStatusException(503) }, { fixture("gamerpower.json") }),
         ).fetchAllBlocking()
-        assertEquals(5, result.games.size)
+        assertEquals(6, result.games.size)
         assertEquals(mapOf(Source.EPIC to SourceError.Http(503)), result.errors)
+        assertTrue(!result.allFailed)
     }
 
     @Test

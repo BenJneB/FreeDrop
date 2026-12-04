@@ -157,7 +157,7 @@ Un commit par jalon (fait par l'utilisateur).
   étiquette mobile) → V6 s'appuie sur GamerPower `platform=android`.
   **Reste à vérifier** : la notification avec la valeur, au prochain nouveau jeu.
 
-- [ ] **V6 — Plus de jeux et de sources**
+- [x] **V6 — Plus de jeux et de sources** (2026-12-04 ; reste : IsThereAnyDeal avec une vraie clé, bonus OAuth non fait)
   - **Boutiques « petites »** : itch.io, IndieGala et autres offres DRM-Free (déjà reçues de GamerPower, aujourd'hui
     jetées) deviennent des boutiques cochables dans Réglages, désactivées par défaut ; badge « DRM-Free ».
     Pas de connexion dans l'appli : comme pour Epic ou Steam, la récupération se fait dans Chrome avec le compte de la
@@ -185,6 +185,28 @@ Un commit par jalon (fait par l'utilisateur).
     compte de boutique. À confirmer avec l'utilisateur avant de commencer.
   *Critère : avec toutes les sources et boutiques activées, l'accueil montre les offres itch.io, Steam et
   IsThereAnyDeal sans doublon ; sans clé IsThereAnyDeal, tout le reste fonctionne.*
+  Fait : `Store` + `GOOGLE_PLAY`, `ITCH`, `INDIEGALA`, `OTHER` (petites boutiques décochées par défaut : réglages
+  `shown_stores` en plus de `hidden_stores`) ; `Kind` (GAME, ANDROID, DLC ; réglage `kinds`, jeux PC seuls par
+  défaut). Sources par ordre de priorité Epic, Steam, IsThereAnyDeal, GamerPower : Steam = recherche
+  `specials=1&maxprice=free` (`category1=998` jeux, `21` DLC), HTML lu par regex, ni date de fin ni description ;
+  IsThereAnyDeal = `/giveaways/v1` + `/deals/v2` (`price.max=0`, `country=FR`), clé en en-tête `ITAD-API-Key`,
+  URL gardées ; GamerPower = 3 listes (PC, Android, objets), une liste en panne = source en panne. Toutes les listes
+  sont lues quels que soient les réglages (filtre à l'affichage et aux notifications, comme les boutiques).
+  Dédoublonnage par titre normalisé + boutique (`dedupe`, source prioritaire complétée par les autres : date de fin,
+  prix…) ; en base, une offre reprise par une autre source garde l'état de l'ancienne ligne (pas de 2ᵉ notification)
+  et un doublon n'est pas réaffiché quand la source prioritaire est en panne. Base v6 (AutoMigration 5→6 : `kind`,
+  `drmFree`, `check_log.allFailed`). Clé ITAD : `android/.env` (modèle `.env.example`) ou variable d'environnement,
+  vide si `CI=true`, remplaçable dans Réglages › Sources. Réglages : petites boutiques + « Créer un compte », Types
+  de contenus, Sources (dernière réponse / panne, clé, « Données IsThereAnyDeal »), rappel mensuel Prime Gaming
+  (désactivé par défaut, 1ʳᵉ vérification du mois). Assistant : étape « Quelles boutiques suivez-vous ? » (4 étapes)
+  et liens « Créer un compte ». Accueil : badges DRM-Free / Android / DLC, raccourcis Prime Gaming et Humble Bundle.
+  Tests : `MoreSourcesTest` (Steam réel, ITAD d'après la spéc, GamerPower, dédoublonnage, clé en en-tête),
+  `MergeFetchTest`, `UserPrefsTest`, `AppSettingsTest`, `GameCheckerTest` (type non coché, rappel Prime),
+  `MigrationTest` (v5). Testé sur le téléphone (APK dev) : migration, accueil, raccourcis, Réglages, itch.io et
+  jeux Android cochés puis décochés.
+  **Reste à vérifier** : IsThereAnyDeal avec une vraie clé (aucune clé disponible : parseurs écrits d'après
+  `openapi.yaml`, format du filtre `price` non vérifié) ; nouvelle étape de l'assistant (vue seulement à une
+  première installation) ; rappel Prime Gaming réel. **Bonus OAuth non commencé** (à confirmer avec l'utilisateur).
 
 - [ ] **V7 — Widget d'écran d'accueil**
   Widget redimensionnable : jeux en cours (titre, boutique, « encore 3 j »), toucher un jeu = page du jeu (Custom Tab),

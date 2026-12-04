@@ -31,7 +31,7 @@ internal fun ViewModel.launchCheck(
     viewModelScope.launch {
         running.value = true
         try {
-            val errors = checker.check(origin)
+            val errors = checker.check(origin).errors
             when {
                 errors.isNotEmpty() -> show(app.getString(partial, describeErrors(app.resources, errors)))
                 done != null -> show(app.getString(done))

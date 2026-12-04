@@ -1,5 +1,6 @@
 package fr.freedrop.app.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.Insert
@@ -43,6 +44,8 @@ data class CheckLogEntry(
     /** Sources en panne et leur erreur ; vide si toutes ont répondu. */
     val errors: Map<Source, SourceError>,
     val newGames: Int,
+    /** Aucune source interrogée n'a répondu (colonne ajoutée en version 6 : les sources interrogées varient). */
+    @ColumnInfo(defaultValue = "0") val allFailed: Boolean = false,
 )
 
 @Dao
@@ -73,34 +76,36 @@ abstract class CheckLogDao {
 class SourceErrorsConverter {
     @TypeConverter
     fun toText(errors: Map<Source, SourceError>): String =
-        errors.entries.joinToString(",") { (source, error) -> "${source.name}=${codeOf(error)}" }
+        errors.entries.joinToString(",") { (source, error) -> "${source.name}=${encodeSourceError(error)}" }
 
     @TypeConverter
     fun fromText(text: String): Map<Source, SourceError> = text.split(',').filter { it.isNotEmpty() }
         .mapNotNull { item ->
             val source = Source.entries.find { it.name == item.substringBefore('=') } ?: return@mapNotNull null
-            source to errorOf(item.substringAfter('='))
+            source to decodeSourceError(item.substringAfter('='))
         }
         .toMap()
+}
 
-    private fun codeOf(error: SourceError): String = when (error) {
-        is SourceError.Http -> "http:${error.code}"
-        SourceError.NoNetwork -> "no_network"
-        SourceError.Timeout -> "timeout"
-        SourceError.Network -> "network"
-        SourceError.Unreadable -> "unreadable"
-        SourceError.Unexpected -> "unexpected"
-    }
+/** Erreur en texte court (« http:503 », « timeout »), pour le journal et l'état des sources (réglages). */
+internal fun encodeSourceError(error: SourceError): String = when (error) {
+    is SourceError.Http -> "http:${error.code}"
+    SourceError.NoNetwork -> "no_network"
+    SourceError.Timeout -> "timeout"
+    SourceError.Network -> "network"
+    SourceError.Unreadable -> "unreadable"
+    SourceError.Unexpected -> "unexpected"
+}
 
-    private fun errorOf(code: String): SourceError = when (code) {
-        "no_network" -> SourceError.NoNetwork
-        "timeout" -> SourceError.Timeout
-        "network" -> SourceError.Network
-        "unreadable" -> SourceError.Unreadable
-        else -> if (code.startsWith("http:")) {
-            code.substringAfter(':').toIntOrNull()?.let(SourceError::Http) ?: SourceError.Unexpected
-        } else {
-            SourceError.Unexpected
-        }
+/** Inverse de [encodeSourceError] ; un code inconnu (version plus récente de l'appli) donne [SourceError.Unexpected]. */
+internal fun decodeSourceError(code: String): SourceError = when (code) {
+    "no_network" -> SourceError.NoNetwork
+    "timeout" -> SourceError.Timeout
+    "network" -> SourceError.Network
+    "unreadable" -> SourceError.Unreadable
+    else -> if (code.startsWith("http:")) {
+        code.substringAfter(':').toIntOrNull()?.let(SourceError::Http) ?: SourceError.Unexpected
+    } else {
+        SourceError.Unexpected
     }
 }

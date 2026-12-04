@@ -19,6 +19,8 @@ import java.util.logging.Logger
 const val EPIC_URL =
     "https://store-site-backend-static-ipv4.ak.epicgames.com/freeGamesPromotions?locale=fr&country=FR&allowCountries=FR"
 const val GAMERPOWER_URL = "https://www.gamerpower.com/api/giveaways?type=game&platform=pc"
+const val GAMERPOWER_ANDROID_URL = "https://www.gamerpower.com/api/giveaways?platform=android"
+const val GAMERPOWER_LOOT_URL = "https://www.gamerpower.com/api/giveaways?type=loot&platform=pc"
 
 /** Lecture JSON tolérante : champs inconnus ignorés, `null` sur un champ non nul → valeur par défaut. */
 internal val SourceJson = Json {
@@ -28,11 +30,15 @@ internal val SourceJson = Json {
 }
 
 /**
- * Les sources interrogées. [idPrefix] est le début de l'id des jeux qu'elles renvoient.
- * Le nom de la constante est enregistré en base (colonne `source`) : ne pas renommer.
+ * Les sources interrogées, **par ordre de priorité** : quand deux sources proposent le même jeu, la première gagne
+ * (officielles, puis IsThereAnyDeal, puis GamerPower ; voir [dedupe]). [idPrefix] est le début de l'id des jeux
+ * qu'elles renvoient. Le nom de la constante est enregistré en base (colonnes `source`, journal) : ne pas renommer.
  */
 enum class Source(val label: String, val idPrefix: String) {
     EPIC("Epic", "epic:"),
+    STEAM("Steam", "steam:"),
+    /** Interrogée seulement avec une clé d'API (Réglages › Sources ou build local). */
+    ITAD("IsThereAnyDeal", "itad:"),
     GAMERPOWER("GamerPower", "gp:"),
 }
 
@@ -48,40 +54,75 @@ sealed interface SourceError {
     data object Unexpected : SourceError
 }
 
-/** Résultat d'une vérification : jeux en cours dédoublonnés, jeux Epic à venir, et sources en erreur. */
+/**
+ * Résultat d'une vérification : jeux en cours dédoublonnés, jeux Epic à venir, sources interrogées et sources en
+ * erreur.
+ */
 data class FetchResult(
     val games: List<Game>,
     val upcoming: List<Game>,
     /** Erreur de chaque source en panne, ex. EPIC → Http(503). Vide si tout va bien. */
     val errors: Map<Source, SourceError> = emptyMap(),
+    /** Sources interrogées : toutes, sauf IsThereAnyDeal sans clé. */
+    val queried: Set<Source> = Source.entries.toSet(),
 ) {
-    /** Vrai si [source] a répondu : seule sa liste fait foi pour savoir si un de ses jeux n'est plus proposé. */
+    /**
+     * Vrai si [source] a répondu : seule sa liste fait foi pour savoir si un de ses jeux n'est plus proposé.
+     * Une source non interrogée (IsThereAnyDeal sans clé) compte comme ayant répondu « rien » : ses jeux sont retirés.
+     */
     fun answered(source: Source): Boolean = source !in errors
+
+    /** Aucune source interrogée n'a répondu : la vérification n'a rien appris (ni notée, ni considérée comme réussie). */
+    val allFailed: Boolean get() = queried.all { it in errors }
 }
 
-/** Vrai si aucune source n'a répondu : la vérification n'a rien appris (ni notée, ni considérée comme réussie). */
-fun allSourcesFailed(errors: Map<Source, SourceError>): Boolean = errors.size == Source.entries.size
+/** Un téléchargement : URL et en-têtes en plus de ceux de l'appli → corps de la réponse (appel bloquant). */
+typealias HttpGet = (url: String, headers: Map<String, String>) -> String
 
 /**
- * Interroge Epic et GamerPower en parallèle. Une source en panne n'empêche jamais l'autre de répondre.
- * [get] télécharge une URL et renvoie le corps (appel bloquant, remplaçable dans les tests).
+ * Interroge toutes les sources en parallèle. Une source en panne n'empêche jamais les autres de répondre ; une source
+ * faite de plusieurs listes (Steam : jeux et DLC ; GamerPower : PC, Android, objets) est en panne dès qu'une de ses
+ * listes l'est (sinon les jeux de la liste manquante seraient retirés à tort).
+ * Toutes les listes sont lues quels que soient les réglages : le filtre (boutiques, types) se fait à l'affichage et
+ * aux notifications, comme pour les boutiques ; cocher un type n'annonce donc pas d'un coup ses offres en cours.
+ * [get] est remplaçable dans les tests ; [itadKey] : clé IsThereAnyDeal, null = source non interrogée.
  */
-class GameSources(private val get: (url: String) -> String) {
+class GameSources(private val get: HttpGet, private val itadKey: suspend () -> String? = { null }) {
 
     suspend fun fetchAll(now: Instant): FetchResult = coroutineScope {
-        val epic = async(Dispatchers.IO) { attempt(Source.EPIC) { parseEpic(get(EPIC_URL), now) } }
-        val gamerPower = async(Dispatchers.IO) { attempt(Source.GAMERPOWER) { parseGamerPower(get(GAMERPOWER_URL)) } }
-        val epicResult = epic.await()
-        val gamerPowerResult = gamerPower.await()
+        val key = itadKey()
+        val queried = Source.entries.filter { it != Source.ITAD || key != null }.toSet()
+        val results = queried.associateWith { source ->
+            async(Dispatchers.IO) { attempt(source) { fetch(source, key, now) } }
+        }.mapValues { it.value.await() }
+        val answers = results.values.mapNotNull { it.getOrNull() }
         FetchResult(
-            games = dedupeByTitle(epicResult.getOrNull()?.current.orEmpty() + gamerPowerResult.getOrNull().orEmpty()),
-            upcoming = epicResult.getOrNull()?.upcoming.orEmpty(),
-            errors = buildMap {
-                epicResult.exceptionOrNull()?.let { put(Source.EPIC, sourceError(it)) }
-                gamerPowerResult.exceptionOrNull()?.let { put(Source.GAMERPOWER, sourceError(it)) }
-            },
+            // Ordre de [Source] : à doublon égal, la source prioritaire est vue en premier.
+            games = dedupe(Source.entries.flatMap { results[it]?.getOrNull()?.current.orEmpty() }),
+            upcoming = answers.flatMap { it.upcoming },
+            errors = results.mapNotNull { (source, result) -> result.exceptionOrNull()?.let { source to sourceError(it) } }.toMap(),
+            queried = queried,
         )
     }
+
+    private fun fetch(source: Source, itadKey: String?, now: Instant): SourceGames = when (source) {
+        Source.EPIC -> parseEpic(get(EPIC_URL, emptyMap()), now).let { SourceGames(it.current, it.upcoming) }
+        Source.STEAM -> SourceGames(
+            parseSteam(get(STEAM_GAMES_URL, emptyMap()), Kind.GAME) + parseSteam(get(STEAM_DLC_URL, emptyMap()), Kind.DLC),
+        )
+        Source.ITAD -> {
+            val headers = mapOf(ITAD_KEY_HEADER to requireNotNull(itadKey))
+            SourceGames(parseItadGiveaways(get(ITAD_GIVEAWAYS_URL, headers)) + parseItadDeals(get(ITAD_DEALS_URL, headers)))
+        }
+        Source.GAMERPOWER -> SourceGames(
+            parseGamerPower(get(GAMERPOWER_URL, emptyMap()), Kind.GAME) +
+                parseGamerPower(get(GAMERPOWER_ANDROID_URL, emptyMap()), Kind.ANDROID) +
+                parseGamerPower(get(GAMERPOWER_LOOT_URL, emptyMap()), Kind.DLC),
+        )
+    }
+
+    /** Jeux d'une source : en cours, et à venir (Epic seulement). */
+    private class SourceGames(val current: List<Game>, val upcoming: List<Game> = emptyList())
 
     private fun <T> attempt(source: Source, block: () -> T): Result<T> = try {
         Result.success(block())
@@ -119,12 +160,15 @@ fun newHttpClient(): OkHttpClient = OkHttpClient.Builder()
  * Téléchargement HTTP avec un User-Agent explicite. [client] n'est demandé qu'au premier appel,
  * déjà hors du thread principal.
  */
-class OkHttpGet(private val client: () -> OkHttpClient) : (String) -> String {
-    override fun invoke(url: String): String {
+class OkHttpGet(private val client: () -> OkHttpClient) : (String) -> String, HttpGet {
+    override fun invoke(url: String): String = invoke(url, emptyMap())
+
+    override fun invoke(url: String, headers: Map<String, String>): String {
         val request = Request.Builder()
             .url(url)
             .header("User-Agent", APP_USER_AGENT)
             .header("Accept", "application/json")
+            .apply { headers.forEach { (name, value) -> header(name, value) } }
             .build()
         client().newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw HttpStatusException(response.code)

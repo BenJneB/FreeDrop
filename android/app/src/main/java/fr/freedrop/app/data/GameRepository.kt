@@ -11,6 +11,7 @@ import fr.freedrop.app.data.source.FetchResult
 import fr.freedrop.app.data.source.GameSources
 import fr.freedrop.app.data.source.Source
 import fr.freedrop.app.data.source.SourceError
+import fr.freedrop.app.data.source.dedupeKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -33,13 +34,13 @@ class GameRepository(
     private val prefs: Flow<UserPrefs>,
     private val clock: () -> Instant = Instant::now,
 ) {
-    /** Jeux encore proposés, ni récupérés ni ignorés, des boutiques suivies. Suit la base et les réglages. */
+    /** Jeux encore proposés, ni récupérés ni ignorés, des boutiques et types suivis. Suit la base et les réglages. */
     val visibleGames: Flow<List<GameEntity>> =
-        combine(dao.observeVisible(), prefs) { games, prefs -> games.filter { prefs.follows(it.store) } }
+        combine(dao.observeVisible(), prefs) { games, prefs -> games.filter(prefs::shows) }
 
     /**
-     * Jeux de la base pour l'historique : ceux des boutiques suivies, plus les jeux récupérés de toutes les boutiques
-     * (un jeu récupéré reste acquis même si l'on ne suit plus sa boutique).
+     * Jeux de la base pour l'historique : ceux des boutiques et types suivis, plus les jeux récupérés de toutes les
+     * boutiques (un jeu récupéré reste acquis même si l'on ne suit plus sa boutique).
      */
     val allGames: Flow<List<GameEntity>> =
         combine(dao.observeAll(), prefs) { games, prefs -> games.filter(prefs::showsInHistory) }
@@ -52,7 +53,7 @@ class GameRepository(
         dao.mergeAndPurge(purgeBefore = now - PURGE_AFTER) { existing ->
             mergeFetch(existing, result, now).also { newGames = it.newGames }.rows
         }
-        RefreshResult(result.errors, newGames)
+        RefreshResult(result.errors, newGames, result.allFailed, result.queried)
     }
 
     /** Vérifications récentes (écran « Journal »), de la plus récente à la plus ancienne. */
@@ -60,7 +61,12 @@ class GameRepository(
 
     /** Note une vérification dans le journal (les plus anciennes au-delà de 50 sont supprimées). */
     suspend fun logCheck(origin: CheckOrigin, refresh: RefreshResult) =
-        log.record(CheckLogEntry(at = clock(), origin = origin, errors = refresh.errors, newGames = refresh.newGames))
+        log.record(
+            CheckLogEntry(
+                at = clock(), origin = origin, errors = refresh.errors, newGames = refresh.newGames,
+                allFailed = refresh.allFailed,
+            ),
+        )
 
     /** Jeux en cours jamais notifiés, de toutes les boutiques (ceux des boutiques non suivies sont marqués sans notification). */
     suspend fun gamesToNotify(): List<GameEntity> = selectToNotify(dao.getNotNotified(), clock())
@@ -78,8 +84,17 @@ class GameRepository(
     suspend fun setDismissed(id: String, dismissed: Boolean) = dao.setDismissed(id, dismissed)
 }
 
-/** Résultat de [GameRepository.refresh] : erreur de chaque source en panne (vide si tout va bien), jeux nouveaux en base. */
-data class RefreshResult(val errors: Map<Source, SourceError>, val newGames: Int)
+/**
+ * Résultat de [GameRepository.refresh] : erreur de chaque source en panne (vide si tout va bien), jeux nouveaux en
+ * base, et [allFailed] si aucune source interrogée n'a répondu.
+ */
+data class RefreshResult(
+    val errors: Map<Source, SourceError>,
+    val newGames: Int,
+    val allFailed: Boolean = false,
+    /** Sources interrogées (IsThereAnyDeal seulement avec une clé). */
+    val queried: Set<Source> = Source.entries.toSet(),
+)
 
 /** Parmi des jeux jamais notifiés, ceux à notifier maintenant : en cours (un jeu à venir le sera quand il démarre). */
 internal fun selectToNotify(games: List<GameEntity>, now: Instant): List<GameEntity> =
@@ -97,13 +112,28 @@ internal fun selectToRemind(games: List<GameEntity>, now: Instant): List<GameEnt
  * - un jeu reçu est créé, ou mis à jour en gardant son état local (notifié, récupéré, ignoré, rappelé, première apparition) ;
  * - un jeu absent de la réponse d'une source **qui a répondu** n'est plus proposé (`available = false`).
  *   Une source en panne ne retire donc jamais ses jeux de la liste.
+ *
+ * Plusieurs sources (V6) : un même jeu ([dedupeKey]) n'est gardé qu'une fois en base.
+ * - Une offre reçue d'une nouvelle source qui en remplace une autre (Steam direct au lieu de GamerPower) reprend
+ *   l'état de l'ancienne ligne, encore proposée : pas de seconde notification, « récupéré » gardé ;
+ * - une offre d'une source moins prioritaire est écartée tant qu'une source plus prioritaire, en panne cette
+ *   fois-ci, la propose encore en base : sinon la panne ferait réapparaître le doublon.
  */
 internal fun mergeFetch(existing: List<GameEntity>, result: FetchResult, now: Instant): Merge {
     val byId = existing.associateBy { it.id }
-    val fetched = (result.games + result.upcoming).distinctBy { it.id }
+    val available = existing.filter { it.available }
+    // Doublon tenu par une source en panne : priorité (ordre de Source) de la meilleure d'entre elles.
+    val heldByFailedSource = available.filter { !result.answered(it.source) }
+        .groupBy { dedupeKey(it.title, it.store) }
+        .mapValues { (_, rows) -> rows.minOf { it.source.ordinal } }
+    val availableByKey = available.groupBy { dedupeKey(it.title, it.store) }
+    val fetched = (result.games + result.upcoming).distinctBy { it.id }.filter { game ->
+        (heldByFailedSource[dedupeKey(game.title, game.store)] ?: Int.MAX_VALUE) >= game.source.ordinal
+    }
     val fetchedIds = fetched.mapTo(HashSet()) { it.id }
 
     var newGames = 0
+    val replaced = HashSet<String>()
     val upserts = fetched.map { game ->
         val fresh = GameEntity(
             id = game.id,
@@ -118,23 +148,29 @@ internal fun mergeFetch(existing: List<GameEntity>, result: FetchResult, now: In
             worthCents = game.worth?.cents,
             currency = game.worth?.currency,
             description = game.description,
+            kind = game.kind,
+            drmFree = game.drmFree,
             firstSeenAt = now,
             lastSeenAt = now,
             available = true,
         )
-        // Jeu déjà connu : seules les données de la source changent, l'état local est gardé.
-        byId[game.id]?.let { old ->
+        // Jeu déjà connu (même id, ou même offre venue d'une autre source) : seules les données de la source
+        // changent, l'état local est gardé.
+        val old = byId[game.id]
+            ?: availableByKey[dedupeKey(game.title, game.store)]?.firstOrNull { it.id !in fetchedIds }
+                ?.also { replaced += it.id } // retirée plus bas, même si sa source est en panne
+        old?.let {
             fresh.copy(
-                firstSeenAt = old.firstSeenAt,
-                notified = old.notified,
-                claimed = old.claimed,
-                dismissed = old.dismissed,
-                reminded = old.reminded,
+                firstSeenAt = it.firstSeenAt,
+                notified = it.notified,
+                claimed = it.claimed,
+                dismissed = it.dismissed,
+                reminded = it.reminded,
             )
         } ?: fresh.also { newGames++ }
     }
     val gone = existing
-        .filter { it.available && it.id !in fetchedIds && result.answered(it.source) }
+        .filter { it.available && it.id !in fetchedIds && (result.answered(it.source) || it.id in replaced) }
         .map { it.copy(available = false) }
     return Merge(upserts + gone, newGames)
 }

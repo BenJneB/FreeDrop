@@ -6,6 +6,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.core.app.ApplicationProvider
+import fr.freedrop.app.data.source.Kind
 import fr.freedrop.app.data.source.Source
 import fr.freedrop.app.data.source.Store
 import kotlinx.coroutines.flow.first
@@ -121,6 +122,24 @@ class MigrationTest {
         assertNull(game.worth)
         assertNull(game.worthCents)
         assertNull(game.description)
+    }
+
+    @Test
+    fun `version 5 - jeux PC sans DRM-Free, journal - panne totale reconnue`() {
+        createDatabase(5) {
+            insert(it, "gp:1", "Steam", claimed = true)
+            it.execSQL("UPDATE games SET source = 'GAMERPOWER'")
+            val log = "INSERT INTO check_log (at, origin, errors, newGames) VALUES (1, 'BACKGROUND', ?, 0)"
+            it.execSQL(log, arrayOf("EPIC=http:503,GAMERPOWER=timeout"))
+            it.execSQL(log, arrayOf("EPIC=http:503"))
+            it.execSQL(log, arrayOf(""))
+        }
+        val game = openWithApp().getValue("gp:1")
+        assertTrue(game.claimed)
+        assertEquals(Kind.GAME, game.kind)
+        assertFalse(game.drmFree)
+        val log = runBlocking { room!!.checkLogDao().observeAll().first() }.sortedBy { it.id }
+        assertEquals(listOf(true, false, false), log.map { it.allFailed })
     }
 
     private companion object {

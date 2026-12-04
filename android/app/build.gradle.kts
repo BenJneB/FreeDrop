@@ -6,10 +6,20 @@ plugins {
     alias(libs.plugins.room)
 }
 
+// Valeurs locales : variable d'environnement, sinon ligne `NOM=valeur` du fichier android/.env (ignoré par git,
+// modèle dans android/.env.example). Le fichier est relu à chaque build.
+val dotEnv: Map<String, String> = providers.fileContents(rootProject.layout.projectDirectory.file(".env")).asText.orNull
+    ?.lineSequence()
+    ?.map(String::trim)
+    ?.filter { it.isNotEmpty() && !it.startsWith("#") && '=' in it }
+    ?.associate { it.substringBefore('=').trim() to it.substringAfter('=').trim().removeSurrounding("\"") }
+    .orEmpty()
+fun env(name: String): String? =
+    (providers.environmentVariable(name).orNull ?: dotEnv[name])?.takeIf { it.isNotBlank() }
+
 // Signature stable des APK distribués : fournie par GitHub Actions (secrets du dépôt, voir android/README.md)
-// ou, en local, par des variables d'environnement du même nom. Sans elle, l'APK release est signé avec la clé
-// de debug : il s'installe, mais ne pourra pas être mis à jour par un APK signé avec la vraie clé.
-fun env(name: String): String? = providers.environmentVariable(name).orNull?.takeIf { it.isNotBlank() }
+// ou, en local, par des variables du même nom (environnement ou .env). Sans elle, l'APK release est signé avec la
+// clé de debug : il s'installe, mais ne pourra pas être mis à jour par un APK signé avec la vraie clé.
 val keystore = env("ANDROID_KEYSTORE_FILE")?.let { file(it) }?.takeIf { it.isFile }
 val storePass = env("ANDROID_KEYSTORE_PASSWORD")
 val alias = env("ANDROID_KEY_ALIAS")
@@ -28,6 +38,10 @@ val buildNumber = env("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
 // Fourni par GitHub Actions ; en local, le dépôt public de l'appli.
 val githubRepository = env("GITHUB_REPOSITORY") ?: "BenJneB/FreeDrop"
 
+// Clé IsThereAnyDeal (PLAN-V2.md, annexe C) : builds locaux seulement, jamais dans les APK de la CI (les Releases
+// sont publiques et une clé s'extrait d'un APK). Une clé saisie dans Réglages › Sources la remplace.
+val itadApiKey = if (env("CI") == "true") "" else env("ITAD_API_KEY").orEmpty()
+
 android {
     namespace = "fr.freedrop.app"
     compileSdk = 37
@@ -39,6 +53,7 @@ android {
         versionCode = buildNumber
         versionName = "0.2.$buildNumber"
         buildConfigField("String", "GITHUB_REPOSITORY", "\"$githubRepository\"")
+        buildConfigField("String", "ITAD_API_KEY", "\"${itadApiKey.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
     }
 
     signingConfigs {

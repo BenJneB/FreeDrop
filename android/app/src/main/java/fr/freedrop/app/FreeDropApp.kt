@@ -59,8 +59,10 @@ class AppContainer(context: Context) {
     /** Construit au premier téléchargement (hors du thread principal), pas au démarrage. */
     val httpClient by lazy { newHttpClient() }
     val settings = AppSettings(context.settingsDataStore)
+    /** Clé IsThereAnyDeal : celle saisie dans les Réglages, sinon celle du build local ; null = source désactivée. */
+    suspend fun itadKey(): String? = settings.itadKey.first() ?: BuildConfig.ITAD_API_KEY.takeIf(String::isNotBlank)
     val repository = GameRepository(
-        database.gameDao(), GameSources(OkHttpGet { httpClient }), database.checkLogDao(), settings.prefs,
+        database.gameDao(), GameSources(OkHttpGet { httpClient }, ::itadKey), database.checkLogDao(), settings.prefs,
     )
     val notifier = Notifier(context)
     val checker = GameChecker(repository, notifier, settings)

@@ -24,6 +24,7 @@ import fr.freedrop.app.BuildConfig
 import fr.freedrop.app.MainActivity
 import fr.freedrop.app.R
 import fr.freedrop.app.data.db.GameEntity
+import fr.freedrop.app.ui.PRIME_GAMING_URL
 import fr.freedrop.app.ui.customTabIntent
 import fr.freedrop.app.ui.formatDateTime
 import fr.freedrop.app.update.AvailableUpdate
@@ -42,6 +43,8 @@ interface GameNotifier {
     fun show(item: Prepared, reminder: Boolean, grouped: Boolean)
     fun showSummary(games: List<GameEntity>)
     fun cancelOrphanSummary(removed: Collection<String>)
+    /** Rappel mensuel « Voir les jeux Prime Gaming » ; faux si rien ne s'affiche (permission, canal coupé). */
+    fun notifyPrimeGaming(): Boolean
 }
 
 /** Notification d'un jeu prête à afficher : l'image (téléchargement lent, annulable) est déjà chargée. */
@@ -152,6 +155,28 @@ class Notifier(private val context: Context) : GameNotifier {
         return true
     }
 
+    /** Sur le canal des rappels ; la toucher ouvre la page Prime Gaming dans Chrome. */
+    @SuppressLint("MissingPermission")
+    override fun notifyPrimeGaming(): Boolean {
+        if (!canNotify(CHANNEL_REMINDERS)) return false
+        val notification = NotificationCompat.Builder(context, CHANNEL_REMINDERS)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(context.getString(R.string.notif_prime_title))
+            .setContentText(context.getString(R.string.notif_prime_text))
+            .setContentIntent(
+                PendingIntent.getActivity(
+                    context,
+                    ID_PRIME,
+                    customTabIntent(context, PRIME_GAMING_URL).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                ),
+            )
+            .setAutoCancel(true)
+            .build()
+        manager.notify(ID_PRIME, notification)
+        return true
+    }
+
     /** Retire la notification d'un jeu (ex. après « Déjà récupéré »), et le résumé s'il ne résume plus rien. */
     fun cancel(gameId: String) {
         manager.cancel(gameId, ID_GAME)
@@ -241,6 +266,7 @@ class Notifier(private val context: Context) : GameNotifier {
         private const val ID_SUMMARY = 2
         private const val ID_TEST = 3
         private const val ID_UPDATE = 4
+        private const val ID_PRIME = 5
 
         /** Android 13+ : la permission POST_NOTIFICATIONS n'est pas encore accordée. */
         fun needsPermission(context: Context): Boolean =
