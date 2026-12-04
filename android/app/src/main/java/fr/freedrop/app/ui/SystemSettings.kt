@@ -48,6 +48,13 @@ object SystemSettings {
         appDetails(context),
     )
 
+    /** « Installer des applis inconnues » pour FreeDrop (mise à jour intégrée) ; sinon les paramètres de l'appli. */
+    fun openInstallPermission(context: Context) = startFirst(
+        context,
+        Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:${context.packageName}".toUri()),
+        appDetails(context),
+    )
+
     private fun appDetails(context: Context) =
         Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri())
 

@@ -71,6 +71,27 @@
     <string name="check_partial">Vérification terminée, source indisponible — %s</string>
     <string name="check_failed">Vérification impossible, réessayez plus tard</string>
 
+    <!-- Mise à jour de l'appli -->
+    <string name="settings_app">Application</string>
+    <string name="settings_version">Version installée : %s</string>
+    <string name="update_check">Rechercher une mise à jour</string>
+    <string name="update_checking">Recherche…</string>
+    <string name="update_help">FreeDrop recherche aussi une nouvelle version une fois par jour, en arrière-plan, et vous prévient par une notification.</string>
+    <string name="update_disabled_dev">Version de développement : pas de mise à jour automatique.</string>
+    <string name="update_up_to_date">FreeDrop est à jour (%s)</string>
+    <string name="update_check_failed">Recherche impossible, réessayez plus tard</string>
+    <string name="update_available">FreeDrop %s est disponible</string>
+    <string name="update_install_help">Installer télécharge la nouvelle version puis ouvre l\'installeur d\'Android. Vos jeux et réglages sont conservés.</string>
+    <string name="update_install">Installer</string>
+    <string name="update_downloading">Téléchargement…</string>
+    <string name="update_download_failed">Téléchargement impossible, réessayez plus tard</string>
+    <string name="update_allow_install">Autorisez FreeDrop à installer des applis, puis revenez et touchez à nouveau « Installer »</string>
+    <string name="update_invalid">Le fichier téléchargé n\'est pas la version annoncée : installation annulée</string>
+    <string name="update_incompatible">Cette version ne peut pas remplacer l\'appli installée, signée avec une autre clé (APK construit en local). Désinstallez FreeDrop, puis installez l\'APK de la dernière Release depuis GitHub : vos jeux et réglages seront perdus.</string>
+    <string name="channel_updates">Mises à jour de FreeDrop</string>
+    <string name="notif_update_title">FreeDrop %s est disponible</string>
+    <string name="notif_update_text">Touchez pour l\'installer depuis les Réglages.</string>
+
     <!-- Assistant de premier lancement -->
     <string name="onboarding_step">Étape %1$d sur %2$d</string>
     <string name="onboarding_next">Suivant</string>

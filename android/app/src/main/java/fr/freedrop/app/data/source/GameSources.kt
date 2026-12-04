@@ -123,7 +123,7 @@ class OkHttpGet(private val client: () -> OkHttpClient) : (String) -> String {
     override fun invoke(url: String): String {
         val request = Request.Builder()
             .url(url)
-            .header("User-Agent", USER_AGENT)
+            .header("User-Agent", APP_USER_AGENT)
             .header("Accept", "application/json")
             .build()
         client().newCall(request).execute().use { response ->
@@ -131,8 +131,7 @@ class OkHttpGet(private val client: () -> OkHttpClient) : (String) -> String {
             return response.body.string()
         }
     }
-
-    private companion object {
-        val USER_AGENT = userAgent(BuildConfig.VERSION_NAME, BuildConfig.GITHUB_REPOSITORY)
-    }
 }
+
+/** User-Agent de toutes les requêtes de l'appli (sources, GitHub, téléchargement des mises à jour). */
+internal val APP_USER_AGENT = userAgent(BuildConfig.VERSION_NAME, BuildConfig.GITHUB_REPOSITORY)

@@ -2,6 +2,7 @@ package fr.freedrop.app.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
@@ -17,9 +18,10 @@ private enum class Screen { Home, History, Settings, Reliability }
 /**
  * Racine de l'interface : l'assistant tant qu'il n'a pas été terminé, sinon l'accueil et ses écrans.
  * Navigation volontairement simple (pas de bibliothèque) : Accueil → Historique, Accueil → Réglages → Fiabilité.
+ * [openSettings] : ouvrir les Réglages (notification de mise à jour), puis [onSettingsOpened].
  */
 @Composable
-fun AppRoot() {
+fun AppRoot(openSettings: Boolean = false, onSettingsOpened: () -> Unit = {}) {
     val settings = LocalContext.current.appContainer.settings
     val scope = rememberCoroutineScope()
     // null le temps de lire les réglages : rien n'est affiché (quelques millisecondes).
@@ -33,6 +35,13 @@ fun AppRoot() {
             // Fiabilité s'ouvre depuis les Réglages ; les autres écrans depuis l'accueil.
             val back = { screen = if (screen == Screen.Reliability) Screen.Settings else Screen.Home }
             BackHandler(enabled = screen != Screen.Home, onBack = back)
+            // Notification « mise à jour disponible » : Réglages, d'où le retour ramène à l'accueil.
+            LaunchedEffect(openSettings) {
+                if (openSettings) {
+                    screen = Screen.Settings
+                    onSettingsOpened()
+                }
+            }
             when (screen) {
                 Screen.Home -> HomeScreen(
                     onOpenHistory = { screen = Screen.History },

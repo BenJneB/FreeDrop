@@ -1,0 +1,18 @@
+{
+  "tag_name": "android-v0.2.42",
+  "name": "FreeDrop 0.2.42",
+  "draft": false,
+  "prerelease": false,
+  "body": "versionCode: 42\r\n\r\nAPK construit depuis `main` (abc123). Installer : voir android/README.md.\r\n\r\n## Changements\r\n\r\n- versionCode: 99 dans un titre de commit\r\n",
+  "assets": [
+    {
+      "name": "notes.txt",
+      "browser_download_url": "https://github.com/proprio/depot/releases/download/android-v0.2.42/notes.txt"
+    },
+    {
+      "name": "freedrop-0.2.42.apk",
+      "content_type": "application/vnd.android.package-archive",
+      "browser_download_url": "https://github.com/proprio/depot/releases/download/android-v0.2.42/freedrop-0.2.42.apk"
+    }
+  ]
+}

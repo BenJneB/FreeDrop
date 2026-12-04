@@ -92,7 +92,7 @@ Un commit par jalon (fait par l'utilisateur).
   dernière Release publiée, 20 derniers sinon). Une Release en cours n'est plus annulée (annulation gardée pour les PR).
   **Reste à vérifier** : première fusion sur `main` (aujourd'hui « First commit » seul).
 
-- [ ] **V3 — Mise à jour intégrée**
+- [x] **V3 — Mise à jour intégrée** (2026-12-04 ; reste : test réel N → N+1, voir ci-dessous)
   - Vérification de la dernière Release au plus une fois par jour (dans le Worker) et via un bouton « Rechercher une
     mise à jour » dans Réglages ;
   - si plus récente : notification (canal « Mises à jour ») + bandeau dans Réglages ; « Installer » télécharge l'APK et
@@ -102,6 +102,19 @@ Un commit par jalon (fait par l'utilisateur).
     cherche et installe les mises à jour (pas de bannière dans « FreeDrop dev ») ;
   - URL de l'API construite depuis `BuildConfig.GITHUB_REPOSITORY` (ajouté en V0 pour le User-Agent).
   *Critère : depuis la version N, l'appli propose et installe la N+1 sans passer par github.com.*
+  Fait : paquet `update/` — `parseRelease` (ligne `versionCode: N`, APK limité à
+  `github.com/<dépôt>/releases/download/`, pré-versions et Releases sans `versionCode` ignorées ; 404 = aucune
+  Release = à jour) ; `UpdateChecker` (dernière version trouvée dans le DataStore, recherche du Worker au plus toutes
+  les 23 h, notification une seule fois par version, retentée si elle n'a pas pu s'afficher) ; `ApkInstaller`
+  (droit « applis inconnues » vérifié avant de télécharger, APK dans `cache/updates` via `FileProvider`, paquet,
+  `versionCode` et empreintes de signature comparés à l'appli installée avant d'ouvrir l'installeur). Signature
+  différente : bandeau explicatif, plus de bouton ni de notification pour cette version. Canal « Mises à jour de
+  FreeDrop » ; la notification ouvre les Réglages (`freedrop://settings`). Réglages : bandeau en haut, section
+  « Application » (version, « Rechercher une mise à jour ») ; `BuildConfig.UPDATES_ENABLED` faux dans « FreeDrop dev ».
+  Tests : `UpdateCheckerTest` (9 cas). Testé sur le téléphone : APK dev seulement (section sans recherche, lien
+  vers les Réglages, retour).
+  **Reste à vérifier** : le parcours complet demande une Release publiée sur `main` (`releases/latest` ignore les
+  pré-versions ; il n'y a aujourd'hui que des `0.1.N` en pré-version) et une version N installée signée par la CI.
 
 - [ ] **V4 — Journal des vérifications**
   Écran « Journal » (depuis Fiabilité) : 50 dernières vérifications avec heure, origine (ouverture, tirer, arrière-plan,

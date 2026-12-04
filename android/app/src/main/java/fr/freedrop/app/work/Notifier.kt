@@ -9,6 +9,7 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.os.Build
 import android.util.Log
+import androidx.annotation.StringRes
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -19,11 +20,13 @@ import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.toBitmap
+import fr.freedrop.app.BuildConfig
 import fr.freedrop.app.MainActivity
 import fr.freedrop.app.R
 import fr.freedrop.app.data.db.GameEntity
 import fr.freedrop.app.ui.customTabIntent
 import fr.freedrop.app.ui.formatDateTime
+import fr.freedrop.app.update.AvailableUpdate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -45,8 +48,9 @@ interface GameNotifier {
 class Prepared(val game: GameEntity, internal val image: Bitmap?)
 
 /**
- * Notifications « nouveau jeu gratuit » (une par jeu, regroupées au-delà de [GROUP_THRESHOLD]) et rappels avant
- * la fin d'un jeu. Les deux ont leur propre canal, réglable dans Android ; le rappel remplace la notification du jeu.
+ * Notifications « nouveau jeu gratuit » (une par jeu, regroupées au-delà de [GROUP_THRESHOLD]), rappels avant
+ * la fin d'un jeu et nouvelle version de l'appli. Chacune a son canal, réglable dans Android ; le rappel remplace
+ * la notification du jeu.
  */
 class Notifier(private val context: Context) : GameNotifier {
 
@@ -54,17 +58,18 @@ class Notifier(private val context: Context) : GameNotifier {
 
     /** Crée les canaux (sans effet s'ils existent déjà). À appeler au démarrage de l'appli. */
     fun createChannels() {
-        manager.createNotificationChannelsCompat(
-            listOf(
-                NotificationChannelCompat.Builder(CHANNEL_NEW_GAMES, NotificationManagerCompat.IMPORTANCE_DEFAULT)
-                    .setName(context.getString(R.string.channel_new_games))
-                    .build(),
-                NotificationChannelCompat.Builder(CHANNEL_REMINDERS, NotificationManagerCompat.IMPORTANCE_DEFAULT)
-                    .setName(context.getString(R.string.channel_reminders))
-                    .build(),
-            ),
-        )
+        val channels = buildList {
+            add(channel(CHANNEL_NEW_GAMES, R.string.channel_new_games))
+            add(channel(CHANNEL_REMINDERS, R.string.channel_reminders))
+            if (BuildConfig.UPDATES_ENABLED) add(channel(CHANNEL_UPDATES, R.string.channel_updates)) // pas dans « FreeDrop dev »
+        }
+        manager.createNotificationChannelsCompat(channels)
     }
+
+    private fun channel(id: String, @StringRes name: Int) =
+        NotificationChannelCompat.Builder(id, NotificationManagerCompat.IMPORTANCE_DEFAULT)
+            .setName(context.getString(name))
+            .build()
 
     /** Vrai si les notifications peuvent s'afficher (permission Android 13+ accordée et notifications activées). */
     fun canNotify(): Boolean = !needsPermission(context) && manager.areNotificationsEnabled()
@@ -130,6 +135,21 @@ class Notifier(private val context: Context) : GameNotifier {
         return true
     }
 
+    /** « FreeDrop X est disponible » ; la toucher ouvre les Réglages (bandeau « Installer »). Faux si rien ne s'affiche. */
+    @SuppressLint("MissingPermission")
+    fun notifyUpdate(update: AvailableUpdate): Boolean {
+        if (!canNotify(CHANNEL_UPDATES)) return false
+        val notification = NotificationCompat.Builder(context, CHANNEL_UPDATES)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(context.getString(R.string.notif_update_title, update.versionName))
+            .setContentText(context.getString(R.string.notif_update_text))
+            .setContentIntent(openSettingsIntent())
+            .setAutoCancel(true)
+            .build()
+        manager.notify(ID_UPDATE, notification)
+        return true
+    }
+
     /** Retire la notification d'un jeu (ex. après « Déjà récupéré »), et le résumé s'il ne résume plus rien. */
     fun cancel(gameId: String) {
         manager.cancel(gameId, ID_GAME)
@@ -183,6 +203,16 @@ class Notifier(private val context: Context) : GameNotifier {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
+    /** Ouvre les Réglages, dans l'activité déjà affichée s'il y en a une (voir MainActivity.onNewIntent). */
+    private fun openSettingsIntent(): PendingIntent = PendingIntent.getActivity(
+        context,
+        0,
+        Intent(context, MainActivity::class.java)
+            .setData(MainActivity.SETTINGS_URI.toUri())
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
     /** Image du jeu pour BigPictureStyle ; null si absente ou illisible (la notification part quand même). */
     private suspend fun loadImage(url: String?): Bitmap? {
         if (url == null) return null
@@ -201,12 +231,14 @@ class Notifier(private val context: Context) : GameNotifier {
         private const val TAG = "Notifier"
         const val CHANNEL_NEW_GAMES = "new_games"
         const val CHANNEL_REMINDERS = "reminders"
+        const val CHANNEL_UPDATES = "updates"
         private const val GROUP_NEW_GAMES = "fr.freedrop.app.NEW_GAMES"
         /** Au-delà, les notifications « nouveau jeu » sont regroupées sous un résumé. */
         const val GROUP_THRESHOLD = 3
         private const val ID_GAME = 1 // + le tag = id du jeu
         private const val ID_SUMMARY = 2
         private const val ID_TEST = 3
+        private const val ID_UPDATE = 4
 
         /** Android 13+ : la permission POST_NOTIFICATIONS n'est pas encore accordée. */
         fun needsPermission(context: Context): Boolean =

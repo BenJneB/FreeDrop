@@ -24,7 +24,7 @@ if (keystore != null && !signingComplete) {
 // Même calcul dans .github/workflows/android.yml (VERSION_CODE / VERSION_NAME).
 val buildNumber = env("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
 
-// Dépôt GitHub (« propriétaire/dépôt ») : URL du User-Agent, puis source des mises à jour (V3).
+// Dépôt GitHub (« propriétaire/dépôt ») : URL du User-Agent et source des mises à jour intégrées.
 // Fourni par GitHub Actions ; en local, le dépôt public de l'appli.
 val githubRepository = env("GITHUB_REPOSITORY") ?: "BenJneB/FreeDrop"
 
@@ -58,12 +58,15 @@ android {
         debug {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-dev"
+            // Mise à jour intégrée (V3) réservée au paquet release : l'APK de dev ne cherche ni n'installe rien.
+            buildConfigField("boolean", "UPDATES_ENABLED", "false")
         }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            buildConfigField("boolean", "UPDATES_ENABLED", "true")
         }
     }
 

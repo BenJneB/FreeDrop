@@ -14,6 +14,8 @@ import fr.freedrop.app.data.source.GameSources
 import fr.freedrop.app.data.source.OkHttpGet
 import fr.freedrop.app.data.source.newHttpClient
 import fr.freedrop.app.data.settingsDataStore
+import fr.freedrop.app.update.ApkInstaller
+import fr.freedrop.app.update.UpdateChecker
 import fr.freedrop.app.work.CheckWorker
 import fr.freedrop.app.work.GameChecker
 import fr.freedrop.app.work.Notifier
@@ -60,6 +62,14 @@ class AppContainer(context: Context) {
     val repository = GameRepository(database.gameDao(), GameSources(OkHttpGet { httpClient }), settings.prefs)
     val notifier = Notifier(context)
     val checker = GameChecker(repository, notifier, settings)
+    val updater = UpdateChecker(
+        store = context.settingsDataStore,
+        get = OkHttpGet { httpClient },
+        repository = BuildConfig.GITHUB_REPOSITORY,
+        currentVersionCode = BuildConfig.VERSION_CODE,
+        enabled = BuildConfig.UPDATES_ENABLED,
+    )
+    val installer = ApkInstaller(context) { httpClient }
 }
 
 val Context.appContainer: AppContainer
