@@ -363,13 +363,15 @@ private fun TestNotificationButton(viewModel: SettingsViewModel, snackbar: Snack
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val blockedText = stringResource(R.string.notifications_blocked)
-    val showBlocked = { scope.launch { snackbar.showSnackbar(blockedText) } }
+    val showBlocked: () -> Unit = { scope.launch { snackbar.showSnackbar(blockedText) } }
+    // Permission refusée, ou notifications coupées dans les réglages d'Android : rien ne s'affiche.
+    val sendOrShowBlocked = { if (!viewModel.sendTestNotification()) showBlocked() }
     val request = rememberNotificationPermissionRequest { granted ->
-        if (granted) viewModel.sendTestNotification() else showBlocked()
+        if (granted) sendOrShowBlocked() else showBlocked()
     }
     OutlinedButton(onClick = {
         when {
-            !Notifier.needsPermission(context) -> if (!viewModel.sendTestNotification()) showBlocked()
+            !Notifier.needsPermission(context) -> sendOrShowBlocked()
             request.canAsk -> request.launch()
             else -> showBlocked()
         }

@@ -97,6 +97,21 @@ android {
 
     // Tests Robolectric (vraie base SQLite sur la JVM) : ils ont besoin des ressources de l'appli.
     testOptions.unitTests.isIncludeAndroidResources = true
+
+    // Android Lint (./gradlew lintDebug, job « Lint » de la CI) : le moindre avertissement fait échouer.
+    lint {
+        warningsAsErrors = true
+        abortOnError = true
+        // Versions des dépendances : Dependabot (.github/dependabot.yml) propose les mises à jour chaque semaine.
+        disable += setOf("GradleDependency", "AndroidGradlePluginVersion", "NewerVersionAvailable")
+    }
+}
+
+// En CI, un avertissement du compilateur Kotlin fait échouer le build (en local, il reste un avertissement).
+kotlin {
+    compilerOptions {
+        allWarningsAsErrors = env("CI") == "true"
+    }
 }
 
 // Schémas de la base versionnés dans le dépôt, pour écrire les migrations des prochains jalons.

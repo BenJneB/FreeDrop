@@ -7,6 +7,9 @@ import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 import java.time.Instant
 
+/** Taille des paquets d'ids d'une requête `IN (…)`, sous la limite de 999 paramètres des anciens SQLite. */
+internal const val SQL_CHUNK = 500
+
 @Dao
 abstract class GameDao {
 
@@ -55,10 +58,21 @@ abstract class GameDao {
     @Query("DELETE FROM games WHERE available = 0 AND claimed = 0 AND COALESCE(endsAt, lastSeenAt) < :before")
     abstract suspend fun purgeOlderThan(before: Instant)
 
-    /** Remplace les lignes par celles que calcule [merge] à partir de la base actuelle, puis purge, en une transaction. */
+    @Query("DELETE FROM games WHERE id IN (:ids)")
+    abstract suspend fun deleteAll(ids: List<String>)
+
+    /**
+     * Écrit les lignes et supprime les ids que calcule [merge] à partir de la base actuelle, puis purge, en une
+     * transaction.
+     */
     @Transaction
-    open suspend fun mergeAndPurge(purgeBefore: Instant, merge: (List<GameEntity>) -> List<GameEntity>) {
-        upsertAll(merge(getAll()))
+    open suspend fun mergeAndPurge(
+        purgeBefore: Instant,
+        merge: (List<GameEntity>) -> Pair<List<GameEntity>, List<String>>,
+    ) {
+        val (rows, deletedIds) = merge(getAll())
+        upsertAll(rows)
+        for (chunk in deletedIds.chunked(SQL_CHUNK)) deleteAll(chunk)
         purgeOlderThan(purgeBefore)
     }
 }

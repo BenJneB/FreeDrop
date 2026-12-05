@@ -1,6 +1,7 @@
 package fr.freedrop.app.ui
 
 import android.Manifest
+import android.annotation.SuppressLint
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -101,6 +102,9 @@ class NotificationPermissionRequest(val canAsk: Boolean, val launch: () -> Unit)
  * d'explication ; seuls les réglages d'Android permettent alors d'autoriser.
  * Les jeux en attente sont notifiés au retour dans l'appli (MainActivity.onResume), pas ici.
  */
+// POST_NOTIFICATIONS est une simple chaîne, copiée à la compilation : sans risque, elle ne sert que si
+// Notifier.needsPermission (Android 13 et plus).
+@SuppressLint("InlinedApi")
 @Composable
 fun rememberNotificationPermissionRequest(onResult: (granted: Boolean) -> Unit = {}): NotificationPermissionRequest {
     val context = LocalContext.current

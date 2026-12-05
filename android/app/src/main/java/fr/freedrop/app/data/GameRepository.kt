@@ -5,6 +5,7 @@ import fr.freedrop.app.data.db.CheckLogEntry
 import fr.freedrop.app.data.db.CheckOrigin
 import fr.freedrop.app.data.db.GameDao
 import fr.freedrop.app.data.db.GameEntity
+import fr.freedrop.app.data.db.SQL_CHUNK
 import fr.freedrop.app.data.db.isExpired
 import fr.freedrop.app.data.db.isUpcoming
 import fr.freedrop.app.data.source.FetchResult
@@ -24,9 +25,6 @@ private val PURGE_AFTER: Duration = Duration.ofDays(180)
 
 /** Un rappel part quand il reste moins que ça avant la fin d'un jeu non récupéré. */
 val REMIND_BEFORE: Duration = Duration.ofHours(24)
-
-/** Taille des paquets d'ids d'une requête `IN (…)`, sous la limite de 999 paramètres des anciens SQLite. */
-private const val SQL_CHUNK = 500
 
 /** Point d'entrée unique vers les jeux : la base pour l'affichage, les sources pour la mise à jour. */
 class GameRepository(
@@ -54,7 +52,7 @@ class GameRepository(
         val result = sources.fetchAll(now)
         var newGames = 0
         dao.mergeAndPurge(purgeBefore = now - PURGE_AFTER) { existing ->
-            mergeFetch(existing, result, now).also { newGames = it.newGames }.rows
+            mergeFetch(existing, result, now).also { newGames = it.newGames }.let { it.rows to it.deletedIds }
         }
         RefreshResult(result.errors, newGames, result.allFailed, result.queried)
     }
@@ -126,7 +124,10 @@ internal fun selectToRemind(games: List<GameEntity>, now: Instant): List<GameEnt
  * - Une offre reçue d'une nouvelle source qui en remplace une autre (Steam direct au lieu de GamerPower) reprend
  *   l'état de l'ancienne ligne, encore proposée : pas de seconde notification, « récupéré » gardé ;
  * - une offre d'une source moins prioritaire est écartée tant qu'une source plus prioritaire, en panne cette
- *   fois-ci, la propose encore en base : sinon la panne ferait réapparaître le doublon.
+ *   fois-ci, la propose encore en base : sinon la panne ferait réapparaître le doublon ;
+ * - la ligne remplacée est supprimée, et non marquée « plus proposée » : sinon le jeu, encore en cours, apparaîtrait
+ *   aussi dans « Terminés » de l'historique (ou deux fois dans « Récupérés », l'état étant repris). De même pour une
+ *   ancienne ligne terminée non récupérée d'une offre de nouveau proposée.
  */
 internal fun mergeFetch(existing: List<GameEntity>, result: FetchResult, now: Instant): Merge {
     val byId = existing.associateBy { it.id }
@@ -188,10 +189,20 @@ internal fun mergeFetch(existing: List<GameEntity>, result: FetchResult, now: In
         } ?: fresh.also { newGames++ }
     }
     val gone = existing
-        .filter { it.available && it.id !in fetchedIds && (result.answered(it.source) || it.id in replaced) }
+        .filter { it.available && it.id !in fetchedIds && it.id !in replaced && result.answered(it.source) }
         .map { it.copy(available = false) }
-    return Merge(upserts + gone, newGames)
+    // Doublons de ce qui reste proposé après cette vérification : lignes remplacées, et anciennes lignes terminées
+    // non récupérées (un jeu récupéré lors d'une offre précédente reste dans l'historique).
+    val goneIds = gone.mapTo(HashSet()) { it.id }
+    val stillAvailableKeys = (upserts + available.filter { it.id !in goneIds && it.id !in replaced })
+        .mapTo(HashSet()) { dedupeKey(it.title, it.store) }
+    val deleted = replaced + existing
+        .filter { it.id !in fetchedIds && !it.claimed && (!it.available || it.id in goneIds) }
+        .filter { dedupeKey(it.title, it.store) in stillAvailableKeys }
+        .map { it.id }
+    val deletedSet = deleted.toSet()
+    return Merge((upserts + gone).filter { it.id !in deletedSet }, deletedSet.toList(), newGames)
 }
 
-/** Lignes à écrire, et combien de jeux reçus (en cours et à venir) n'étaient pas encore en base. */
-internal data class Merge(val rows: List<GameEntity>, val newGames: Int)
+/** Lignes à écrire, ids à supprimer, et combien de jeux reçus (en cours et à venir) n'étaient pas encore en base. */
+internal data class Merge(val rows: List<GameEntity>, val deletedIds: List<String>, val newGames: Int)
