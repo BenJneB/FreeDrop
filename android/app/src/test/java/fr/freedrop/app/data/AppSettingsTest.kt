@@ -18,6 +18,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.time.Duration
 import java.time.Instant
 
 class AppSettingsTest {
@@ -84,6 +85,26 @@ class AppSettingsTest {
 
         settings.setStoreFollowed(Store.ITCH, false)
         assertFalse(settings.prefs.first().follows(Store.ITCH))
+    }
+
+    @Test
+    fun `panne d'une source - signalee apres 24 h, une fois, sauf sans reseau`() = runBlocking {
+        val start = Instant.parse("2026-12-04T06:00:00Z")
+        val queried = setOf(Source.EPIC, Source.STEAM, Source.GAMERPOWER)
+        settings.recordSources(start, queried, mapOf(Source.EPIC to SourceError.Http(503), Source.STEAM to SourceError.NoNetwork))
+        // Aucune source n'a répondu : sans doute le réseau, la panne de GamerPower ne commence pas là.
+        settings.recordSources(start, queried, queried.associateWith { SourceError.Timeout }, allFailed = true)
+        val later = start + Duration.ofHours(24)
+        assertEquals(listOf(Source.EPIC), settings.sourcesToAlert(later, queried))
+        assertEquals(emptyList<Source>(), settings.sourcesToAlert(later, setOf(Source.STEAM))) // pas interrogée
+
+        settings.setSourcesAlerted(listOf(Source.EPIC))
+        assertEquals(emptyList<Source>(), settings.sourcesToAlert(later, queried))
+        // Une réponse clôt la panne : la suivante sera signalée à son tour.
+        settings.recordSources(later, queried, emptyMap())
+        settings.recordSources(later, queried, mapOf(Source.EPIC to SourceError.Timeout))
+        assertEquals(emptyList<Source>(), settings.sourcesToAlert(later + Duration.ofHours(23), queried))
+        assertEquals(listOf(Source.EPIC), settings.sourcesToAlert(later + Duration.ofHours(24), queried))
     }
 
     @Test

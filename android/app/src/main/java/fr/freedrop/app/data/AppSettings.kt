@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.io.IOException
+import java.time.Duration
 import java.time.Instant
 
 /** Un seul DataStore par fichier et par processus : d'où cette propriété de niveau fichier. */
@@ -77,6 +78,9 @@ const val MAX_BAR_STORES = 3
 val DEFAULT_KINDS: Set<Kind> = Kind.entries.filterTo(HashSet()) { it.enabledByDefault }
 
 /** État d'une source pour Réglages › Sources : dernière réponse, et erreur si la dernière tentative a échoué. */
+/** Une source qui ne répond plus depuis ce temps est signalée par une notification ([AppSettings.sourcesToAlert]). */
+val SOURCE_DOWN_ALERT: Duration = Duration.ofHours(24)
+
 data class SourceStatus(val lastAnswer: Instant? = null, val lastError: SourceError? = null)
 
 /** Petits réglages et états de l'appli, hors de la base des jeux. */
@@ -162,19 +166,44 @@ class AppSettings(private val store: DataStore<Preferences>) {
         }
     }.distinctUntilChanged()
 
-    /** Note le résultat de chaque source [queried] lors d'une vérification faite à [at]. */
-    suspend fun recordSources(at: Instant, queried: Set<Source>, errors: Map<Source, SourceError>) {
+    /**
+     * Note le résultat de chaque source [queried] lors d'une vérification faite à [at]. Début d'une panne retenu
+     * pour [sourcesToAlert], sauf sans réseau (le téléphone, pas la source) et si aucune source n'a répondu
+     * ([allFailed] : sans doute le réseau aussi).
+     */
+    suspend fun recordSources(at: Instant, queried: Set<Source>, errors: Map<Source, SourceError>, allFailed: Boolean = false) {
         store.edit {
             for (source in queried) {
                 val error = errors[source]
                 if (error == null) {
                     it[lastAnswerKey(source)] = at.toEpochMilli()
                     it.remove(lastErrorKey(source))
+                    it.remove(downSinceKey(source))
+                    it.remove(downAlertedKey(source))
                 } else {
                     it[lastErrorKey(source)] = encodeSourceError(error)
+                    if (!allFailed && error != SourceError.NoNetwork && downSinceKey(source) !in it) {
+                        it[downSinceKey(source)] = at.toEpochMilli()
+                    }
                 }
             }
         }
+    }
+
+    /**
+     * Sources de [queried] en panne depuis au moins [SOURCE_DOWN_ALERT] à [now] et pas encore signalées pour cette
+     * panne : une seule notification par panne, la suivante après une réponse.
+     */
+    suspend fun sourcesToAlert(now: Instant, queried: Set<Source>): List<Source> {
+        val prefs = data.first()
+        return queried.filter { source ->
+            val since = prefs[downSinceKey(source)] ?: return@filter false
+            prefs[downAlertedKey(source)] != true && !Instant.ofEpochMilli(since).isAfter(now - SOURCE_DOWN_ALERT)
+        }
+    }
+
+    suspend fun setSourcesAlerted(sources: List<Source>) {
+        store.edit { for (source in sources) it[downAlertedKey(source)] = true }
     }
 
     suspend fun setCheckIntervalHours(hours: Int) {
@@ -219,6 +248,8 @@ class AppSettings(private val store: DataStore<Preferences>) {
 
         fun lastAnswerKey(source: Source) = longPreferencesKey("source_answer_${source.name}")
         fun lastErrorKey(source: Source) = stringPreferencesKey("source_error_${source.name}")
+        fun downSinceKey(source: Source) = longPreferencesKey("source_down_since_${source.name}")
+        fun downAlertedKey(source: Source) = booleanPreferencesKey("source_down_alerted_${source.name}")
         val CHECK_INTERVAL = intPreferencesKey("check_interval_hours")
         val REMINDERS = booleanPreferencesKey("reminders")
         val PERMISSION_ASKED = booleanPreferencesKey("notification_permission_asked")

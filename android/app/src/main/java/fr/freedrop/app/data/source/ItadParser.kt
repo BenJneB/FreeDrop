@@ -1,6 +1,7 @@
 package fr.freedrop.app.data.source
 
 import kotlinx.serialization.Serializable
+import java.net.URI
 import java.net.URLEncoder
 
 /*
@@ -19,9 +20,15 @@ val ITAD_DEALS_URL = "$ITAD_API/deals/v2?country=FR&limit=200&filter=" +
 
 const val ITAD_KEY_HEADER = "ITAD-API-Key"
 
-/** Boutique d'après le nom donné par IsThereAnyDeal (« Steam », « GOG », « Epic Game Store », « itch.io »…). */
-internal fun itadStore(name: String?): Store {
-    val shop = name.orEmpty().lowercase()
+/**
+ * Boutique d'après le nom donné par IsThereAnyDeal (« Steam », « GOG », « Epic Game Store », « itch.io »…), ou, si
+ * l'offre n'en a pas (constaté : « Die Young: Prologue », lien freebies.indiegala.com), d'après l'adresse du lien.
+ */
+internal fun itadStore(name: String?, url: String? = null): Store =
+    if (name.isNullOrBlank()) url?.let(::storeOfUrl) ?: Store.OTHER else storeOfName(name)
+
+private fun storeOfName(name: String): Store {
+    val shop = name.lowercase()
     return when {
         "epic" in shop -> Store.EPIC
         "steam" in shop -> Store.STEAM
@@ -31,6 +38,22 @@ internal fun itadStore(name: String?): Store {
         "itch" in shop -> Store.ITCH
         "indiegala" in shop -> Store.INDIEGALA
         else -> Store.OTHER
+    }
+}
+
+/** Boutique d'après l'hôte du lien (sous-domaines compris : freebies.indiegala.com, auteur.itch.io), sinon null. */
+private fun storeOfUrl(url: String): Store? {
+    val host = runCatching { URI(url).host }.getOrNull()?.lowercase()?.removePrefix("www.") ?: return null
+    fun on(domain: String) = host == domain || host.endsWith(".$domain")
+    return when {
+        on("epicgames.com") -> Store.EPIC
+        on("steampowered.com") -> Store.STEAM
+        on("gog.com") -> Store.GOG
+        on("gaming.amazon.com") || on("luna.amazon.com") -> Store.AMAZON
+        on("ubisoft.com") || on("ubi.com") -> Store.UBISOFT
+        on("itch.io") -> Store.ITCH
+        on("indiegala.com") -> Store.INDIEGALA
+        else -> null
     }
 }
 
@@ -55,7 +78,7 @@ internal fun parseItadGiveaways(body: String): List<Game> =
             id = "${Source.ITAD.idPrefix}g$id",
             source = Source.ITAD,
             title = title.trim(),
-            store = itadStore(g.shop?.name),
+            store = itadStore(g.shop?.name, url),
             url = url,
             imageUrl = g.games.firstNotNullOfOrNull { it.assets.image() },
             startsAt = null,
@@ -79,7 +102,7 @@ internal fun parseItadDeals(body: String): List<Game> =
             id = "${Source.ITAD.idPrefix}d$id:${deal.shop?.id ?: 0}",
             source = Source.ITAD,
             title = title.trim(),
-            store = itadStore(deal.shop?.name),
+            store = itadStore(deal.shop?.name, url),
             url = url,
             imageUrl = item.assets.image(),
             startsAt = null,

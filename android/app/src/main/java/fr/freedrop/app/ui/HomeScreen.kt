@@ -19,6 +19,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -41,6 +42,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -52,6 +54,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -118,7 +121,10 @@ fun HomeScreen(
             onRefresh = viewModel::refresh,
             modifier = Modifier.fillMaxSize().padding(padding),
         ) {
-            GameList(remember(state, filter) { state.filteredBy(filter) }, filter, onClaimed = viewModel::markClaimed, onDismiss = viewModel::dismiss)
+            GameList(
+                remember(state, filter) { state.filteredBy(filter) }, filter,
+                onClaimed = viewModel::markClaimed, onDismiss = viewModel::dismiss, onClaimedAll = viewModel::markAllClaimed,
+            )
         }
     }
 }
@@ -134,7 +140,13 @@ private val CompactPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
  * place des jeux (la liste reste défilable, pour que « tirer pour rafraîchir » marche aussi).
  */
 @Composable
-private fun GameList(state: HomeState, filter: Store?, onClaimed: (GameEntity) -> Unit, onDismiss: (GameEntity) -> Unit) {
+private fun GameList(
+    state: HomeState,
+    filter: Store?,
+    onClaimed: (GameEntity) -> Unit,
+    onDismiss: (GameEntity) -> Unit,
+    onClaimedAll: (List<GameEntity>) -> Unit,
+) {
     val context = LocalContext.current
     val current = state.current
     val upcoming = state.upcoming
@@ -157,6 +169,9 @@ private fun GameList(state: HomeState, filter: Store?, onClaimed: (GameEntity) -
                     modifier = Modifier.fillMaxWidth().padding(vertical = 96.dp),
                 )
             }
+        }
+        if (filter != null) {
+            item(key = "claim-all-${filter.name}") { ClaimAllCard(filter, current, onClaimedAll) }
         }
         items(current, key = { it.id }) { game ->
             GameCard(game, subtitle = remainingText(LocalResources.current, game.endsAt, now)) {
@@ -183,6 +198,74 @@ private fun GameList(state: HomeState, filter: Store?, onClaimed: (GameEntity) -
                 GameCard(game, subtitle = startText(game.startsAt)) {
                     OutlinedButton(onClick = { openInBrowser(context, game.url) }) {
                         Text(stringResource(R.string.action_view))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * « Récupérer tout » pour la boutique filtrée (au moins 2 jeux en cours) : ouvre les pages une à une, l'utilisateur
+ * revenant dans l'appli entre deux pour toucher « Ouvrir ». Pas d'enchaînement automatique au retour : il empêcherait
+ * d'arrêter. À la fin, propose de marquer récupérés les jeux ouverts (encore affichés). Rien à afficher : rien.
+ */
+@Composable
+private fun ClaimAllCard(store: Store, games: List<GameEntity>, onClaimedAll: (List<GameEntity>) -> Unit) {
+    val context = LocalContext.current
+    // Jeux du lot, figés au départ (null : pas commencé), et nombre de ces jeux déjà passés (ouverts ou disparus).
+    var batch by rememberSaveable(store) { mutableStateOf<List<String>?>(null) }
+    var passed by rememberSaveable(store) { mutableIntStateOf(0) }
+    val byId = games.associateBy { it.id }
+    val ids = batch
+    // Un jeu du lot marqué récupéré ou ignoré entre-temps n'est plus proposé.
+    val nextIndex = ids?.withIndex()?.firstOrNull { (i, id) -> i >= passed && id in byId }?.index
+    val opened = ids?.take(passed)?.mapNotNull(byId::get).orEmpty()
+    fun open(batchIds: List<String>, index: Int) {
+        passed = index + 1
+        openInBrowser(context, byId.getValue(batchIds[index]).url)
+    }
+    fun stop() {
+        batch = null
+        passed = 0
+    }
+    if (ids == null && games.size < 2 || ids != null && nextIndex == null && opened.isEmpty()) return
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            when {
+                ids == null -> {
+                    Text(
+                        pluralStringResource(R.plurals.claim_all_intro, games.size, games.size, store.label),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    HelpText(stringResource(R.string.claim_all_help))
+                    Button(onClick = {
+                        val started = games.map { it.id } // ArrayList : enregistrable avec l'état de l'écran
+                        batch = started
+                        open(started, 0)
+                    }) { Text(stringResource(R.string.claim_all_start)) }
+                }
+                nextIndex != null -> {
+                    Text(
+                        stringResource(R.string.claim_all_next, nextIndex + 1, ids.size, byId.getValue(ids[nextIndex]).title),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { open(ids, nextIndex) }) { Text(stringResource(R.string.claim_all_open)) }
+                        TextButton(onClick = ::stop) { Text(stringResource(R.string.claim_all_stop)) }
+                    }
+                }
+                else -> {
+                    Text(stringResource(R.string.claim_all_done), style = MaterialTheme.typography.titleMedium)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = {
+                            onClaimedAll(opened)
+                            stop()
+                        }) { Text(pluralStringResource(R.plurals.claim_all_mark, opened.size, opened.size)) }
+                        TextButton(onClick = ::stop) { Text(stringResource(R.string.claim_all_close)) }
                     }
                 }
             }

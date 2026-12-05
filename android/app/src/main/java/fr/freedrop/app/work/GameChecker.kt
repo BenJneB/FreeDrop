@@ -40,11 +40,21 @@ class GameChecker(
         val firstCheck = !background && settings.checkTimes.first().any == null
         val refresh = repository.refresh()
         repository.logCheck(origin, refresh)
-        settings.recordSources(clock(), refresh.queried, refresh.errors)
+        settings.recordSources(clock(), refresh.queried, refresh.errors, refresh.allFailed)
+        alertSourcesDown(refresh)
         if (!refresh.allFailed) settings.recordCheck(clock(), background)
         notifyPendingLocked(silent = firstCheck)
         remindPrimeGaming()
         refresh
+    }
+
+    /**
+     * Source sans réponse depuis plus de 24 h (clé IsThereAnyDeal expirée, API changée…) : une notification par
+     * panne, plutôt que de le découvrir par hasard dans Réglages › Sources. Sans permission : retentée plus tard.
+     */
+    private suspend fun alertSourcesDown(refresh: RefreshResult) {
+        val down = settings.sourcesToAlert(clock(), refresh.queried)
+        if (down.isNotEmpty() && notifier.notifySourcesDown(down)) settings.setSourcesAlerted(down)
     }
 
     /**
