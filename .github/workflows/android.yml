@@ -3,8 +3,10 @@
 # Le workflow de la v1 (jeux-gratuits.yml) est indépendant et n'est pas concerné.
 name: FreeDrop Android
 
-# Pull requests : tests + APK en artefact. Fusion sur main : Release « dernière version ».
-# Lancement manuel (Actions › Run workflow) : Release, en « pré-version » hors de main.
+# Pull requests : contrôles + APK en artefact. Fusion sur main : Release « dernière version ».
+# Lancement manuel (Actions › Run workflow) : relance les contrôles et l'APK sur la branche choisie ; Release seulement
+# si « Publier une Release » est coché (« pré-version » hors de main).
+# Relancer un passage qui a échoué : bouton « Re-run failed jobs » sur la page du passage (ou gh run rerun ID --failed).
 on:
   pull_request:
     paths:
@@ -16,6 +18,11 @@ on:
       - "android/**"
       - ".github/workflows/android.yml"
   workflow_dispatch:
+    inputs:
+      release:
+        description: Publier une Release (pré-version hors de main)
+        type: boolean
+        default: false
 
 permissions:
   contents: write # créer la Release
@@ -45,7 +52,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
 
       - name: Tests unitaires
-        run: ./gradlew testDebugUnitTest
+        run: ./gradlew testDebugUnitTest --stacktrace
 
       # Rapport HTML (quel test, quelle assertion) : à télécharger dans le résumé du passage s'il a échoué.
       - uses: actions/upload-artifact@v7
@@ -73,7 +80,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
 
       - name: Android Lint
-        run: ./gradlew lintDebug
+        run: ./gradlew lintDebug --stacktrace
 
       - uses: actions/upload-artifact@v7
         if: failure()
@@ -129,7 +136,7 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          ./gradlew assembleRelease
+          ./gradlew assembleRelease --stacktrace
           cp app/build/outputs/apk/release/app-release.apk "freedrop-$VERSION_NAME.apk"
 
       - uses: actions/upload-artifact@v7
@@ -137,11 +144,11 @@ jobs:
           name: apk
           path: android/freedrop-*.apk
 
-      # Release sur une fusion dans main (« dernière version ») ou en lancement manuel (« pré-version » hors de main),
-      # jamais sur une PR. La ligne « versionCode: N » du corps est lue par la mise à jour intégrée (V3) : ne pas
+      # Release sur une fusion dans main (« dernière version ») ou en lancement manuel avec « Publier une Release »
+      # coché (« pré-version » hors de main), jamais sur une PR. La ligne « versionCode: N » du corps est lue par la mise à jour intégrée (V3) : ne pas
       # changer son format.
       - name: GitHub Release
-        if: github.event_name != 'pull_request' && steps.cle.outputs.presente == 'true'
+        if: (github.event_name == 'push' || inputs.release) && steps.cle.outputs.presente == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

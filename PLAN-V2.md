@@ -236,12 +236,12 @@ Un commit par jalon (fait par l'utilisateur).
   (seuls Rulebound et Dual Chroma restent). **Reste à vérifier** : mise à jour après une vérification en
   arrière-plan (Worker), passage d'une heure (`updatePeriodMillis`).
 
-- [ ] **V8 — Finitions**
+- [x] **V8 — Finitions**
   README (`android/README.md`) : mise à jour intégrée, widget, journal, types de contenus ; captures d'écran ;
   relecture accessibilité (descriptions des images, tailles de police) ; `/code-review` et `/simplify` sur V1–V7.
   Fait (2026-12-04) : README réécrit (assistant en 4 étapes, accueil et barre de filtres, widget, historique et total,
-  Réglages, journal, mises à jour, sources, build local) ; captures prévues dans `android/docs/` (accueil, historique,
-  réglages, widget).
+  Réglages, journal, mises à jour, sources, build local) ; captures dans `android/docs/` (accueil, historique, réglages,
+  widget ; prises le 2026-12-05 sur le téléphone, barres système retirées).
   `/code-review --fix` sur `dev...HEAD` : `mergeFetch` garde date de fin / prix / description / image de l'ancienne
   ligne quand la source qui répond ne les donne pas ; `markNotified` / `markReminded` par paquets de 500 ids (limite
   SQLite d'Android ≤ 10) ; id de ligne du widget sur 62 bits ; filtre de la barre gardé après recréation du
@@ -262,7 +262,11 @@ Un commit par jalon (fait par l'utilisateur).
   exceptions dans `app/lint.xml`, versions de dépendances laissées à Dependabot) ; avertissements Kotlin = erreurs
   quand `CI=true`. ktlint essayé puis écarté pour l'instant : ~600 écarts avec le style du projet, `ktlintFormat`
   donne des coupures médiocres (à trancher : reformater tout le code ou s'en passer).
-  **Reste** : captures d'écran ; test avec une grande taille de police (réglage système : à faire par l'utilisateur).
+  **Corrigé (2026-12-05)** : une offre reprise par une autre source (GamerPower → IsThereAnyDeal) laissait l'ancienne
+  ligne « plus proposée » : le jeu, encore en cours, apparaissait aussi dans « Terminés » (et deux fois dans
+  « Récupérés » s'il l'était). `mergeFetch` supprime désormais la ligne remplacée, ainsi que les anciennes lignes
+  terminées non récupérées d'une offre de nouveau proposée (`Merge.deletedIds`, `GameDao.deleteAll`).
+  **Reste** : test avec une grande taille de police (réglage système : à faire par l'utilisateur).
 
 ## 6. Consignes de travail pour Claude Code
 

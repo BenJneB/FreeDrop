@@ -82,8 +82,28 @@ class MergeFetchTest {
         val byId = merge.rows.associateBy { it.id }
         assertTrue(byId.getValue("steam:App_1").notified) // pas de seconde notification
         assertEquals(before, byId.getValue("steam:App_1").firstSeenAt)
-        assertFalse(byId.getValue("gp:1").available)
+        // Supprimée, pas « plus proposée » : sinon le jeu en cours apparaîtrait aussi dans « Terminés ».
+        assertEquals(listOf("gp:1"), merge.deletedIds)
+        assertFalse("gp:1" in byId)
         assertEquals(0, merge.newGames)
+    }
+
+    @Test
+    fun `offre recuperee reprise par une source prioritaire - pas deux fois dans Recuperes`() {
+        val merge = mergeFetch(listOf(shown("gp:1", "Doom Eternal").copy(claimed = true)), FetchResult(listOf(game("steam:App_1", "Doom Eternal")), emptyList()), now)
+        assertTrue(merge.rows.single().claimed)
+        assertEquals(listOf("gp:1"), merge.deletedIds)
+    }
+
+    @Test
+    fun `ancienne ligne terminee d'une offre de nouveau proposee - supprimee sauf si recuperee`() {
+        val existing = listOf(
+            shown("gp:1", "Doom Eternal").copy(available = false),
+            shown("gp:2", "Doom Eternal").copy(available = false, claimed = true), // historique gardé
+            shown("gp:3", "Autre jeu").copy(available = false), // pas de nouveau : reste dans « Terminés »
+        )
+        val merge = mergeFetch(existing, FetchResult(listOf(game("steam:App_1", "Doom Eternal")), emptyList()), now)
+        assertEquals(listOf("gp:1"), merge.deletedIds)
     }
 
     @Test
@@ -91,9 +111,9 @@ class MergeFetchTest {
         val result = FetchResult(
             listOf(game("steam:App_1", "Doom Eternal")), emptyList(), mapOf(Source.GAMERPOWER to SourceError.Timeout),
         )
-        val byId = mergeFetch(listOf(shown("gp:1", "Doom Eternal")), result, now).rows.associateBy { it.id }
-        assertFalse(byId.getValue("gp:1").available)
-        assertTrue(byId.getValue("steam:App_1").available)
+        val merge = mergeFetch(listOf(shown("gp:1", "Doom Eternal")), result, now)
+        assertEquals(listOf("gp:1"), merge.deletedIds)
+        assertTrue(merge.rows.single { it.id == "steam:App_1" }.available)
     }
 
     @Test

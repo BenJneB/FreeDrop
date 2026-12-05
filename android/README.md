@@ -10,7 +10,7 @@ toute seule.
 
 | Accueil | Historique | Réglages | Widget |
 |---|---|---|---|
-| ![Accueil : jeux en cours, valeur barrée, barre de filtres](docs/accueil.png) | ![Historique avec le total économisé](docs/historique.png) | ![Réglages : boutiques, types, sources](docs/reglages.png) | ![Widget d'écran d'accueil](docs/widget.png) |
+| ![Accueil : jeux en cours, valeur barrée, barre de filtres](docs/accueil.png) | ![Historique : jeux terminés sans être récupérés](docs/historique.png) | ![Réglages : boutiques, types, sources](docs/reglages.png) | ![Widget d'écran d'accueil](docs/widget.png) |
 
 > **Ancienne appli « Jeux gratuits »** : FreeDrop est une nouvelle appli (`fr.freedrop.app`). Désinstallez
 > « Jeux gratuits » avant ou après avoir installé FreeDrop ; la clé de signature, elle, ne change pas.
@@ -64,8 +64,13 @@ Chaque **fusion sur `main`** qui modifie `android/` publie une Release `android-
 `freedrop-0.2.N.apk`, marquée « dernière version ». Son texte donne le `versionCode` (lu par la mise à jour
 intégrée) et les titres des commits depuis la Release précédente.
 
-Pour publier une version de test depuis une autre branche : onglet **Actions › FreeDrop Android › Run workflow**,
-en choisissant la branche ; la Release est alors marquée « pré-version » (et « dernière version » si c'est `main`).
+**Relancer** :
+- un passage qui a échoué (par exemple une panne réseau en téléchargeant les dépendances) : sur la page du passage,
+  bouton **Re-run failed jobs** (seulement les jobs en échec) ou **Re-run all jobs** ; en ligne de commande,
+  `gh run rerun <id> --failed` ;
+- les contrôles sur n'importe quelle branche, sans PR : onglet **Actions › FreeDrop Android › Run workflow**, en
+  choisissant la branche. Rien n'est publié, sauf si **Publier une Release** est coché : la Release est alors marquée
+  « pré-version » (et « dernière version » si c'est `main`).
 Sans les secrets, l'APK est seulement disponible dans les artefacts du passage, signé avec une clé de debug :
 il s'installe, mais ne pourra pas être mis à jour par les versions signées.
 
