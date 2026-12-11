@@ -116,9 +116,19 @@ class GameRepository(
         for (chunk in ids.chunked(SQL_CHUNK)) dao.markReminded(chunk)
     }
 
-    suspend fun setClaimed(id: String, claimed: Boolean) = dao.setClaimed(id, claimed, clock())
+    suspend fun setClaimed(id: String, claimed: Boolean) = setClaimed(listOf(id), claimed)
 
-    suspend fun setDismissed(id: String, dismissed: Boolean) = dao.setDismissed(id, dismissed)
+    /** En une requête par paquet ([SQL_CHUNK]) : « Récupérer tout » ne relance pas les écrans jeu par jeu. */
+    suspend fun setClaimed(ids: List<String>, claimed: Boolean) {
+        val at = clock()
+        for (chunk in ids.chunked(SQL_CHUNK)) dao.setClaimed(chunk, claimed, at)
+    }
+
+    suspend fun setDismissed(id: String, dismissed: Boolean) = setDismissed(listOf(id), dismissed)
+
+    suspend fun setDismissed(ids: List<String>, dismissed: Boolean) {
+        for (chunk in ids.chunked(SQL_CHUNK)) dao.setDismissed(chunk, dismissed)
+    }
 
     /** Tous les jeux de la base, pour l'export (W6). */
     suspend fun allGamesForBackup(): List<GameEntity> = withContext(Dispatchers.IO) { dao.getAll() }

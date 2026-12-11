@@ -1,7 +1,6 @@
 package fr.freedrop.app.ui
 
 import android.app.Application
-import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -104,26 +103,23 @@ class HomeViewModel(
         done = null, partial = R.string.home_source_unavailable, failed = R.string.home_check_failed,
     ) { messageChannel.send(HomeMessage(it)) }
 
-    fun markClaimed(game: GameEntity) = hide(game, repository::setClaimed, R.string.home_claimed)
+    fun markClaimed(game: GameEntity) =
+        hide(listOf(game), repository::setClaimed, app.getString(R.string.home_claimed, game.title))
 
-    fun dismiss(game: GameEntity) = hide(game, repository::setDismissed, R.string.home_dismissed)
+    fun dismiss(game: GameEntity) =
+        hide(listOf(game), repository::setDismissed, app.getString(R.string.home_dismissed, game.title))
 
     /** Fin de « Récupérer tout » : marque [games] récupérés, retire leurs notifications, et propose « Annuler ». */
-    fun markAllClaimed(games: List<GameEntity>) = viewModelScope.launch {
-        for (game in games) {
-            repository.setClaimed(game.id, true)
-            notifier.cancel(game.id)
-        }
-        val text = app.resources.getQuantityString(R.plurals.home_claimed_all, games.size, games.size)
-        messageChannel.send(HomeMessage(text) { viewModelScope.launch { for (game in games) repository.setClaimed(game.id, false) } })
-    }
+    fun markAllClaimed(games: List<GameEntity>) =
+        hide(games, repository::setClaimed, app.resources.getQuantityString(R.plurals.home_claimed_all, games.size, games.size))
 
-    /** Sort [game] de la liste avec [set] (récupéré ou ignoré), retire sa notification, et propose « Annuler ». */
-    private fun hide(game: GameEntity, set: suspend (String, Boolean) -> Unit, @StringRes message: Int) =
+    /** Sort [games] de la liste avec [set] (récupérés ou ignorés), retire leurs notifications, et propose « Annuler ». */
+    private fun hide(games: List<GameEntity>, set: suspend (List<String>, Boolean) -> Unit, message: String) =
         viewModelScope.launch {
-            set(game.id, true)
-            notifier.cancel(game.id) // sa notification (ou son rappel) n'a plus lieu d'être
-            messageChannel.send(HomeMessage(app.getString(message, game.title)) { viewModelScope.launch { set(game.id, false) } })
+            val ids = games.map { it.id }
+            set(ids, true)
+            ids.forEach(notifier::cancel) // leur notification (ou rappel) n'a plus lieu d'être
+            messageChannel.send(HomeMessage(message) { viewModelScope.launch { set(ids, false) } })
         }
 
     companion object {

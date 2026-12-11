@@ -234,7 +234,13 @@ private fun ClaimAllCard(store: Store, games: List<GameEntity>, onClaimedAll: (L
         batch = null
         passed = 0
     }
-    if (ids == null && games.size < 2 || ids != null && nextIndex == null && opened.isEmpty()) return
+    if (ids == null && games.size < 2) return
+    if (ids != null && nextIndex == null && opened.isEmpty()) {
+        // Lot terminé sans rien à marquer (jeux récupérés ou ignorés un à un) : on l'oublie, pour que de nouveaux
+        // jeux de la boutique fassent réapparaître la carte.
+        LaunchedEffect(ids) { stop() }
+        return
+    }
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
         modifier = Modifier.fillMaxWidth(),

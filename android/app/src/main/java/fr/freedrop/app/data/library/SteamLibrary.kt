@@ -21,7 +21,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.SerializationException
 import java.io.IOException
 import java.net.URLEncoder
 import java.time.Duration
@@ -168,7 +167,7 @@ class SteamLibrary(
             val key = key()
             val error = if (profile == null || key == null) LibraryError.NOT_SET else fetchAndStore(profile, key)
             if (error == null) repository.applyLibrary()
-            settings.recordLibraryRead(clock(), dao.getAll().size.takeIf { error == null }, error)
+            settings.recordLibraryRead(clock(), dao.count().takeIf { error == null }, error)
             error
         }
     }
@@ -218,6 +217,5 @@ private val log: Logger = Logger.getLogger("FreeDrop.SteamLibrary")
 internal fun libraryError(e: Exception): LibraryError = when (e) {
     is HttpStatusException -> if (e.code == 401 || e.code == 403) LibraryError.KEY_REJECTED else LibraryError.NETWORK
     is IOException -> LibraryError.NETWORK
-    is SerializationException, is IllegalArgumentException -> LibraryError.UNREADABLE
-    else -> LibraryError.UNREADABLE
+    else -> LibraryError.UNREADABLE // JSON ou XML illisible
 }

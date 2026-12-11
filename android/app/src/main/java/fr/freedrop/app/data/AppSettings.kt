@@ -2,6 +2,7 @@ package fr.freedrop.app.data
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -220,27 +221,19 @@ class AppSettings(private val store: DataStore<Preferences>) {
     /** Heures calmes : [enabled], de [start] h à [end] h (heures locales, 0 à 23). */
     suspend fun setQuietHours(enabled: Boolean, start: Int, end: Int) {
         require(start in 0..23 && end in 0..23) { "Heure invalide : $start, $end" }
-        store.edit {
-            it[QUIET_ENABLED] = enabled
-            it[QUIET_START] = start
-            it[QUIET_END] = end
-        }
+        store.edit { it.writeQuiet(enabled, start, end) }
     }
 
     /** Résumé quotidien : [enabled], à [hour] h. L'activer repart de zéro (pas de résumé des jours passés). */
     suspend fun setDigest(enabled: Boolean, hour: Int) {
         require(hour in 0..23) { "Heure invalide : $hour" }
-        store.edit {
-            if (enabled && it[DIGEST_ENABLED] != true) it.remove(DIGEST_SHOWN_AT)
-            it[DIGEST_ENABLED] = enabled
-            it[DIGEST_HOUR] = hour
-        }
+        store.edit { it.writeDigest(enabled, hour) }
     }
 
     /** null : aucun seuil. */
     suspend fun setMinRating(percent: Int?) {
         require(percent in RATING_THRESHOLDS) { "Seuil non proposé : $percent" }
-        store.edit { if (percent == null) it.remove(MIN_RATING) else it[MIN_RATING] = percent }
+        store.edit { it.writeMinRating(percent) }
     }
 
     /** Ajoute un mot exclu (sans espaces autour) ; un mot vide ou déjà là (sans tenir compte de la casse) est ignoré. */
@@ -276,7 +269,7 @@ class AppSettings(private val store: DataStore<Preferences>) {
     }.distinctUntilChanged()
 
     suspend fun setBarStores(stores: List<Store>) {
-        store.edit { it[BAR_STORES] = stores.take(MAX_BAR_STORES).joinToString(",") { s -> s.name } }
+        store.edit { it.writeBarStores(stores) }
     }
 
     /**
@@ -301,18 +294,37 @@ class AppSettings(private val store: DataStore<Preferences>) {
             it[CHECK_INTERVAL] = prefs.checkIntervalHours
             it[REMINDERS] = prefs.remindersEnabled
             it[PRIME_REMINDER] = prefs.primeReminder
-            if (prefs.minRating == null) it.remove(MIN_RATING) else it[MIN_RATING] = prefs.minRating
+            it.writeMinRating(prefs.minRating)
             it[KEYWORDS] = prefs.excludedKeywords
             it[REMINDER_HOURS_KEY] = prefs.reminderHours
-            it[QUIET_ENABLED] = prefs.quietEnabled
-            it[QUIET_START] = prefs.quietStart
-            it[QUIET_END] = prefs.quietEnd
-            if (prefs.digestEnabled && it[DIGEST_ENABLED] != true) it.remove(DIGEST_SHOWN_AT)
-            it[DIGEST_ENABLED] = prefs.digestEnabled
-            it[DIGEST_HOUR] = prefs.digestHour
-            if (barStores == null) it.remove(BAR_STORES) else it[BAR_STORES] = barStores.distinct().take(MAX_BAR_STORES).joinToString(",") { s -> s.name }
+            it.writeQuiet(prefs.quietEnabled, prefs.quietStart, prefs.quietEnd)
+            it.writeDigest(prefs.digestEnabled, prefs.digestHour)
+            if (barStores == null) it.remove(BAR_STORES) else it.writeBarStores(barStores)
             if (!steamProfile.isNullOrBlank()) it[STEAM_PROFILE] = steamProfile.trim()
         }
+    }
+
+    // Écritures partagées par les réglages un par un et par [restore].
+
+    private fun MutablePreferences.writeQuiet(enabled: Boolean, start: Int, end: Int) {
+        this[QUIET_ENABLED] = enabled
+        this[QUIET_START] = start
+        this[QUIET_END] = end
+    }
+
+    /** Activer le résumé repart de zéro (pas de résumé des jours passés). */
+    private fun MutablePreferences.writeDigest(enabled: Boolean, hour: Int) {
+        if (enabled && this[DIGEST_ENABLED] != true) remove(DIGEST_SHOWN_AT)
+        this[DIGEST_ENABLED] = enabled
+        this[DIGEST_HOUR] = hour
+    }
+
+    private fun MutablePreferences.writeMinRating(percent: Int?) {
+        if (percent == null) remove(MIN_RATING) else this[MIN_RATING] = percent
+    }
+
+    private fun MutablePreferences.writeBarStores(stores: List<Store>) {
+        this[BAR_STORES] = stores.distinct().take(MAX_BAR_STORES).joinToString(",") { it.name }
     }
 
     /** Identifiant Steam et résultat des lectures de la bibliothèque (W1) ; la clé est dans [Secrets]. */

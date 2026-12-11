@@ -20,6 +20,9 @@ abstract class LibraryDao {
     @Query("SELECT * FROM steam_library")
     abstract suspend fun getAll(): List<LibraryGame>
 
+    @Query("SELECT COUNT(*) FROM steam_library")
+    abstract suspend fun count(): Int
+
     @Query("DELETE FROM steam_library")
     abstract suspend fun clear()
 

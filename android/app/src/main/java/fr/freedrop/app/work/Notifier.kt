@@ -120,20 +120,11 @@ class Notifier(private val context: Context) : GameNotifier {
     override fun showSummary(games: List<GameEntity>) = manager.notify(ID_SUMMARY, summary(games))
 
     /** Notification seule (hors groupe), qui remplace le résumé de la veille s'il est encore là. */
-    @SuppressLint("MissingPermission") // vérifiée par canNotify(channel) chez l'appelant
-    override fun showDigest(games: List<GameEntity>): Boolean {
-        if (!canNotify(CHANNEL_NEW_GAMES)) return false
-        val notification = NotificationCompat.Builder(context, CHANNEL_NEW_GAMES)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(context.resources.getQuantityString(R.plurals.notif_digest_title, games.size, games.size))
-            .setContentText(games.joinToString(", ") { it.title })
-            .setStyle(NotificationCompat.InboxStyle().also { style -> games.forEach { style.addLine(it.title) } })
-            .setContentIntent(openAppIntent())
-            .setAutoCancel(true)
-            .build()
-        manager.notify(ID_DIGEST, notification)
-        return true
-    }
+    override fun showDigest(games: List<GameEntity>): Boolean = notifySimple(
+        CHANNEL_NEW_GAMES, ID_DIGEST,
+        context.resources.getQuantityString(R.plurals.notif_digest_title, games.size, games.size),
+        games.joinToString(", ") { it.title }, openAppIntent(), style = inboxOf(games),
+    )
 
     /**
      * Retire le résumé « N nouveaux jeux » quand plus aucune notification de son groupe n'est affichée.
@@ -174,12 +165,20 @@ class Notifier(private val context: Context) : GameNotifier {
 
     /** Notification d'un titre et d'une ligne sur [channel], qui ouvre [intent] ; faux si elle ne peut pas s'afficher. */
     @SuppressLint("MissingPermission")
-    private fun notifySimple(channel: String, id: Int, title: String, text: String, intent: PendingIntent): Boolean {
+    private fun notifySimple(
+        channel: String,
+        id: Int,
+        title: String,
+        text: String,
+        intent: PendingIntent,
+        style: NotificationCompat.Style? = null,
+    ): Boolean {
         if (!canNotify(channel)) return false
         val notification = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(text)
+            .setStyle(style)
             .setContentIntent(intent)
             .setAutoCancel(true)
             .build()
@@ -219,12 +218,16 @@ class Notifier(private val context: Context) : GameNotifier {
     private fun summary(games: List<GameEntity>) = NotificationCompat.Builder(context, CHANNEL_NEW_GAMES)
         .setSmallIcon(R.drawable.ic_notification)
         .setContentTitle(context.getString(R.string.notif_summary_title, games.size))
-        .setStyle(NotificationCompat.InboxStyle().also { style -> games.forEach { style.addLine(it.title) } })
+        .setStyle(inboxOf(games))
         .setContentIntent(openAppIntent())
         .setGroup(GROUP_NEW_GAMES)
         .setGroupSummary(true)
         .setAutoCancel(true)
         .build()
+
+    /** Une ligne par titre (résumé du groupe, résumé quotidien). */
+    private fun inboxOf(games: List<GameEntity>) =
+        NotificationCompat.InboxStyle().also { style -> games.forEach { style.addLine(it.title) } }
 
     /** Toucher la notification ouvre directement dans Chrome la page de commande (Epic) ou, sinon, celle du jeu. */
     private fun openGameIntent(game: GameEntity): PendingIntent = browserIntent(game.claimTarget, game.id.hashCode())

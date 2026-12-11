@@ -45,15 +45,16 @@ abstract class GameDao {
     @Upsert
     abstract suspend fun upsertAll(games: List<GameEntity>)
 
-    /** Marque récupéré à [at] ([at] effacé si [claimed] est faux : « Annuler »). */
-    @Query("UPDATE games SET claimed = :claimed, claimedAt = CASE WHEN :claimed THEN :at ELSE NULL END WHERE id = :id")
-    abstract suspend fun setClaimed(id: String, claimed: Boolean, at: Instant)
+    /** Marque récupérés à [at] ([at] effacé si [claimed] est faux : « Annuler »). Au plus [SQL_CHUNK] ids. */
+    @Query("UPDATE games SET claimed = :claimed, claimedAt = CASE WHEN :claimed THEN :at ELSE NULL END WHERE id IN (:ids)")
+    abstract suspend fun setClaimed(ids: List<String>, claimed: Boolean, at: Instant)
 
-    @Query("UPDATE games SET dismissed = :dismissed WHERE id = :id")
-    abstract suspend fun setDismissed(id: String, dismissed: Boolean)
+    /** Au plus [SQL_CHUNK] ids. */
+    @Query("UPDATE games SET dismissed = :dismissed WHERE id IN (:ids)")
+    abstract suspend fun setDismissed(ids: List<String>, dismissed: Boolean)
 
-    /** Jeux encore proposés dont la note n'a jamais été cherchée, les plus récents d'abord. */
-    @Query("SELECT * FROM games WHERE available = 1 AND ratingChecked = 0 ORDER BY firstSeenAt DESC")
+    /** Jeux encore proposés, pas possédés, dont la note n'a jamais été cherchée, les plus récents d'abord. */
+    @Query("SELECT * FROM games WHERE available = 1 AND ratingChecked = 0 AND owned = 0 ORDER BY firstSeenAt DESC")
     abstract suspend fun getUnrated(): List<GameEntity>
 
     @Query("UPDATE games SET rating = :rating, ratingChecked = 1 WHERE id = :id")

@@ -12,7 +12,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
@@ -92,9 +91,7 @@ private fun InputStream.readAtMost(limit: Int): ByteArray? {
 internal fun parseBackup(bytes: ByteArray): BackupFile? {
     val file = try {
         BackupJson.decodeFromString(BackupFile.serializer(), bytes.decodeToString())
-    } catch (_: SerializationException) {
-        return null
-    } catch (_: IllegalArgumentException) {
+    } catch (_: IllegalArgumentException) { // SerializationException comprise
         return null
     }
     return file.takeIf { it.app == APP_NAME && it.version >= 1 }
