@@ -33,6 +33,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Tab
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
@@ -43,6 +45,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -112,85 +115,120 @@ fun SettingsScreen(
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         val current = prefs ?: return@Scaffold
-        Column(
-            modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            update?.let { UpdateBanner(it, updateBusy, onInstall = viewModel::install) }
-            SettingsSection(stringResource(R.string.settings_stores)) { StoreChoices(current, viewModel::setStoreFollowed) }
-            SettingsSection(stringResource(R.string.settings_kinds)) { Kinds(current, viewModel::setKindEnabled) }
-            SettingsSection(stringResource(R.string.settings_keywords)) {
-                Keywords(current.excludedKeywords, onAdd = viewModel::addKeyword, onRemove = viewModel::removeKeyword)
-            }
-            libraryStatus?.let { status ->
-                SettingsSection(stringResource(R.string.settings_library)) {
-                    Library(status, libraryBusy, onRead = viewModel::readLibrary, onForget = viewModel::forgetLibrary)
+        var tab by rememberSaveable { mutableStateOf(SettingsTab.GAMES) }
+        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+            // Au-dessus des onglets : visible quel que soit l'onglet ouvert.
+            update?.let { UpdateBanner(it, updateBusy, onInstall = viewModel::install, modifier = Modifier.padding(vertical = 8.dp)) }
+            PrimaryTabRow(selectedTabIndex = tab.ordinal) {
+                for (t in SettingsTab.entries) {
+                    Tab(selected = t == tab, onClick = { tab = t }, text = { Text(stringResource(t.title), maxLines = 1) })
                 }
             }
-            SettingsSection(stringResource(R.string.settings_sources)) {
-                Sources(sourceStatus, itadKey, viewModel.buildHasItadKey, onSaveKey = viewModel::saveItadKey)
-            }
-            SettingsSection(stringResource(R.string.settings_frequency)) {
-                Frequency(current.checkIntervalHours, viewModel::setCheckIntervalHours)
-            }
-            SettingsSection(stringResource(R.string.settings_reminder)) {
-                SwitchRow(stringResource(R.string.settings_reminder_text), current.remindersEnabled, viewModel::setRemindersEnabled)
-                if (current.remindersEnabled) ReminderDelay(current.reminderHours, viewModel::setReminderHours)
-                SwitchRow(stringResource(R.string.settings_quiet), current.quietEnabled) {
-                    viewModel.setQuietHours(it, current.quietStart, current.quietEnd)
-                }
-                if (current.quietEnabled) {
-                    HourRange(
-                        start = current.quietStart,
-                        end = current.quietEnd,
-                        onChange = { start, end -> viewModel.setQuietHours(true, start, end) },
-                    )
-                }
-                HelpText(stringResource(R.string.settings_quiet_help), modifier = Modifier.padding(horizontal = 16.dp))
-                SwitchRow(stringResource(R.string.settings_digest), current.digestEnabled) {
-                    viewModel.setDigest(it, current.digestHour)
-                }
-                if (current.digestEnabled) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(stringResource(R.string.settings_at))
-                        HourPicker(current.digestHour, label = stringResource(R.string.settings_digest)) {
-                            viewModel.setDigest(true, it)
+            // Un défilement par onglet : changer d'onglet repart du haut.
+            key(tab) {
+                Column(
+                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    when (tab) {
+                        SettingsTab.GAMES -> {
+                            SettingsSection(stringResource(R.string.settings_stores)) { StoreChoices(current, viewModel::setStoreFollowed) }
+                            SettingsSection(stringResource(R.string.settings_kinds)) { Kinds(current, viewModel::setKindEnabled) }
+                            SettingsSection(stringResource(R.string.settings_keywords)) {
+                                Keywords(current.excludedKeywords, onAdd = viewModel::addKeyword, onRemove = viewModel::removeKeyword)
+                            }
+                        }
+                        SettingsTab.NOTIFICATIONS -> {
+                            // Pas de titre de section : l'onglet « Alertes » ne contient que les notifications et la fréquence.
+                            Column { NotificationSettings(current, viewModel) }
+                            SettingsSection(stringResource(R.string.settings_frequency)) {
+                                Frequency(current.checkIntervalHours, viewModel::setCheckIntervalHours)
+                            }
+                        }
+                        SettingsTab.SOURCES -> {
+                            libraryStatus?.let { status ->
+                                SettingsSection(stringResource(R.string.settings_library)) {
+                                    Library(status, libraryBusy, onRead = viewModel::readLibrary, onForget = viewModel::forgetLibrary)
+                                }
+                            }
+                            SettingsSection(stringResource(R.string.settings_sources)) {
+                                Sources(sourceStatus, itadKey, viewModel.buildHasItadKey, onSaveKey = viewModel::saveItadKey)
+                            }
+                        }
+                        SettingsTab.APP -> {
+                            SettingsSection(stringResource(R.string.settings_data)) {
+                                BackupButtons(
+                                    busy = backupBusy,
+                                    fileName = viewModel::exportFileName,
+                                    onExport = viewModel::export,
+                                    onImport = viewModel::import,
+                                )
+                            }
+                            SettingsSection(stringResource(R.string.settings_tools)) {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Button(onClick = viewModel::checkNow, enabled = !checking) {
+                                        BusyLabel(checking, busyText = R.string.check_running, idleText = R.string.check_now)
+                                    }
+                                    TestNotificationButton(viewModel, snackbar)
+                                    OutlinedButton(onClick = onOpenReliability) { Text(stringResource(R.string.reliability_title)) }
+                                }
+                            }
+                            SettingsSection(stringResource(R.string.settings_app)) {
+                                AppVersion(viewModel.updatesEnabled, updateBusy, onCheck = viewModel::checkForUpdate)
+                            }
                         }
                     }
                 }
-                HelpText(stringResource(R.string.settings_digest_help), modifier = Modifier.padding(horizontal = 16.dp))
-                SwitchRow(stringResource(R.string.settings_prime_reminder_text), current.primeReminder, viewModel::setPrimeReminder)
-                HelpText(stringResource(R.string.settings_prime_reminder_help), modifier = Modifier.padding(horizontal = 16.dp))
-                MinRating(current.minRating, viewModel::setMinRating)
-            }
-            SettingsSection(stringResource(R.string.settings_data)) {
-                BackupButtons(
-                    busy = backupBusy,
-                    fileName = viewModel::exportFileName,
-                    onExport = viewModel::export,
-                    onImport = viewModel::import,
-                )
-            }
-            SettingsSection(stringResource(R.string.settings_tools)) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Button(onClick = viewModel::checkNow, enabled = !checking) {
-                        BusyLabel(checking, busyText = R.string.check_running, idleText = R.string.check_now)
-                    }
-                    TestNotificationButton(viewModel, snackbar)
-                    OutlinedButton(onClick = onOpenReliability) { Text(stringResource(R.string.reliability_title)) }
-                }
-            }
-            SettingsSection(stringResource(R.string.settings_app)) {
-                AppVersion(viewModel.updatesEnabled, updateBusy, onCheck = viewModel::checkForUpdate)
             }
         }
     }
+}
+
+/** Onglets des Réglages : l'écran d'un seul tenant était trop long. */
+private enum class SettingsTab(@StringRes val title: Int) {
+    GAMES(R.string.settings_tab_games),
+    NOTIFICATIONS(R.string.settings_tab_notifications),
+    SOURCES(R.string.settings_tab_sources),
+    APP(R.string.settings_tab_app),
+}
+
+/** Onglet « Notifications » : rappel avant la fin, heures calmes, résumé, Prime Gaming, seuil de note. */
+@Composable
+private fun NotificationSettings(current: UserPrefs, viewModel: SettingsViewModel) {
+    SwitchRow(stringResource(R.string.settings_reminder_text), current.remindersEnabled, viewModel::setRemindersEnabled)
+    if (current.remindersEnabled) ReminderDelay(current.reminderHours, viewModel::setReminderHours)
+    SwitchRow(stringResource(R.string.settings_quiet), current.quietEnabled) {
+        viewModel.setQuietHours(it, current.quietStart, current.quietEnd)
+    }
+    if (current.quietEnabled) {
+        HourRange(
+            start = current.quietStart,
+            end = current.quietEnd,
+            onChange = { start, end -> viewModel.setQuietHours(true, start, end) },
+        )
+    }
+    HelpText(stringResource(R.string.settings_quiet_help), modifier = Modifier.padding(horizontal = 16.dp))
+    SwitchRow(stringResource(R.string.settings_digest), current.digestEnabled) {
+        viewModel.setDigest(it, current.digestHour)
+    }
+    if (current.digestEnabled) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(stringResource(R.string.settings_at))
+            HourPicker(current.digestHour, label = stringResource(R.string.settings_digest)) {
+                viewModel.setDigest(true, it)
+            }
+        }
+    }
+    HelpText(stringResource(R.string.settings_digest_help), modifier = Modifier.padding(horizontal = 16.dp))
+    SwitchRow(stringResource(R.string.settings_prime_reminder_text), current.primeReminder, viewModel::setPrimeReminder)
+    HelpText(stringResource(R.string.settings_prime_reminder_help), modifier = Modifier.padding(horizontal = 16.dp))
+    MinRating(current.minRating, viewModel::setMinRating)
 }
 
 @Composable
@@ -245,11 +283,7 @@ fun StoreChoices(prefs: UserPrefs, onChange: (Store, Boolean) -> Unit) {
     val (small, main) = Store.entries.partition { it.small }
     for (store in main) CheckRow(store.label, prefs.follows(store), { onChange(store, it) })
     HelpText(stringResource(R.string.settings_stores_help), modifier = Modifier.padding(horizontal = 16.dp))
-    Text(
-        stringResource(R.string.settings_small_stores),
-        style = MaterialTheme.typography.titleSmall,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
-    )
+    SubsectionTitle(stringResource(R.string.settings_small_stores))
     for (store in small) CheckRow(store.label, prefs.follows(store), { onChange(store, it) })
     HelpText(stringResource(R.string.settings_small_stores_help), modifier = Modifier.padding(horizontal = 16.dp))
     StoreSignupLinks(small, modifier = Modifier.padding(horizontal = 8.dp))
@@ -490,17 +524,9 @@ private fun HourPicker(hour: Int, label: String, onSelect: (Int) -> Unit) {
 /** « Seulement les jeux notés au moins » : aucun seuil, 70, 80 ou 90 % d'avis positifs (W2). */
 @Composable
 private fun MinRating(selected: Int?, onSelect: (Int?) -> Unit) {
-    Text(
-        stringResource(R.string.settings_min_rating),
-        style = MaterialTheme.typography.titleSmall,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
-    )
-    for (percent in RATING_THRESHOLDS) {
-        LabeledRow(
-            text = percent?.let { stringResource(R.string.settings_min_rating_value, it) }
-                ?: stringResource(R.string.settings_min_rating_none),
-            modifier = Modifier.selectable(selected = percent == selected, role = Role.RadioButton, onClick = { onSelect(percent) }),
-        ) { RadioButton(selected = percent == selected, onClick = null) }
+    SubsectionTitle(stringResource(R.string.settings_min_rating))
+    RadioRows(RATING_THRESHOLDS, selected, onSelect) { percent ->
+        percent?.let { stringResource(R.string.settings_min_rating_value, it) } ?: stringResource(R.string.settings_min_rating_none)
     }
     HelpText(stringResource(R.string.settings_min_rating_help), modifier = Modifier.padding(horizontal = 16.dp))
 }
@@ -548,20 +574,41 @@ private fun Keywords(words: Set<String>, onAdd: (String) -> Unit, onRemove: (Str
 
 @Composable
 private fun Frequency(selected: Int, onSelect: (Int) -> Unit) {
-    for (hours in CHECK_INTERVALS) {
-        LabeledRow(
-            text = stringResource(R.string.settings_frequency_hours, hours),
-            modifier = Modifier.selectable(selected = hours == selected, role = Role.RadioButton, onClick = { onSelect(hours) }),
-        ) { RadioButton(selected = hours == selected, onClick = null) }
-    }
+    RadioRows(CHECK_INTERVALS, selected, onSelect) { stringResource(R.string.settings_frequency_hours, it) }
     HelpText(stringResource(R.string.settings_frequency_help), modifier = Modifier.padding(horizontal = 16.dp))
+}
+
+/** Une ligne avec bouton radio par option de [options] ; toute la ligne se touche (et se lit comme un bouton radio). */
+@Composable
+private fun <T> RadioRows(options: List<T>, selected: T, onSelect: (T) -> Unit, label: @Composable (T) -> String) {
+    for (option in options) {
+        LabeledRow(
+            text = label(option),
+            modifier = Modifier.selectable(selected = option == selected, role = Role.RadioButton, onClick = { onSelect(option) }),
+        ) { RadioButton(selected = option == selected, onClick = null) }
+    }
+}
+
+/** Sous-titre à l'intérieur d'une section des Réglages (« Petites boutiques », « Seulement les jeux notés… »). */
+@Composable
+private fun SubsectionTitle(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleSmall,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
+    )
 }
 
 /** Bandeau en haut des Réglages quand une version plus récente est publiée. */
 @Composable
-private fun UpdateBanner(update: AvailableUpdate, busy: UpdateBusy?, onInstall: (AvailableUpdate) -> Unit) {
+private fun UpdateBanner(
+    update: AvailableUpdate,
+    busy: UpdateBusy?,
+    onInstall: (AvailableUpdate) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Card(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

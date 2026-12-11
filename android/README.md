@@ -5,8 +5,9 @@ L'appli est construite par GitHub Actions (workflow **FreeDrop Android**) et pub
 
 FreeDrop vérifie plusieurs fois par jour les jeux PC offerts (Epic Games Store, Steam, GOG, Amazon Prime Gaming,
 Ubisoft et, en option, itch.io, IndieGala et d'autres boutiques), envoie une notification pour chaque nouveau jeu et
-ouvre sa page dans Chrome pour le récupérer en un clic. Elle ne se connecte jamais à vos comptes et ne récupère rien
-toute seule.
+ouvre sa page dans Chrome pour le récupérer en un clic. Elle peut masquer les jeux que vous avez déjà sur Steam,
+filtrer par note des joueurs ou par mots exclus, se taire la nuit et compter ce que vous avez économisé. Elle ne se
+connecte jamais à vos comptes de boutique et ne récupère rien toute seule.
 
 | Accueil | Historique | Réglages | Widget |
 |---|---|---|---|
@@ -100,7 +101,7 @@ Au premier lancement, un assistant en quatre étapes :
 4. **Comptes** : connectez-vous une fois dans **Chrome** aux boutiques suivies (Epic Games, GOG, Steam, Amazon,
    Ubisoft…) ; des liens « Créer un compte » sont proposés pour les petites boutiques.
 
-Ces réglages restent accessibles dans **⋮ › Réglages › Fiabilité des notifications**. Cet écran affiche aussi la date
+Ces réglages restent accessibles dans **⋮ › Réglages › Appli › Fiabilité des notifications**. Cet écran affiche aussi la date
 de la dernière vérification réussie, et celle de la dernière faite en arrière-plan : si cette dernière date de plus
 d'une journée, le téléphone bloque FreeDrop, refaites les réglages.
 
@@ -108,10 +109,13 @@ d'une journée, le téléphone bloque FreeDrop, refaites les réglages.
 
 - **Accueil** : les jeux gratuits du moment, du plus urgent au moins urgent, puis les jeux Epic **à venir**.
   Chaque carte donne la boutique, le temps restant, la valeur habituelle barrée (« ~~19,99 €~~ gratuit ») et une
-  courte description (« Lire la suite »). Badges **DRM-Free** et **DLC** quand c'est le cas.
+  courte description (« Lire la suite »). Badges **DRM-Free** et **DLC** quand c'est le cas, et la **note des
+  joueurs Steam** (« 87 % positifs ») quand elle est connue.
   Tirez vers le bas pour vérifier à nouveau (l'appli vérifie aussi à l'ouverture, au plus toutes les 5 min).
-  - **Récupérer** ouvre la page du jeu dans Chrome ;
-  - **Déjà récupéré** et **Ignorer** retirent le jeu de la liste (avec « Annuler » juste après).
+  - **Récupérer** ouvre la page du jeu dans Chrome ; pour une offre Epic, directement la **page de commande** (il
+    reste à toucher « Passer la commande ») ;
+  - **Déjà récupéré** et **Ignorer** retirent le jeu de la liste (avec « Annuler » juste après) ;
+  - **Partager** (à droite du titre) envoie le lien du jeu par le partage d'Android.
   - **Barre du bas** : toucher « Epic », « Prime » ou « Ubisoft » n'affiche que les jeux de cette boutique
     (encore une fois : tous). **Autres** permet de choisir jusqu'à 3 boutiques pour remplacer ces boutons.
   - **Récupérer tout** : avec une boutique choisie dans la barre et au moins 2 jeux, une carte en haut de la liste
@@ -119,8 +123,10 @@ d'une journée, le téléphone bloque FreeDrop, refaites les réglages.
     puis propose de les marquer tous récupérés.
 - **Notifications** : une par nouveau jeu, avec sa valeur quand elle est connue (« Gratuit sur Steam au lieu de
   $9.99 ») ; jamais deux fois pour le même jeu, et pas pour les jeux déjà en cours au tout premier lancement.
-  La toucher ouvre la page du jeu ; l'action « Déjà récupéré » le marque sans ouvrir l'appli. Un **rappel** arrive
-  24 h avant la fin d'un jeu pas encore récupéré. Une source qui ne répond plus depuis **24 h** (clé IsThereAnyDeal
+  La toucher ouvre la page du jeu (page de commande pour Epic) ; les actions « Déjà récupéré » et « Ignorer » le
+  marquent sans ouvrir l'appli. Un **rappel** arrive 24 h (ou 6 h, ou 48 h) avant la fin d'un jeu pas encore
+  récupéré. Avec les **heures calmes**, rien n'arrive pendant la nuit ; avec le **résumé quotidien**, une seule
+  notification par jour liste les nouveaux jeux (voir Réglages › Alertes). Une source qui ne répond plus depuis **24 h** (clé IsThereAnyDeal
   expirée, panne) est signalée par une notification discrète, une fois par panne ; la toucher ouvre les Réglages.
   Nouveaux jeux, rappels, sources en panne et mises à jour ont chacun leur catégorie dans les réglages de
   notifications d'Android.
@@ -130,23 +136,48 @@ d'une journée, le téléphone bloque FreeDrop, refaites les réglages.
   erreur). Toucher l'en-tête ouvre l'appli. Le widget se met à jour après chaque vérification, même en
   arrière-plan, et toutes les heures pour le temps restant.
 - **⋮ › Historique** : en tête, le **total économisé** (somme des jeux récupérés ; un dollar y compte pour un euro,
-  d'où le « ~ ») ; puis les jeux récupérés (« Annuler » pour les remettre dans la liste), ignorés encore en cours
-  (« Rétablir »), et terminés sans avoir été récupérés. Les jeux récupérés sont gardés pour toujours, les autres
-  oubliés 180 jours après leur fin.
-- **⋮ › Réglages** :
-  - **Boutiques suivies** et **petites boutiques** (itch.io, IndieGala, autres boutiques, souvent DRM-Free) : les
-    jeux d'une boutique décochée ne sont ni affichés ni notifiés ; ceux déjà récupérés restent dans l'historique ;
-  - **Types de contenus** : Jeux PC (par défaut) et **DLC et objets** (nombreux, désactivé par défaut). Cocher un
-    type ou une boutique n'annonce pas ses offres déjà en cours : elles s'affichent seulement sur l'accueil ;
-  - **Sources** : l'état de chaque source (dernière réponse, panne) et la clé IsThereAnyDeal (voir plus bas) ;
-  - **Rappel mensuel Prime Gaming** (désactivé par défaut) : Prime Gaming n'a pas de liste publique, FreeDrop
-    vous rappelle seulement d'aller voir ;
-  - **Vérification en arrière-plan** : toutes les 3, 6 (par défaut) ou 12 h. Android peut la retarder
-    (batterie faible, pas de réseau) ;
-  - **Rappel** 24 h avant la fin : activé par défaut ;
-  - **Vérifier maintenant**, **Envoyer une notification de test**, **Fiabilité des notifications** ;
-  - **Application** : version installée et « Rechercher une mise à jour ».
-- **Journal des vérifications** (Réglages › Fiabilité › « Voir le journal ») : les 50 dernières vérifications, avec
+  d'où le « ~ ») et le lien **Voir les statistiques** ; puis les jeux récupérés (« Annuler » pour les remettre dans
+  la liste), ignorés encore en cours (« Rétablir »), déjà dans votre bibliothèque Steam (« Ce n'est pas le cas » si
+  FreeDrop s'est trompé), et terminés sans avoir été récupérés. Les jeux récupérés sont gardés pour toujours, les
+  autres oubliés 180 jours après leur fin.
+- **Statistiques** (depuis l'historique) : nombre de jeux récupérés, total économisé, barres des 12 derniers mois
+  (chaque barre est lue par TalkBack), économie par boutique et plus belle économie. Montants en euros, un dollar
+  comptant pour un euro ; une autre devise n'apparaît que dans le total.
+- **⋮ › Réglages**, en quatre onglets :
+  - **Jeux** :
+    - **Boutiques suivies** et **petites boutiques** (itch.io, IndieGala, autres boutiques, souvent DRM-Free) : les
+      jeux d'une boutique décochée ne sont ni affichés ni notifiés ; ceux déjà récupérés restent dans l'historique ;
+    - **Types de contenus** : Jeux PC (par défaut) et **DLC et objets** (nombreux, désactivé par défaut). Cocher un
+      type ou une boutique n'annonce pas ses offres déjà en cours : elles s'affichent seulement sur l'accueil ;
+    - **Mots exclus** : un jeu dont le titre contient un de ces mots (mot entier, sans tenir compte des majuscules ni
+      des accents : « Demo » n'exclut pas « Demolition ») n'apparaît nulle part, sauf s'il est déjà récupéré ;
+      suggestions proposées ;
+  - **Alertes** (notifications : rappels, heures calmes, résumé, Prime Gaming, seuil de note, fréquence) :
+    - **rappel avant la fin** (activé par défaut), 6, 24 (par défaut) ou 48 h avant ;
+    - **heures calmes** (de … h à … h, heure du téléphone) : rien ne s'affiche pendant la plage, les nouveaux jeux
+      sont annoncés à la fin ; un jeu qui se termine pendant la plage reçoit son rappel juste avant ;
+    - **résumé quotidien** à l'heure choisie, au lieu d'une notification par jeu (les rappels restent à part) ;
+    - **rappel mensuel Prime Gaming** (désactivé par défaut) : Prime Gaming n'a pas de liste publique, FreeDrop
+      vous rappelle seulement d'aller voir ;
+    - **Seulement les jeux notés au moins** 70, 80 ou 90 % d'avis positifs (aucun seuil par défaut) : les jeux sous
+      le seuil restent affichés, sans notification ; un jeu sans note est notifié ;
+    - **Vérification en arrière-plan** : toutes les 3, 6 (par défaut) ou 12 h. Android peut la retarder
+      (batterie faible, pas de réseau) ;
+  - **Sources** :
+    - **Ma bibliothèque Steam** : votre identifiant Steam (nom du profil, SteamID64 ou lien) et une **clé Web API**
+      Steam gratuite (lien « Obtenir une clé Steam »), puis **Vérifier**. Les jeux que vous possédez déjà ne sont plus
+      affichés ni notifiés, sur toutes les boutiques. Le profil doit montrer ses jeux (Steam › Modifier le profil ›
+      Confidentialité › Détails des jeux : Public). La bibliothèque est relue une fois par jour ; **Oublier** efface
+      identifiant, clé et liste ;
+    - **Sources** : l'état de chaque source (dernière réponse, panne) et la clé IsThereAnyDeal (voir plus bas) ;
+  - **Appli** :
+    - **Données** : **Exporter** écrit un fichier JSON daté (tous les jeux, leur état et vos réglages, **sans** vos clés
+      Steam et IsThereAnyDeal) ; **Importer** le fusionne avec ce qui est déjà là (un jeu récupéré le reste) et
+      remplace les réglages. De quoi changer de téléphone ou réinstaller sans perdre l'historique. La sauvegarde
+      automatique d'Android (Google) garde aussi jeux et réglages, jamais les clés ;
+    - **Outils** : **Vérifier maintenant**, **Envoyer une notification de test**, **Fiabilité des notifications** ;
+    - **Application** : version installée et « Rechercher une mise à jour ».
+- **Journal des vérifications** (Réglages › Appli › Fiabilité › « Voir le journal ») : les 50 dernières vérifications, avec
   leur heure, leur origine (ouverture, tirer vers le bas, arrière-plan, bouton), les sources en panne et le nombre de
   nouveaux jeux. **Si aucune ligne « En arrière-plan » n'apparaît pendant une nuit**, le téléphone bloque FreeDrop :
   refaites les réglages Xiaomi.
@@ -154,7 +185,7 @@ d'une journée, le téléphone bloque FreeDrop, refaites les réglages.
 ## Mises à jour
 
 Une fois par jour, en arrière-plan, FreeDrop regarde la dernière Release du dépôt GitHub (ou tout de suite avec
-Réglages › Application › « Rechercher une mise à jour »). Si une version plus récente existe, une notification et
+Réglages › Appli › « Rechercher une mise à jour »). Si une version plus récente existe, une notification et
 un bandeau en haut des Réglages la proposent : **Installer** télécharge l'APK et ouvre l'installeur d'Android.
 La première fois, Android demande d'autoriser FreeDrop à installer des applis : acceptez, revenez, puis touchez à
 nouveau « Installer ». Vos jeux et réglages sont conservés.
@@ -190,22 +221,29 @@ Avec Android Studio, ou en ligne de commande depuis `android/` :
 Le build **debug** s'installe à côté de l'appli publiée : paquet `fr.freedrop.app.debug`, nommé « FreeDrop dev »,
 avec ses propres données et sans mise à jour automatique.
 
-**Clé IsThereAnyDeal et signature en local** : copiez `.env.example` en `.env` (ignoré par git) et remplissez-le ;
-chaque build local le lit (une variable d'environnement du même nom est prioritaire). En CI, la clé IsThereAnyDeal
-est toujours vide : elle n'entre jamais dans une Release. Une clé dans un APK s'extrait : ne partagez pas un APK
-construit en local avec votre clé.
+**Clés IsThereAnyDeal et Steam, signature en local** : copiez `.env.example` en `.env` (ignoré par git) et
+remplissez-le ; chaque build local le lit (une variable d'environnement du même nom est prioritaire). En CI, les
+clés sont toujours vides : elles n'entrent jamais dans une Release, chacun saisit les siennes dans les Réglages
+(rangées à part, exclues de la sauvegarde Android et de l'export). Une clé dans un APK s'extrait : ne partagez pas
+un APK construit en local avec vos clés.
 
 Organisation du code (`app/src/main/java/fr/freedrop/app/`) :
 - `data/source/` : téléchargement et lecture des sources (Epic, Steam, IsThereAnyDeal, GamerPower, vérification
   itch.io), dédoublonnage, boutiques (`Store`) et types (`Kind`) ;
 - `data/db/`, `data/GameRepository.kt` : base Room des jeux et du journal (schémas versionnés dans `app/schemas/`) ;
-- `data/AppSettings.kt` : réglages, dates de vérification et état des sources (DataStore) ;
-- `work/` : vérification (`GameChecker`), tâche en arrière-plan (`CheckWorker`), notifications ;
+- `data/source/SteamRatings.kt` : notes des joueurs Steam ;
+- `data/library/` : lecture de la bibliothèque Steam et correspondance avec les offres ;
+- `data/backup/` : export et import JSON ;
+- `data/AppSettings.kt`, `data/Secrets.kt` : réglages, dates de vérification et état des sources ; clés à part
+  (DataStore) ;
+- `work/` : vérification (`GameChecker`), tâche en arrière-plan (`CheckWorker`), passages programmés (heures
+  calmes, résumé : `NotifySchedule.kt`), notifications ;
 - `update/` : recherche de la dernière Release, téléchargement et contrôle de l'APK ;
 - `widget/` : widget d'écran d'accueil (Jetpack Glance) ;
-- `ui/` : écrans Compose (accueil, historique, réglages, fiabilité, journal, assistant).
+- `ui/` : écrans Compose (accueil, historique, statistiques, réglages, fiabilité, journal, assistant).
 
 Les tests unitaires (`app/src/test/`, JUnit et Robolectric) couvrent les parseurs avec des réponses d'exemple, le
 dédoublonnage et la fusion des vérifications en base, le choix des jeux à notifier ou à rappeler, les migrations de
-la base, le journal, la mise à jour intégrée, le widget, le classement de l'accueil et de l'historique, et les
-réglages.
+la base, le journal, la mise à jour intégrée, le widget, le classement de l'accueil et de l'historique, les
+réglages, la bibliothèque Steam, les notes et mots exclus, les heures calmes et le résumé, les statistiques, et
+l'export / import.

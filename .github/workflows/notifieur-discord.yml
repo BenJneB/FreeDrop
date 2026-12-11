@@ -1,0 +1,73 @@
+# Notifieur Discord (v2, dossier notifieur-discord/) : poste chaque jour les nouveaux jeux gratuits dans un salon
+# Discord. Indépendant de l'appli Android (android.yml) et de la v1 (free_games.py, jeux-gratuits.yml).
+# Secret requis : DISCORD_WEBHOOK_URL (Settings › Secrets and variables › Actions).
+name: Notifieur Discord
+
+# Tous les jours (la planification ne tourne que sur la branche par défaut) ; lancement manuel avec message de test ;
+# tests hors ligne sur les pull requests qui touchent au notifieur.
+on:
+  schedule:
+    - cron: "20 16 * * *"   # 16h20 UTC : 17h20 à Paris en hiver, juste après la rotation Epic du jeudi
+  workflow_dispatch:
+    inputs:
+      test:
+        description: Envoyer seulement un message de test
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - "notifieur-discord/**"
+      - ".github/workflows/notifieur-discord.yml"
+
+permissions:
+  contents: write # enregistrer seen.json
+
+defaults:
+  run:
+    working-directory: notifieur-discord
+
+jobs:
+  tests:
+    name: Tests du notifieur
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m unittest -v
+
+  notifier:
+    name: Chercher et notifier
+    needs: tests
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # Jamais deux passages en même temps : ils se disputeraient seen.json.
+    concurrency:
+      group: notifieur-discord
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Chercher les jeux gratuits
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          TZ: Europe/Paris
+        run: python -m jeux_gratuits ${{ inputs.test && '--test' || '' }}
+
+      # Même si l'envoi a échoué en route : les jeux déjà postés restent notés.
+      - name: Enregistrer les jeux déjà notifiés
+        if: always()
+        run: |
+          [ -f seen.json ] || exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add seen.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Notifieur Discord : jeux notifiés"
+          git pull --rebase
+          git push

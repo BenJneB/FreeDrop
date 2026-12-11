@@ -30,7 +30,11 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.collectIndexed
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /** Application : porte le petit conteneur de dépendances, créé une seule fois par processus. */
@@ -41,11 +45,29 @@ class FreeDropApp : Application(), SingletonImageLoader.Factory {
         super.onCreate()
         container.notifier.createChannels()
         container.appScope.launch { container.secrets.moveItadKeyFrom(container.settings) }
-        // La fréquence est un réglage : il faut le lire (DataStore) avant de planifier, hors du thread principal.
-        container.appScope.launch {
-            CheckWorker.schedule(this@FreeDropApp, container.settings.prefs.first().checkIntervalHours)
-        }
+        followSchedules(container)
         GamesWidget.follow(this, container.appScope, container.repository.visibleGames)
+    }
+
+    /**
+     * Planifications qui dépendent des réglages, tenues à jour ici plutôt que par chaque écran qui les change
+     * (Réglages, import) :
+     * - vérification en arrière-plan : planifiée au démarrage en gardant celle qui existe (KEEP : son heure ne
+     *   recule pas à chaque lancement), puis remplacée à chaque changement de fréquence ;
+     * - passages de notification (heures calmes, résumé) : reprogrammés à chaque changement ; au démarrage, les
+     *   passages déjà programmés restent valables.
+     */
+    private fun followSchedules(container: AppContainer) {
+        val prefs = container.settings.prefs
+        container.appScope.launch {
+            prefs.map { it.checkIntervalHours }.distinctUntilChanged().collectIndexed { index, hours ->
+                CheckWorker.schedule(this@FreeDropApp, hours, replace = index > 0)
+            }
+        }
+        container.appScope.launch {
+            prefs.map { Triple(it.quiet, it.digestEnabled, it.digestHour) }.distinctUntilChanged().drop(1)
+                .collect { container.checker.reschedule() }
+        }
     }
 
     /** Coil télécharge les images avec le même client HTTP que les sources. */
