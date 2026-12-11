@@ -1,5 +1,8 @@
 package fr.freedrop.app.ui
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -94,6 +97,7 @@ fun SettingsScreen(
     val itadKey by viewModel.itadKey.collectAsStateWithLifecycle()
     val libraryStatus by viewModel.libraryStatus.collectAsStateWithLifecycle()
     val libraryBusy by viewModel.libraryBusy.collectAsStateWithLifecycle()
+    val backupBusy by viewModel.backupBusy.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(viewModel) { viewModel.messages.collect { snackbar.showSnackbar(it) } }
     val context = LocalContext.current
@@ -159,6 +163,14 @@ fun SettingsScreen(
                 SwitchRow(stringResource(R.string.settings_prime_reminder_text), current.primeReminder, viewModel::setPrimeReminder)
                 HelpText(stringResource(R.string.settings_prime_reminder_help), modifier = Modifier.padding(horizontal = 16.dp))
                 MinRating(current.minRating, viewModel::setMinRating)
+            }
+            SettingsSection(stringResource(R.string.settings_data)) {
+                BackupButtons(
+                    busy = backupBusy,
+                    fileName = viewModel::exportFileName,
+                    onExport = viewModel::export,
+                    onImport = viewModel::import,
+                )
             }
             SettingsSection(stringResource(R.string.settings_tools)) {
                 Column(
@@ -588,6 +600,35 @@ private fun AppVersion(updatesEnabled: Boolean, busy: UpdateBusy?, onCheck: () -
         HelpText(stringResource(R.string.update_help))
     }
 }
+
+/**
+ * Réglages › Données (W6) : « Exporter » et « Importer » par le sélecteur de fichiers d'Android (aucune permission
+ * de stockage).
+ */
+@Composable
+private fun BackupButtons(busy: Boolean, fileName: () -> String, onExport: (Uri) -> Unit, onImport: (Uri) -> Unit) {
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(JSON_MIME)) { uri ->
+        uri?.let(onExport)
+    }
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let(onImport)
+    }
+    Column(modifier = Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { exportLauncher.launch(fileName()) }, enabled = !busy) {
+                Text(stringResource(R.string.backup_export))
+            }
+            // Selon le gestionnaire de fichiers, un .json est annoncé comme JSON, texte ou binaire quelconque.
+            OutlinedButton(onClick = { importLauncher.launch(IMPORT_MIMES) }, enabled = !busy) {
+                Text(stringResource(R.string.backup_import))
+            }
+        }
+        HelpText(stringResource(R.string.backup_help))
+    }
+}
+
+private const val JSON_MIME = "application/json"
+private val IMPORT_MIMES = arrayOf(JSON_MIME, "text/plain", "application/octet-stream")
 
 /** Contenu d'un bouton : indicateur et [busyText] pendant le travail, [idleText] sinon. */
 @Composable

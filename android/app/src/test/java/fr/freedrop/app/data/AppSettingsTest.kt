@@ -1,6 +1,8 @@
 package fr.freedrop.app.data
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import fr.freedrop.app.data.source.Kind
 import fr.freedrop.app.data.source.Source
 import fr.freedrop.app.data.source.SourceError
@@ -28,8 +30,12 @@ class AppSettingsTest {
     val folder = TemporaryFolder()
 
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
-    private val settings by lazy {
-        AppSettings(PreferenceDataStoreFactory.create(scope = scope) { folder.root.resolve("test.preferences_pb") })
+    private val settingsStore by lazy {
+        PreferenceDataStoreFactory.create(scope = scope) { folder.root.resolve("test.preferences_pb") }
+    }
+    private val settings by lazy { AppSettings(settingsStore) }
+    private val secrets by lazy {
+        Secrets(PreferenceDataStoreFactory.create(scope = scope) { folder.root.resolve("secrets.preferences_pb") })
     }
 
     @After
@@ -111,12 +117,26 @@ class AppSettingsTest {
     }
 
     @Test
-    fun `cle isthereanydeal saisie puis effacee`() = runBlocking {
-        assertEquals(null, settings.itadKey.first())
-        settings.setItadKey("  abc  ")
-        assertEquals("abc", settings.itadKey.first())
-        settings.setItadKey("")
-        assertEquals(null, settings.itadKey.first())
+    fun `cle isthereanydeal saisie puis effacee, dans les secrets`() = runBlocking {
+        assertEquals(null, secrets.itadKey.first())
+        secrets.setItadKey("  abc  ")
+        assertEquals("abc", secrets.itadKey.first())
+        secrets.setItadKey("")
+        assertEquals(null, secrets.itadKey.first())
+    }
+
+    @Test
+    fun `cle isthereanydeal rangee avant W6 dans les reglages deplacee dans les secrets`() = runBlocking {
+        settingsStore.edit { it[stringPreferencesKey("itad_api_key")] = "ancienne" }
+        assertEquals("ancienne", settings.legacyItadKey())
+        secrets.moveItadKeyFrom(settings)
+        assertEquals("ancienne", secrets.itadKey.first())
+        assertEquals(null, settings.legacyItadKey())
+        // Une clé déjà dans les secrets n'est pas écrasée par une ancienne restée en place.
+        settingsStore.edit { it[stringPreferencesKey("itad_api_key")] = "plus-ancienne" }
+        secrets.moveItadKeyFrom(settings)
+        assertEquals("ancienne", secrets.itadKey.first())
+        assertEquals(null, settings.legacyItadKey())
     }
 
     @Test(expected = IllegalArgumentException::class)

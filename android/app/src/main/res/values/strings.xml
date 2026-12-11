@@ -130,6 +130,30 @@
         <item quantity="other">%d nouveaux jeux gratuits</item>
     </plurals>
     <string name="settings_tools">Outils</string>
+    <string name="settings_data">Données</string>
+    <string name="backup_export">Exporter</string>
+    <string name="backup_import">Importer</string>
+    <string name="backup_help">L\'export écrit un fichier avec l\'historique des jeux et vos réglages, sans vos clés Steam et IsThereAnyDeal. L\'import fusionne : un jeu déjà là garde l\'état le plus avancé (récupéré l\'emporte sur ignoré), et les réglages du fichier remplacent les vôtres.</string>
+    <string name="backup_exported">Export enregistré</string>
+    <string name="backup_export_failed">Impossible d\'écrire le fichier</string>
+    <string name="backup_import_failed">Impossible de lire le fichier</string>
+    <string name="backup_unreadable">Ce fichier n\'est pas un export FreeDrop</string>
+    <string name="backup_too_new">Ce fichier vient d\'une version plus récente de FreeDrop : mettez l\'appli à jour pour l\'importer</string>
+    <plurals name="backup_imported_added">
+        <item quantity="one">Import terminé : %d jeu ajouté</item>
+        <item quantity="many">Import terminé : %d jeux ajoutés</item>
+        <item quantity="other">Import terminé : %d jeux ajoutés</item>
+    </plurals>
+    <plurals name="backup_imported_updated">
+        <item quantity="one">, %d mis à jour</item>
+        <item quantity="many">, %d mis à jour</item>
+        <item quantity="other">, %d mis à jour</item>
+    </plurals>
+    <plurals name="backup_imported_skipped">
+        <item quantity="one">, %d illisible ignoré</item>
+        <item quantity="many">, %d illisibles ignorés</item>
+        <item quantity="other">, %d illisibles ignorés</item>
+    </plurals>
     <string name="check_now">Vérifier maintenant</string>
     <string name="check_running">Vérification…</string>
     <string name="check_done">Vérification terminée</string>

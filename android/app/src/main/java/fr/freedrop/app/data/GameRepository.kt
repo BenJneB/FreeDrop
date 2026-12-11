@@ -1,5 +1,7 @@
 package fr.freedrop.app.data
 
+import fr.freedrop.app.data.backup.BackupMerge
+import fr.freedrop.app.data.backup.mergeBackup
 import fr.freedrop.app.data.db.CheckLogDao
 import fr.freedrop.app.data.db.CheckLogEntry
 import fr.freedrop.app.data.db.CheckOrigin
@@ -117,6 +119,17 @@ class GameRepository(
     suspend fun setClaimed(id: String, claimed: Boolean) = dao.setClaimed(id, claimed, clock())
 
     suspend fun setDismissed(id: String, dismissed: Boolean) = dao.setDismissed(id, dismissed)
+
+    /** Tous les jeux de la base, pour l'export (W6). */
+    suspend fun allGamesForBackup(): List<GameEntity> = withContext(Dispatchers.IO) { dao.getAll() }
+
+    /** Fusionne des jeux importés (voir [mergeBackup]), puis recalcule les jeux possédés. */
+    suspend fun importGames(games: List<GameEntity>): BackupMerge = withContext(Dispatchers.IO) {
+        lateinit var merge: BackupMerge
+        dao.mergeImport { existing -> mergeBackup(existing, games).also { merge = it }.rows }
+        applyLibrary()
+        merge
+    }
 
     /** « Ce n'est pas le cas » : fausse correspondance avec la bibliothèque, le jeu redevient visible. */
     suspend fun rejectOwned(id: String) = dao.rejectOwned(id)

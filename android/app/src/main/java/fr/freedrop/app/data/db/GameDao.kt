@@ -82,6 +82,12 @@ abstract class GameDao {
     @Query("DELETE FROM games WHERE id IN (:ids)")
     abstract suspend fun deleteAll(ids: List<String>)
 
+    /** Écrit les lignes que calcule [merge] à partir de la base actuelle, en une transaction (import, W6). */
+    @Transaction
+    open suspend fun mergeImport(merge: (List<GameEntity>) -> List<GameEntity>) {
+        upsertAll(merge(getAll()))
+    }
+
     /**
      * Écrit les lignes et supprime les ids que calcule [merge] à partir de la base actuelle, puis purge, en une
      * transaction.

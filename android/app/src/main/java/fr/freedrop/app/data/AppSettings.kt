@@ -276,12 +276,40 @@ class AppSettings(private val store: DataStore<Preferences>) {
         store.edit { it[BAR_STORES] = stores.take(MAX_BAR_STORES).joinToString(",") { s -> s.name } }
     }
 
-    /** Clé IsThereAnyDeal saisie dans Réglages › Sources (prioritaire sur celle du build), null si aucune. */
-    val itadKey: Flow<String?> = data.map { it[ITAD_KEY]?.takeIf(String::isNotBlank) }.distinctUntilChanged()
+    /**
+     * Clé IsThereAnyDeal saisie avant W6, quand elle était rangée ici (fichier sauvegardé par Android) : déplacée dans
+     * [Secrets] au démarrage ([Secrets.moveItadKeyFrom]).
+     */
+    suspend fun legacyItadKey(): String? = data.first()[ITAD_KEY]?.takeIf(String::isNotBlank)
 
-    /** Enregistre la clé saisie ; vide = retour à celle du build, s'il y en a une. */
-    suspend fun setItadKey(key: String) {
-        store.edit { if (key.isBlank()) it.remove(ITAD_KEY) else it[ITAD_KEY] = key.trim() }
+    suspend fun clearLegacyItadKey() {
+        store.edit { it.remove(ITAD_KEY) }
+    }
+
+    /**
+     * Import (W6) : remplace les réglages de [prefs], les boutons de la barre ([barStores], null : par défaut) et
+     * l'identifiant Steam (gardé si [steamProfile] est null), en une écriture.
+     */
+    suspend fun restore(prefs: UserPrefs, barStores: List<Store>?, steamProfile: String?) {
+        store.edit {
+            it[HIDDEN_STORES] = prefs.hiddenStores.mapTo(HashSet()) { s -> s.label }
+            it[SHOWN_STORES] = prefs.shownStores.mapTo(HashSet()) { s -> s.label }
+            it[KINDS] = prefs.kinds.mapTo(HashSet()) { k -> k.name }
+            it[CHECK_INTERVAL] = prefs.checkIntervalHours
+            it[REMINDERS] = prefs.remindersEnabled
+            it[PRIME_REMINDER] = prefs.primeReminder
+            if (prefs.minRating == null) it.remove(MIN_RATING) else it[MIN_RATING] = prefs.minRating
+            it[KEYWORDS] = prefs.excludedKeywords
+            it[REMINDER_HOURS_KEY] = prefs.reminderHours
+            it[QUIET_ENABLED] = prefs.quietEnabled
+            it[QUIET_START] = prefs.quietStart
+            it[QUIET_END] = prefs.quietEnd
+            if (prefs.digestEnabled && it[DIGEST_ENABLED] != true) it.remove(DIGEST_SHOWN_AT)
+            it[DIGEST_ENABLED] = prefs.digestEnabled
+            it[DIGEST_HOUR] = prefs.digestHour
+            if (barStores == null) it.remove(BAR_STORES) else it[BAR_STORES] = barStores.distinct().take(MAX_BAR_STORES).joinToString(",") { s -> s.name }
+            if (!steamProfile.isNullOrBlank()) it[STEAM_PROFILE] = steamProfile.trim()
+        }
     }
 
     /** Identifiant Steam et résultat des lectures de la bibliothèque (W1) ; la clé est dans [Secrets]. */

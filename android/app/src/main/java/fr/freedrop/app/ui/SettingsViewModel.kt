@@ -1,6 +1,7 @@
 package fr.freedrop.app.ui
 
 import android.app.Application
+import android.net.Uri
 import android.util.Log
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
@@ -13,7 +14,10 @@ import fr.freedrop.app.BuildConfig
 import fr.freedrop.app.R
 import fr.freedrop.app.appContainer
 import fr.freedrop.app.data.AppSettings
+import fr.freedrop.app.data.Secrets
 import fr.freedrop.app.data.SourceStatus
+import fr.freedrop.app.data.backup.Backup
+import fr.freedrop.app.data.backup.ImportResult
 import fr.freedrop.app.data.UserPrefs
 import fr.freedrop.app.data.db.CheckOrigin
 import fr.freedrop.app.data.library.LibraryError
@@ -39,6 +43,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.io.IOException
+import java.time.LocalDate
 
 /** Ce que fait la mise à jour intégrée en ce moment (bouton désactivé, indicateur de progression). */
 enum class UpdateBusy { CHECKING, DOWNLOADING }
@@ -55,6 +61,8 @@ class SettingsViewModel(
     private val updater: UpdateChecker,
     private val installer: ApkInstaller,
     private val library: SteamLibrary,
+    private val secrets: Secrets,
+    private val backup: Backup,
 ) : ViewModel() {
 
     /** null le temps de lire les réglages. */
@@ -100,14 +108,14 @@ class SettingsViewModel(
         settings.sourceStatus.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     /** Clé IsThereAnyDeal saisie dans les Réglages (null : aucune, celle du build sert s'il y en a une). */
-    val itadKey: StateFlow<String?> = settings.itadKey.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val itadKey: StateFlow<String?> = secrets.itadKey.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** Le build local contient une clé IsThereAnyDeal (jamais les APK de la CI). */
     val buildHasItadKey: Boolean = BuildConfig.ITAD_API_KEY.isNotBlank()
 
     /** Enregistre la clé saisie ; vide = effacée (retour à celle du build). */
     fun saveItadKey(key: String) = viewModelScope.launch {
-        settings.setItadKey(key)
+        secrets.setItadKey(key)
         messageChannel.send(app.getString(if (key.isBlank()) R.string.itad_key_cleared else R.string.itad_key_saved))
     }
 
@@ -220,6 +228,63 @@ class SettingsViewModel(
         }
     }
 
+    private val _backupBusy = MutableStateFlow(false)
+    val backupBusy: StateFlow<Boolean> = _backupBusy.asStateFlow()
+
+    /** Nom proposé au sélecteur de fichiers : « freedrop-2026-12-11.json ». */
+    fun exportFileName(): String = "freedrop-${LocalDate.now()}.json"
+
+    /** Écrit l'export dans le fichier choisi (W6). */
+    fun export(uri: Uri) = runBackupTask(R.string.backup_export_failed) {
+        val out = app.contentResolver.openOutputStream(uri, "wt") ?: throw IOException("Fichier introuvable : $uri")
+        out.use { backup.export(it) }
+        messageChannel.send(app.getString(R.string.backup_exported))
+    }
+
+    /** Importe le fichier choisi, puis replanifie la vérification et les passages de notification (réglages changés). */
+    fun import(uri: Uri) = runBackupTask(R.string.backup_import_failed) {
+        val input = app.contentResolver.openInputStream(uri) ?: throw IOException("Fichier introuvable : $uri")
+        val result = input.use { backup.import(it) }
+        if (result is ImportResult.Done) {
+            CheckWorker.schedule(app, settings.prefs.first().checkIntervalHours, replace = true)
+            checker.reschedule()
+        }
+        messageChannel.send(importText(result))
+    }
+
+    private fun importText(result: ImportResult): String = when (result) {
+        is ImportResult.Done -> {
+            val res = app.resources
+            buildString {
+                append(res.getQuantityString(R.plurals.backup_imported_added, result.added, result.added))
+                append(res.getQuantityString(R.plurals.backup_imported_updated, result.updated, result.updated))
+                if (result.skipped > 0) {
+                    append(res.getQuantityString(R.plurals.backup_imported_skipped, result.skipped, result.skipped))
+                }
+            }
+        }
+        is ImportResult.TooNew -> app.getString(R.string.backup_too_new)
+        ImportResult.Unreadable -> app.getString(R.string.backup_unreadable)
+    }
+
+    /** Un export ou un import à la fois ; une erreur d'écriture ou de lecture devient le message [failed]. */
+    private fun runBackupTask(@StringRes failed: Int, block: suspend () -> Unit) {
+        if (_backupBusy.value) return
+        _backupBusy.value = true
+        viewModelScope.launch {
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Export ou import : échec", e)
+                messageChannel.send(app.getString(failed))
+            } finally {
+                _backupBusy.value = false
+            }
+        }
+    }
+
     /** Envoie la notification de test ; faux si les notifications sont bloquées. */
     fun sendTestNotification(): Boolean = notifier.notifyTest()
 
@@ -232,7 +297,7 @@ class SettingsViewModel(
                 val container = app.appContainer
                 SettingsViewModel(
                     app, container.settings, container.checker, container.notifier, container.updater, container.installer,
-                    container.library,
+                    container.library, container.secrets, container.backup,
                 )
             }
         }
