@@ -137,6 +137,13 @@ class MoreSourcesTest {
         assertEquals(Store.AMAZON, itadStore("Prime Gaming"))
         assertEquals(Store.OTHER, itadStore("Fanatical"))
         assertEquals(Store.OTHER, itadStore(null))
+        // Sans nom de boutique : d'après le lien (sous-domaines compris) ; un nom inconnu n'est pas remplacé.
+        assertEquals(Store.INDIEGALA, itadStore(null, "https://freebies.indiegala.com/die-young-prologue?ref=itad"))
+        assertEquals(Store.ITCH, itadStore("", "https://auteur.itch.io/jeu"))
+        assertEquals(Store.STEAM, itadStore(null, "https://store.steampowered.com/app/1/"))
+        assertEquals(Store.OTHER, itadStore(null, "https://example.com/jeu"))
+        assertEquals(Store.OTHER, itadStore(null, "pas une url"))
+        assertEquals(Store.OTHER, itadStore("Fanatical", "https://www.fanatical.com/fr/game/x"))
     }
 
     // --- GamerPower : petites boutiques, DLC ---

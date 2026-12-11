@@ -178,6 +178,13 @@
     <string name="update_invalid">Le fichier téléchargé n\'est pas la version annoncée : installation annulée</string>
     <string name="update_incompatible">Cette version ne peut pas remplacer l\'appli installée, signée avec une autre clé (APK construit en local). Désinstallez FreeDrop, puis installez l\'APK de la dernière Release depuis GitHub : vos jeux et réglages seront perdus.</string>
     <string name="channel_updates">Mises à jour de FreeDrop</string>
+    <string name="channel_sources">Sources en panne</string>
+    <plurals name="notif_sources_down_title">
+        <item quantity="one">Source en panne : %s</item>
+        <item quantity="many">Sources en panne : %s</item>
+        <item quantity="other">Sources en panne : %s</item>
+    </plurals>
+    <string name="notif_sources_down_text">Aucune réponse depuis plus de 24 h. Touchez pour voir l\'état des sources.</string>
     <string name="notif_update_text">Touchez pour l\'installer depuis les Réglages.</string>
 
     <!-- Assistant de premier lancement -->
@@ -264,6 +271,29 @@
         <item quantity="other">%d jeux</item>
     </plurals>
 
+    <!-- Récupérer tout (accueil filtré sur une boutique) -->
+    <plurals name="claim_all_intro">
+        <item quantity="one">%1$d jeu offert sur %2$s</item>
+        <item quantity="many">%1$d jeux offerts sur %2$s</item>
+        <item quantity="other">%1$d jeux offerts sur %2$s</item>
+    </plurals>
+    <string name="claim_all_help">Ouvre leurs pages une à une : revenez dans FreeDrop après chacune pour ouvrir la suivante.</string>
+    <string name="claim_all_start">Récupérer tout</string>
+    <string name="claim_all_next" tools:ignore="PluralsCandidate">Suivant (%1$d sur %2$d) : %3$s</string>
+    <string name="claim_all_open">Ouvrir</string>
+    <string name="claim_all_stop">Arrêter</string>
+    <string name="claim_all_done">Toutes les pages ont été ouvertes.</string>
+    <plurals name="claim_all_mark">
+        <item quantity="one">Marquer %d jeu récupéré</item>
+        <item quantity="many">Marquer les %d jeux récupérés</item>
+        <item quantity="other">Marquer les %d jeux récupérés</item>
+    </plurals>
+    <string name="claim_all_close">Fermer</string>
+    <plurals name="home_claimed_all">
+        <item quantity="one">%d jeu marqué comme récupéré</item>
+        <item quantity="many">%d jeux marqués comme récupérés</item>
+        <item quantity="other">%d jeux marqués comme récupérés</item>
+    </plurals>
     <!-- Bibliothèque Steam (W1) -->
     <string name="settings_library">Ma bibliothèque Steam</string>
     <string name="library_intro">Les jeux que vous possédez déjà sur Steam ne sont ni affichés ni notifiés. Ils restent dans l\'historique, section « Déjà dans votre bibliothèque ».</string>

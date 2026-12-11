@@ -266,6 +266,13 @@ Un commit par jalon (fait par l'utilisateur).
   ligne « plus proposée » : le jeu, encore en cours, apparaissait aussi dans « Terminés » (et deux fois dans
   « Récupérés » s'il l'était). `mergeFetch` supprime désormais la ligne remplacée, ainsi que les anciennes lignes
   terminées non récupérées d'une offre de nouveau proposée (`Merge.deletedIds`, `GameDao.deleteAll`).
+  **Ajouts (2026-12-05, demandés après V8)** : « Récupérer tout » sur l'accueil filtré (carte : pages ouvertes une à
+  une, l'utilisateur revenant toucher « Ouvrir » — pas d'enchaînement automatique, qui empêcherait d'arrêter — puis
+  « Marquer les N jeux récupérés » avec Annuler) ; notification discrète (canal « Sources en panne », importance
+  faible) pour une source sans réponse depuis 24 h, une fois par panne, pas pour « pas de réseau » ni quand aucune
+  source ne répond ; boutique d'une offre IsThereAnyDeal sans boutique déduite de l'hôte du lien ; cache Gradle
+  écrit aussi par les PR (`cache-read-only: false`). Widget « tronqué » : pas un bug, la liste défile (vérifié).
+  ktlint : écarté (voir plus haut).
   **Reste** : test avec une grande taille de police (réglage système : à faire par l'utilisateur).
 
 ## 6. Consignes de travail pour Claude Code

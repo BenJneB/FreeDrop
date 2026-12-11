@@ -61,7 +61,6 @@ fun JournalScreen(onBack: () -> Unit) {
 private fun JournalItem(entry: CheckLogEntry) {
     val resources = LocalResources.current
     ListItem(
-        headlineContent = { Text(formatDateTime(entry.at)) },
         overlineContent = { Text(stringResource(originText(entry.origin))) },
         supportingContent = {
             Column {
@@ -81,7 +80,7 @@ private fun JournalItem(entry: CheckLogEntry) {
                 }
             }
         },
-    )
+    ) { Text(formatDateTime(entry.at)) }
 }
 
 private fun originText(origin: CheckOrigin): Int = when (origin) {

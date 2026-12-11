@@ -56,7 +56,10 @@ fun quoted(value: String) = "\"${value.replace("\\", "\\\\").replace("\"", "\\\"
 
 android {
     namespace = "fr.freedrop.app"
-    compileSdk = 37
+    // API 37.1 : exigée par Compose 1.13 (compose-bom 2026.12.00) ; targetSdk reste 37.
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         applicationId = "fr.freedrop.app"

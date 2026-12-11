@@ -50,6 +50,10 @@ jobs:
           java-version: 21
 
       - uses: gradle/actions/setup-gradle@v6
+        with:
+          # Cache écrit aussi par les PR (par défaut : branche principale seulement, rarement construite ici) :
+          # pushs suivants et relances retrouvent Gradle et les plugins au lieu de tout retélécharger.
+          cache-read-only: false
 
       - name: Tests unitaires
         run: ./gradlew testDebugUnitTest --stacktrace
@@ -78,6 +82,10 @@ jobs:
           java-version: 21
 
       - uses: gradle/actions/setup-gradle@v6
+        with:
+          # Cache écrit aussi par les PR (par défaut : branche principale seulement, rarement construite ici) :
+          # pushs suivants et relances retrouvent Gradle et les plugins au lieu de tout retélécharger.
+          cache-read-only: false
 
       - name: Android Lint
         run: ./gradlew lintDebug --stacktrace
@@ -110,6 +118,10 @@ jobs:
           java-version: 21
 
       - uses: gradle/actions/setup-gradle@v6
+        with:
+          # Cache écrit aussi par les PR (par défaut : branche principale seulement, rarement construite ici) :
+          # pushs suivants et relances retrouvent Gradle et les plugins au lieu de tout retélécharger.
+          cache-read-only: false
 
       # Clé de signature stable (secrets du dépôt, voir android/README.md). Sans elle, pas de Release :
       # un APK signé avec une clé de debug ne pourrait pas être mis à jour par les suivants.

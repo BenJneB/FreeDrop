@@ -25,6 +25,7 @@ import fr.freedrop.app.MainActivity
 import fr.freedrop.app.R
 import fr.freedrop.app.data.db.GameEntity
 import fr.freedrop.app.data.db.claimTarget
+import fr.freedrop.app.data.source.Source
 import fr.freedrop.app.ui.customTabIntent
 import fr.freedrop.app.ui.formatDateTime
 import fr.freedrop.app.update.AvailableUpdate
@@ -47,6 +48,8 @@ interface GameNotifier {
     fun cancelOrphanSummary(removed: Collection<String>)
     /** Rappel mensuel « Voir les jeux Prime Gaming » ; faux si rien ne s'affiche (permission, canal coupé). */
     fun notifyPrimeGaming(): Boolean
+    /** « Source en panne » ([sources] sans réponse depuis plus de 24 h) ; faux si rien ne s'affiche. */
+    fun notifySourcesDown(sources: List<Source>): Boolean
 }
 
 /** Notification d'un jeu prête à afficher : l'image (téléchargement lent, annulable) est déjà chargée. */
@@ -66,13 +69,14 @@ class Notifier(private val context: Context) : GameNotifier {
         val channels = buildList {
             add(channel(CHANNEL_NEW_GAMES, R.string.channel_new_games))
             add(channel(CHANNEL_REMINDERS, R.string.channel_reminders))
+            add(channel(CHANNEL_SOURCES, R.string.channel_sources, NotificationManagerCompat.IMPORTANCE_LOW))
             if (BuildConfig.UPDATES_ENABLED) add(channel(CHANNEL_UPDATES, R.string.channel_updates)) // pas dans « FreeDrop dev »
         }
         manager.createNotificationChannelsCompat(channels)
     }
 
-    private fun channel(id: String, @StringRes name: Int) =
-        NotificationChannelCompat.Builder(id, NotificationManagerCompat.IMPORTANCE_DEFAULT)
+    private fun channel(id: String, @StringRes name: Int, importance: Int = NotificationManagerCompat.IMPORTANCE_DEFAULT) =
+        NotificationChannelCompat.Builder(id, importance)
             .setName(context.getString(name))
             .build()
 
@@ -159,6 +163,13 @@ class Notifier(private val context: Context) : GameNotifier {
     override fun notifyPrimeGaming(): Boolean = notifySimple(
         CHANNEL_REMINDERS, ID_PRIME, context.getString(R.string.notif_prime_title),
         context.getString(R.string.notif_prime_text), browserIntent(PRIME_GAMING_URL, ID_PRIME),
+    )
+
+    /** Discrète (canal à importance faible : ni son ni bandeau) ; la toucher ouvre les Réglages (état des sources). */
+    override fun notifySourcesDown(sources: List<Source>): Boolean = notifySimple(
+        CHANNEL_SOURCES, ID_SOURCES,
+        context.resources.getQuantityString(R.plurals.notif_sources_down_title, sources.size, sources.joinToString { it.label }),
+        context.getString(R.string.notif_sources_down_text), openSettingsIntent(),
     )
 
     /** Notification d'un titre et d'une ligne sur [channel], qui ouvre [intent] ; faux si elle ne peut pas s'afficher. */
@@ -261,6 +272,7 @@ class Notifier(private val context: Context) : GameNotifier {
         const val CHANNEL_NEW_GAMES = "new_games"
         const val CHANNEL_REMINDERS = "reminders"
         const val CHANNEL_UPDATES = "updates"
+        const val CHANNEL_SOURCES = "sources"
         private const val GROUP_NEW_GAMES = "fr.freedrop.app.NEW_GAMES"
         /** Au-delà, les notifications « nouveau jeu » sont regroupées sous un résumé. */
         const val GROUP_THRESHOLD = 3
@@ -270,6 +282,7 @@ class Notifier(private val context: Context) : GameNotifier {
         private const val ID_UPDATE = 4
         private const val ID_PRIME = 5
         private const val ID_DIGEST = 6
+        private const val ID_SOURCES = 7
 
         /** Page des jeux offerts aux abonnés Prime (ouverte par le rappel mensuel). */
         private const val PRIME_GAMING_URL = "https://gaming.amazon.com/home"

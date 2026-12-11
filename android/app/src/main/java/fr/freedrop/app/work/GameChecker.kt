@@ -57,12 +57,25 @@ class GameChecker(
             Log.w(TAG, "Notes des joueurs illisibles", e)
         }
         repository.logCheck(origin, refresh)
-        settings.recordSources(clock(), refresh.queried, refresh.errors)
+        settings.recordSources(clock(), refresh.queried, refresh.errors, refresh.allFailed)
         if (!refresh.allFailed) settings.recordCheck(clock(), background)
         notifyPendingLocked(silent = firstCheck)
-        if (!inQuietHours(settings.prefs.first())) remindPrimeGaming()
+        if (!inQuietHours(settings.prefs.first())) {
+            remindPrimeGaming()
+            alertSourcesDown(refresh)
+        }
         rescheduleLocked()
         refresh
+    }
+
+    /**
+     * Source sans réponse depuis plus de 24 h (clé IsThereAnyDeal expirée, API changée…) : une notification par
+     * panne, plutôt que de le découvrir par hasard dans Réglages › Sources. Sans permission, ou pendant les heures
+     * calmes : retentée à la vérification suivante.
+     */
+    private suspend fun alertSourcesDown(refresh: RefreshResult) {
+        val down = settings.sourcesToAlert(clock(), refresh.queried)
+        if (down.isNotEmpty() && notifier.notifySourcesDown(down)) settings.setSourcesAlerted(down)
     }
 
     /**

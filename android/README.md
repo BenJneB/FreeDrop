@@ -56,6 +56,9 @@ tournent en parallèle, dans des jobs séparés :
 - **Android Lint** (`./gradlew lintDebug`), en mode strict : le moindre avertissement fait échouer (exceptions
   dans `app/lint.xml` ; les versions des dépendances sont laissées à Dependabot).
 
+Le cache Gradle (Gradle, plugins, dépendances) est aussi enregistré par les PR : les pushs suivants et les relances
+le retrouvent au lieu de tout retélécharger.
+
 En cas d'échec, le rapport HTML est joint au passage (`rapport-tests` ou `rapport-lint`). Si les deux passent, le
 job **APK et Release** dépose l'APK dans les **artefacts** du passage (fichier zip, visible une fois connecté à
 GitHub).
@@ -111,11 +114,16 @@ d'une journée, le téléphone bloque FreeDrop, refaites les réglages.
   - **Déjà récupéré** et **Ignorer** retirent le jeu de la liste (avec « Annuler » juste après).
   - **Barre du bas** : toucher « Epic », « Prime » ou « Ubisoft » n'affiche que les jeux de cette boutique
     (encore une fois : tous). **Autres** permet de choisir jusqu'à 3 boutiques pour remplacer ces boutons.
+  - **Récupérer tout** : avec une boutique choisie dans la barre et au moins 2 jeux, une carte en haut de la liste
+    ouvre leurs pages une à une (revenez dans FreeDrop et touchez « Ouvrir » pour la suivante, ou « Arrêter »),
+    puis propose de les marquer tous récupérés.
 - **Notifications** : une par nouveau jeu, avec sa valeur quand elle est connue (« Gratuit sur Steam au lieu de
   $9.99 ») ; jamais deux fois pour le même jeu, et pas pour les jeux déjà en cours au tout premier lancement.
   La toucher ouvre la page du jeu ; l'action « Déjà récupéré » le marque sans ouvrir l'appli. Un **rappel** arrive
-  24 h avant la fin d'un jeu pas encore récupéré. Nouveaux jeux, rappels et mises à jour ont chacun leur catégorie
-  dans les réglages de notifications d'Android.
+  24 h avant la fin d'un jeu pas encore récupéré. Une source qui ne répond plus depuis **24 h** (clé IsThereAnyDeal
+  expirée, panne) est signalée par une notification discrète, une fois par panne ; la toucher ouvre les Réglages.
+  Nouveaux jeux, rappels, sources en panne et mises à jour ont chacun leur catégorie dans les réglages de
+  notifications d'Android.
 - **Widget** (appui long sur l'écran d'accueil du téléphone › Widgets › FreeDrop « Jeux gratuits en cours ») :
   les jeux en cours pas encore ajoutés, avec leur boutique et le temps restant ; redimensionnable. **Toucher un jeu
   ouvre sa page et le marque comme récupéré** (il sort du widget ; « Annuler » dans l'historique si c'était une
@@ -168,6 +176,7 @@ ce qui lui manque : date de fin, prix…) :
 - **[GamerPower](https://www.gamerpower.com/)** : GOG, Amazon Prime Gaming, Ubisoft, itch.io, IndieGala… Les offres
   itch.io sont vérifiées sur leur page (une offre qui affiche un prix est écartée).
 
+Une offre IsThereAnyDeal sans boutique est rangée d'après l'adresse de son lien (freebies.indiegala.com → IndieGala).
 Un même jeu sur la même boutique n'est affiché qu'une fois. Si une source est en panne, les autres continuent de
 fonctionner et ses jeux restent affichés.
 

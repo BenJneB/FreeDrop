@@ -413,6 +413,23 @@ class GameCheckerTest {
         assertEquals(2, notifier.primeReminders)
     }
 
+    @Test
+    fun `source en panne depuis 24 h - une notification par panne`() = runBlocking {
+        checker.check(CheckOrigin.BACKGROUND) // Epic en panne : début de la panne
+        now += Duration.ofHours(23)
+        checker.check(CheckOrigin.BACKGROUND)
+        assertEquals(emptyList<List<Source>>(), notifier.sourcesDown)
+
+        now += Duration.ofHours(2)
+        notifier.allowed = false // sans permission : retentée à la vérification suivante
+        checker.check(CheckOrigin.BACKGROUND)
+        notifier.allowed = true
+        checker.check(CheckOrigin.BACKGROUND)
+        now += Duration.ofHours(6)
+        checker.check(CheckOrigin.BACKGROUND)
+        assertEquals(listOf(listOf(Source.EPIC)), notifier.sourcesDown)
+    }
+
     /** Note les notifications affichées : (titre, rappel). [failAfter] : échoue après ce nombre d'affichages. */
     private class FakeNotifier : GameNotifier {
         var allowed = true
@@ -431,6 +448,8 @@ class GameCheckerTest {
         override fun cancelOrphanSummary(removed: Collection<String>) = Unit
         var primeReminders = 0
         override fun notifyPrimeGaming(): Boolean = allowed.also { if (it) primeReminders++ }
+        val sourcesDown = mutableListOf<List<Source>>()
+        override fun notifySourcesDown(sources: List<Source>): Boolean = allowed.also { if (it) sourcesDown += sources }
     }
 
     private companion object {

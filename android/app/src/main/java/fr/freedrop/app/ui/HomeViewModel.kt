@@ -108,6 +108,16 @@ class HomeViewModel(
 
     fun dismiss(game: GameEntity) = hide(game, repository::setDismissed, R.string.home_dismissed)
 
+    /** Fin de « Récupérer tout » : marque [games] récupérés, retire leurs notifications, et propose « Annuler ». */
+    fun markAllClaimed(games: List<GameEntity>) = viewModelScope.launch {
+        for (game in games) {
+            repository.setClaimed(game.id, true)
+            notifier.cancel(game.id)
+        }
+        val text = app.resources.getQuantityString(R.plurals.home_claimed_all, games.size, games.size)
+        messageChannel.send(HomeMessage(text) { viewModelScope.launch { for (game in games) repository.setClaimed(game.id, false) } })
+    }
+
     /** Sort [game] de la liste avec [set] (récupéré ou ignoré), retire sa notification, et propose « Annuler ». */
     private fun hide(game: GameEntity, set: suspend (String, Boolean) -> Unit, @StringRes message: Int) =
         viewModelScope.launch {
