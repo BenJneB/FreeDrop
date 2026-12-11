@@ -89,7 +89,12 @@ class GameChecker(
     }
 
     /** Reprogramme les passages après un changement des heures calmes ou du résumé. */
-    suspend fun reschedule() = mutex.withLock { rescheduleLocked() }
+    suspend fun reschedule() = mutex.withLock {
+        // Plage qui commence dans moins de [BEFORE_QUIET_MARGIN] : le passage « avant » du jour est déjà passé (ou
+        // sera reporté au lendemain), ses rappels partent maintenant.
+        if (quietEndAhead(settings.prefs.first()) != null) notifyPendingLocked(silent = false)
+        rescheduleLocked()
+    }
 
     private suspend fun rescheduleLocked() {
         val prefs = settings.prefs.first()
@@ -158,7 +163,9 @@ class GameChecker(
      * [silent]) sont marqués notifiés sans notification : recocher une boutique n'annonce pas d'un coup ses vieilles
      * offres.
      * Sans permission ou canal coupé, les jeux à annoncer ne sont pas marqués : ils le seront une fois réactivés.
-     * Pendant les heures calmes, rien ne s'affiche ni n'est marqué : tout part au passage de fin de plage. En mode
+     * Pendant les heures calmes, aucune annonce ne s'affiche ni n'est marquée : tout part au passage de fin de plage.
+     * Seuls les rappels des jeux qui se terminent avant cette fin partent quand même (passage « avant la plage »
+     * retardé par la veille d'Android, vérification tombée dans la plage) : sinon ils seraient perdus. En mode
      * résumé quotidien, les nouveaux jeux attendent l'heure du résumé ([digestDue]).
      * Un jeu annoncé qui se termine bientôt est marqué rappelé en même temps (voir [GameRepository.markNotified]).
      */
@@ -166,15 +173,22 @@ class GameChecker(
         val prefs = settings.prefs.first()
         val (toAnnounce, skipped) = repository.gamesToNotify().partition { !silent && prefs.notifies(it) }
         if (skipped.isNotEmpty()) repository.markNotified(skipped.map { it.id }, prefs.remindBefore)
-        if (inQuietHours(prefs)) return
+        val quietNow = inQuietHours(prefs)
         val markAnnounced: suspend (List<String>) -> Unit = { repository.markNotified(it, prefs.remindBefore) }
-        if (prefs.digestEnabled) {
-            if (digestDue(prefs)) sendDigest(toAnnounce, markAnnounced)
-        } else if (toAnnounce.isNotEmpty() && notifier.canNotify(Notifier.CHANNEL_NEW_GAMES)) {
-            show(toAnnounce, reminder = false, markAnnounced)
+        if (!quietNow) {
+            if (prefs.digestEnabled) {
+                if (digestDue(prefs)) sendDigest(toAnnounce, markAnnounced)
+            } else if (toAnnounce.isNotEmpty() && notifier.canNotify(Notifier.CHANNEL_NEW_GAMES)) {
+                show(toAnnounce, reminder = false, markAnnounced)
+            }
         }
         if (prefs.remindersEnabled && notifier.canNotify(Notifier.CHANNEL_REMINDERS)) {
-            val toRemind = repository.gamesToRemind(prefs.remindBefore, until = quietEndAhead(prefs)).filter(prefs::notifies)
+            // Pendant la plage : seulement les jeux qui se terminent avant sa fin.
+            val toRemind = if (quietNow) {
+                repository.gamesToRemind(Duration.ZERO, until = prefs.quiet?.nextEnd(clock().atZone(zone()))?.toInstant())
+            } else {
+                repository.gamesToRemind(prefs.remindBefore, until = quietEndAhead(prefs))
+            }.filter(prefs::notifies)
             show(toRemind, reminder = true) { repository.markReminded(it) }
         }
     }
@@ -182,7 +196,7 @@ class GameChecker(
     /** Résumé quotidien ; noté comme envoyé même vide (rien de nouveau), pas si la notification n'a pas pu partir. */
     private suspend fun sendDigest(games: List<GameEntity>, mark: suspend (List<String>) -> Unit) =
         withContext(NonCancellable) {
-            if (games.isEmpty() || (notifier.canNotify(Notifier.CHANNEL_NEW_GAMES) && notifier.showDigest(games))) {
+            if (games.isEmpty() || notifier.showDigest(games)) {
                 if (games.isNotEmpty()) mark(games.map { it.id })
                 settings.setDigestShownAt(clock())
             }

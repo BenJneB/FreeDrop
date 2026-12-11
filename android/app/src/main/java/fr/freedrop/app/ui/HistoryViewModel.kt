@@ -63,13 +63,19 @@ data class Savings(val totals: Map<String, Long>, val approximate: Boolean)
  * boutiques sont là (A10) et ne sont jamais purgés (A13).
  */
 internal fun savings(claimed: List<GameEntity>): Savings {
-    val amounts = claimed.mapNotNull { game -> game.worthCents?.let { cents -> game.currency?.let { it to cents } } }
-    val totals = amounts
-        .groupBy(keySelector = { (currency, _) -> if (currency == "USD") "EUR" else currency }, valueTransform = { it.second })
+    val priced = claimed.filter { it.worthCents != null && it.currency != null }
+    val totals = priced
+        .groupBy(keySelector = { it.countedCurrency()!! }, valueTransform = { it.worthCents!! })
         .mapValues { (_, cents) -> cents.sum() }
         .toSortedMap(compareBy<String> { it != "EUR" }.thenBy { it })
-    return Savings(totals, approximate = amounts.any { it.first == "USD" })
+    return Savings(totals, approximate = priced.any { it.currency == "USD" })
 }
+
+/** Devise dans laquelle le prix d'un jeu est compté : le dollar compte pour un euro (voir [savings]). */
+private fun GameEntity.countedCurrency(): String? = if (currency == "USD") "EUR" else currency
+
+/** Montant d'un jeu en centimes d'euro, s'il est en euros ou en dollars (même règle que [savings]). */
+internal fun GameEntity.euroCents(): Long? = worthCents?.takeIf { countedCurrency() == "EUR" }
 
 /** Écran Historique : la liste suit la base et les réglages ; « Annuler » / « Rétablir » remettent un jeu en cours. */
 class HistoryViewModel(private val repository: GameRepository) : ViewModel() {

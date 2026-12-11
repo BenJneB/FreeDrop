@@ -24,22 +24,23 @@ class ClaimReceiver : BroadcastReceiver() {
     }
 
     companion object {
+        private const val SCHEME_CLAIM = "freedrop-claim"
         private const val SCHEME_DISMISS = "freedrop-dismiss"
 
         /** Action « Ignorer » ; code de requête distinct de « Déjà récupéré » pour le même jeu. */
-        fun dismissIntent(context: Context, gameId: String): PendingIntent = PendingIntent.getBroadcast(
-            context,
-            gameId.hashCode() + 1,
-            Intent(context, ClaimReceiver::class.java).setData("$SCHEME_DISMISS:$gameId".toUri()),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
+        fun dismissIntent(context: Context, gameId: String): PendingIntent =
+            broadcast(context, SCHEME_DISMISS, gameId, gameId.hashCode() + 1)
 
         /** L'id du jeu passe dans l'URI : deux jeux ont donc deux PendingIntent distincts. */
-        fun pendingIntent(context: Context, gameId: String): PendingIntent = PendingIntent.getBroadcast(
-            context,
-            gameId.hashCode(),
-            Intent(context, ClaimReceiver::class.java).setData("freedrop-claim:$gameId".toUri()),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
+        fun pendingIntent(context: Context, gameId: String): PendingIntent =
+            broadcast(context, SCHEME_CLAIM, gameId, gameId.hashCode())
+
+        private fun broadcast(context: Context, scheme: String, gameId: String, requestCode: Int) =
+            PendingIntent.getBroadcast(
+                context,
+                requestCode,
+                Intent(context, ClaimReceiver::class.java).setData("$scheme:$gameId".toUri()),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
     }
 }

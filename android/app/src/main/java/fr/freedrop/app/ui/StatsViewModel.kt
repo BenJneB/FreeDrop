@@ -38,9 +38,6 @@ data class Stats(
     val best: GameEntity?,
 )
 
-/** Montant d'un jeu en centimes d'euro, s'il est en euros ou en dollars (même règle que [savings]). */
-private fun GameEntity.euroCents(): Long? = worthCents?.takeIf { currency == "EUR" || currency == "USD" }
-
 /**
  * Le mois d'un jeu est celui où il a été marqué récupéré ; pour un jeu récupéré avant la version 11 de la base
  * (date inconnue), celui où l'appli l'a vu la première fois.
@@ -48,16 +45,16 @@ private fun GameEntity.euroCents(): Long? = worthCents?.takeIf { currency == "EU
 internal fun stats(games: List<GameEntity>, now: Instant, zone: ZoneId): Stats {
     val claimed = games.filter { it.claimed }
     val current = YearMonth.from(now.atZone(zone))
-    val perMonth = claimed
-        .mapNotNull { game -> game.euroCents()?.let { YearMonth.from((game.claimedAt ?: game.firstSeenAt).atZone(zone)) to it } }
-        .groupBy({ it.first }, { it.second })
+    // Jeux chiffrés en euros (ou en dollars), avec leur montant.
+    val priced = claimed.mapNotNull { game -> game.euroCents()?.let { game to it } }
+    val perMonth = priced
+        .groupBy({ (game, _) -> YearMonth.from((game.claimedAt ?: game.firstSeenAt).atZone(zone)) }, { it.second })
     val months = (11 downTo 0).map { back ->
         val month = current.minusMonths(back.toLong())
         MonthSaving(month, perMonth[month].orEmpty().sum())
     }
-    val byStore = claimed
-        .mapNotNull { game -> game.euroCents()?.let { game.store to it } }
-        .groupBy({ it.first }, { it.second })
+    val byStore = priced
+        .groupBy({ (game, _) -> game.store }, { it.second })
         .map { (store, cents) -> StoreSaving(store, cents.sum()) }
         .sortedByDescending { it.cents }
     return Stats(
@@ -65,7 +62,7 @@ internal fun stats(games: List<GameEntity>, now: Instant, zone: ZoneId): Stats {
         claimedCount = claimed.size,
         months = months,
         byStore = byStore,
-        best = claimed.filter { it.euroCents() != null }.maxByOrNull { it.euroCents()!! },
+        best = priced.maxByOrNull { it.second }?.first,
     )
 }
 

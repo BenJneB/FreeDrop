@@ -143,11 +143,11 @@ class GameCheckerTest {
         offers = mapOf("Jeu A" to ("Steam" to null))
         check()
         val id = stored().getValue("Jeu A").id
-        db.gameDao().setClaimed(id, true, now)
+        db.gameDao().setClaimed(listOf(id), true, now)
         now += Duration.ofHours(1)
         check()
         assertEquals(now - Duration.ofHours(1), stored().getValue("Jeu A").claimedAt)
-        db.gameDao().setClaimed(id, false, now)
+        db.gameDao().setClaimed(listOf(id), false, now)
         assertEquals(null, stored().getValue("Jeu A").claimedAt)
     }
 
@@ -285,6 +285,25 @@ class GameCheckerTest {
         now = at("2026-12-04T21:30:00Z")
         runScheduled(NotifyRun.BEFORE_QUIET)
         assertEquals(listOf("Jeu A" to false, "Jeu A" to true), notifier.shown)
+    }
+
+    @Test
+    fun `heures calmes - passage avant la plage retarde dedans, le rappel part quand meme`() = runBlocking {
+        notFirstCheck()
+        settings.setQuietHours(enabled = true, start = 22, end = 8)
+        settings.setReminderHours(6)
+        now = at("2026-12-04T12:00:00Z")
+        offers = mapOf(
+            "Jeu A" to ("Steam" to at("2026-12-05T05:00:00Z")), // fin pendant la plage
+            "Jeu B" to ("Steam" to at("2026-12-05T10:00:00Z")), // fin après la plage : rappel à son heure
+        )
+        check()
+
+        now = at("2026-12-04T22:10:00Z") // passage de 21 h 30 repoussé par la veille d'Android
+        runScheduled(NotifyRun.BEFORE_QUIET)
+        // Annonces des deux jeux (ordre de la base), puis le rappel de Jeu A seulement.
+        assertEquals(setOf("Jeu A" to false, "Jeu B" to false), notifier.shown.take(2).toSet())
+        assertEquals(listOf("Jeu A" to true), notifier.shown.drop(2))
     }
 
     @Test

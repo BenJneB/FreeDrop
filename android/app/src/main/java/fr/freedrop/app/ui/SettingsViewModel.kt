@@ -143,22 +143,8 @@ class SettingsViewModel(
     }
 
     /** Une seule lecture à la fois ; une erreur inattendue (base) est journalisée sans planter. */
-    private fun runLibraryTask(block: suspend () -> Unit) {
-        if (_libraryBusy.value) return
-        _libraryBusy.value = true
-        viewModelScope.launch {
-            try {
-                block()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.w(TAG, "Bibliothèque Steam : échec", e)
-                messageChannel.send(app.getString(R.string.library_error_unreadable))
-            } finally {
-                _libraryBusy.value = false
-            }
-        }
-    }
+    private fun runLibraryTask(block: suspend () -> Unit) =
+        runExclusive(_libraryBusy, idle = false, running = true, R.string.library_error_unreadable, "Bibliothèque Steam", block)
 
     /** Enregistre la fréquence et replanifie tout de suite la vérification en arrière-plan. */
     fun setCheckIntervalHours(hours: Int) = viewModelScope.launch {
@@ -211,22 +197,8 @@ class SettingsViewModel(
      * Une seule recherche ou un seul téléchargement à la fois ; l'écran affiche [UpdateBusy] pendant ce temps.
      * Un échec (réseau, GitHub) devient le message [failed].
      */
-    private fun runUpdateTask(kind: UpdateBusy, @StringRes failed: Int, block: suspend () -> Unit) {
-        if (_updateBusy.value != null) return
-        _updateBusy.value = kind
-        viewModelScope.launch {
-            try {
-                block()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.w(TAG, "Mise à jour : échec de $kind", e)
-                messageChannel.send(app.getString(failed))
-            } finally {
-                _updateBusy.value = null
-            }
-        }
-    }
+    private fun runUpdateTask(kind: UpdateBusy, @StringRes failed: Int, block: suspend () -> Unit) =
+        runExclusive(_updateBusy, idle = null, running = kind, failed, "Mise à jour ($kind)", block)
 
     private val _backupBusy = MutableStateFlow(false)
     val backupBusy: StateFlow<Boolean> = _backupBusy.asStateFlow()
@@ -268,19 +240,33 @@ class SettingsViewModel(
     }
 
     /** Un export ou un import à la fois ; une erreur d'écriture ou de lecture devient le message [failed]. */
-    private fun runBackupTask(@StringRes failed: Int, block: suspend () -> Unit) {
-        if (_backupBusy.value) return
-        _backupBusy.value = true
+    private fun runBackupTask(@StringRes failed: Int, block: suspend () -> Unit) =
+        runExclusive(_backupBusy, idle = false, running = true, failed, "Export ou import", block)
+
+    /**
+     * Lance [block] sauf si une tâche du même genre tourne déjà ([busy] différent de [idle]) ; [busy] vaut [running]
+     * pendant ce temps. Une erreur est journalisée ([label]) et devient le message [failed].
+     */
+    private fun <T> runExclusive(
+        busy: MutableStateFlow<T>,
+        idle: T,
+        running: T,
+        @StringRes failed: Int,
+        label: String,
+        block: suspend () -> Unit,
+    ) {
+        if (busy.value != idle) return
+        busy.value = running
         viewModelScope.launch {
             try {
                 block()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.w(TAG, "Export ou import : échec", e)
+                Log.w(TAG, "$label : échec", e)
                 messageChannel.send(app.getString(failed))
             } finally {
-                _backupBusy.value = false
+                busy.value = idle
             }
         }
     }
