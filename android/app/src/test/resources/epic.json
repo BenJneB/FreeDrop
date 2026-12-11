@@ -6,6 +6,7 @@
           {
             "title": "Jeu Gratuit",
             "id": "e1",
+            "namespace": "ns1",
             "description": "  Un\u00a0jeu de réflexion.  ",
             "price": { "totalPrice": {
               "originalPrice": 1999, "discountPrice": 0, "currencyCode": "EUR",

@@ -23,6 +23,15 @@ class CheckWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
 
     override suspend fun doWork(): Result {
         val container = applicationContext.appContainer
+        // Bibliothèque Steam (au plus une fois par jour) avant les jeux : les offres déjà possédées ne sont pas
+        // notifiées. Son échec ne change rien à la vérification (bibliothèque précédente gardée).
+        try {
+            container.library.readIfDue()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Lecture de la bibliothèque Steam échouée", e)
+        }
         val result = try {
             val refresh = container.checker.check(CheckOrigin.BACKGROUND)
             // Toutes les sources en panne : réessayer plus tôt que la prochaine période (délai croissant de WorkManager).

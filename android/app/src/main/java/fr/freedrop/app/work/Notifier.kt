@@ -24,6 +24,7 @@ import fr.freedrop.app.BuildConfig
 import fr.freedrop.app.MainActivity
 import fr.freedrop.app.R
 import fr.freedrop.app.data.db.GameEntity
+import fr.freedrop.app.data.db.claimTarget
 import fr.freedrop.app.data.source.Source
 import fr.freedrop.app.ui.customTabIntent
 import fr.freedrop.app.ui.formatDateTime
@@ -42,6 +43,8 @@ interface GameNotifier {
     suspend fun prepare(games: List<GameEntity>): List<Prepared>
     fun show(item: Prepared, reminder: Boolean, grouped: Boolean)
     fun showSummary(games: List<GameEntity>)
+    /** Résumé quotidien (W3) : une notification qui liste [games] ; faux si rien ne s'affiche. */
+    fun showDigest(games: List<GameEntity>): Boolean
     fun cancelOrphanSummary(removed: Collection<String>)
     /** Rappel mensuel « Voir les jeux Prime Gaming » ; faux si rien ne s'affiche (permission, canal coupé). */
     fun notifyPrimeGaming(): Boolean
@@ -116,6 +119,22 @@ class Notifier(private val context: Context) : GameNotifier {
     @SuppressLint("MissingPermission")
     override fun showSummary(games: List<GameEntity>) = manager.notify(ID_SUMMARY, summary(games))
 
+    /** Notification seule (hors groupe), qui remplace le résumé de la veille s'il est encore là. */
+    @SuppressLint("MissingPermission") // vérifiée par canNotify(channel) chez l'appelant
+    override fun showDigest(games: List<GameEntity>): Boolean {
+        if (!canNotify(CHANNEL_NEW_GAMES)) return false
+        val notification = NotificationCompat.Builder(context, CHANNEL_NEW_GAMES)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(context.resources.getQuantityString(R.plurals.notif_digest_title, games.size, games.size))
+            .setContentText(games.joinToString(", ") { it.title })
+            .setStyle(NotificationCompat.InboxStyle().also { style -> games.forEach { style.addLine(it.title) } })
+            .setContentIntent(openAppIntent())
+            .setAutoCancel(true)
+            .build()
+        manager.notify(ID_DIGEST, notification)
+        return true
+    }
+
     /**
      * Retire le résumé « N nouveaux jeux » quand plus aucune notification de son groupe n'est affichée.
      * [removed] : jeux dont la notification vient d'être retirée ou remplacée (rappel). Android applique notify et
@@ -187,6 +206,7 @@ class Notifier(private val context: Context) : GameNotifier {
             .setContentText(text)
             .setContentIntent(openGameIntent(game))
             .addAction(0, context.getString(R.string.action_claimed), ClaimReceiver.pendingIntent(context, game.id))
+            .addAction(0, context.getString(R.string.action_dismiss), ClaimReceiver.dismissIntent(context, game.id))
             .setAutoCancel(true)
             .apply {
                 if (image != null) {
@@ -206,8 +226,8 @@ class Notifier(private val context: Context) : GameNotifier {
         .setAutoCancel(true)
         .build()
 
-    /** Toucher la notification ouvre directement la page du jeu dans Chrome. */
-    private fun openGameIntent(game: GameEntity): PendingIntent = browserIntent(game.url, game.id.hashCode())
+    /** Toucher la notification ouvre directement dans Chrome la page de commande (Epic) ou, sinon, celle du jeu. */
+    private fun openGameIntent(game: GameEntity): PendingIntent = browserIntent(game.claimTarget, game.id.hashCode())
 
     private fun browserIntent(url: String, requestCode: Int): PendingIntent = PendingIntent.getActivity(
         context,
@@ -261,7 +281,8 @@ class Notifier(private val context: Context) : GameNotifier {
         private const val ID_TEST = 3
         private const val ID_UPDATE = 4
         private const val ID_PRIME = 5
-        private const val ID_SOURCES = 6
+        private const val ID_DIGEST = 6
+        private const val ID_SOURCES = 7
 
         /** Page des jeux offerts aux abonnés Prime (ouverte par le rappel mensuel). */
         private const val PRIME_GAMING_URL = "https://gaming.amazon.com/home"

@@ -31,6 +31,12 @@ class SourcesTest {
     // --- Epic ---
 
     @Test
+    fun `epic - page de commande directe si l'espace de noms est connu`() {
+        assertEquals("https://store.epicgames.com/purchase?offers=1-ns1-e1", epic.current.byTitle("Jeu Gratuit").claimUrl)
+        assertEquals(null, epic.current.byTitle("Sans Slug").claimUrl)
+    }
+
+    @Test
     fun `epic garde seulement les offres a 0 pourcent en cours`() {
         assertEquals(listOf("Jeu Gratuit", "Sans Slug", "Slug Produit"), epic.current.map { it.title })
     }

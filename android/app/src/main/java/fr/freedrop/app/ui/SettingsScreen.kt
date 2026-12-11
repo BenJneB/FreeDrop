@@ -1,7 +1,11 @@
 package fr.freedrop.app.ui
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -11,6 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -18,6 +24,9 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -38,10 +47,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.InputChip
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -49,8 +65,12 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import fr.freedrop.app.BuildConfig
 import fr.freedrop.app.R
 import fr.freedrop.app.data.CHECK_INTERVALS
+import fr.freedrop.app.data.KEYWORD_SUGGESTIONS
+import fr.freedrop.app.data.RATING_THRESHOLDS
+import fr.freedrop.app.data.REMINDER_HOURS
 import fr.freedrop.app.data.SourceStatus
 import fr.freedrop.app.data.UserPrefs
+import fr.freedrop.app.data.library.LibraryStatus
 import fr.freedrop.app.data.source.Kind
 import fr.freedrop.app.data.source.Source
 import fr.freedrop.app.data.source.Store
@@ -75,6 +95,9 @@ fun SettingsScreen(
     val updateBusy by viewModel.updateBusy.collectAsStateWithLifecycle()
     val sourceStatus by viewModel.sourceStatus.collectAsStateWithLifecycle()
     val itadKey by viewModel.itadKey.collectAsStateWithLifecycle()
+    val libraryStatus by viewModel.libraryStatus.collectAsStateWithLifecycle()
+    val libraryBusy by viewModel.libraryBusy.collectAsStateWithLifecycle()
+    val backupBusy by viewModel.backupBusy.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(viewModel) { viewModel.messages.collect { snackbar.showSnackbar(it) } }
     val context = LocalContext.current
@@ -94,6 +117,14 @@ fun SettingsScreen(
             update?.let { UpdateBanner(it, updateBusy, onInstall = viewModel::install) }
             SettingsSection(stringResource(R.string.settings_stores)) { StoreChoices(current, viewModel::setStoreFollowed) }
             SettingsSection(stringResource(R.string.settings_kinds)) { Kinds(current, viewModel::setKindEnabled) }
+            SettingsSection(stringResource(R.string.settings_keywords)) {
+                Keywords(current.excludedKeywords, onAdd = viewModel::addKeyword, onRemove = viewModel::removeKeyword)
+            }
+            libraryStatus?.let { status ->
+                SettingsSection(stringResource(R.string.settings_library)) {
+                    Library(status, libraryBusy, onRead = viewModel::readLibrary, onForget = viewModel::forgetLibrary)
+                }
+            }
             SettingsSection(stringResource(R.string.settings_sources)) {
                 Sources(sourceStatus, itadKey, viewModel.buildHasItadKey, onSaveKey = viewModel::saveItadKey)
             }
@@ -102,8 +133,44 @@ fun SettingsScreen(
             }
             SettingsSection(stringResource(R.string.settings_reminder)) {
                 SwitchRow(stringResource(R.string.settings_reminder_text), current.remindersEnabled, viewModel::setRemindersEnabled)
+                if (current.remindersEnabled) ReminderDelay(current.reminderHours, viewModel::setReminderHours)
+                SwitchRow(stringResource(R.string.settings_quiet), current.quietEnabled) {
+                    viewModel.setQuietHours(it, current.quietStart, current.quietEnd)
+                }
+                if (current.quietEnabled) {
+                    HourRange(
+                        start = current.quietStart,
+                        end = current.quietEnd,
+                        onChange = { start, end -> viewModel.setQuietHours(true, start, end) },
+                    )
+                }
+                HelpText(stringResource(R.string.settings_quiet_help), modifier = Modifier.padding(horizontal = 16.dp))
+                SwitchRow(stringResource(R.string.settings_digest), current.digestEnabled) {
+                    viewModel.setDigest(it, current.digestHour)
+                }
+                if (current.digestEnabled) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(stringResource(R.string.settings_at))
+                        HourPicker(current.digestHour, label = stringResource(R.string.settings_digest)) {
+                            viewModel.setDigest(true, it)
+                        }
+                    }
+                }
+                HelpText(stringResource(R.string.settings_digest_help), modifier = Modifier.padding(horizontal = 16.dp))
                 SwitchRow(stringResource(R.string.settings_prime_reminder_text), current.primeReminder, viewModel::setPrimeReminder)
                 HelpText(stringResource(R.string.settings_prime_reminder_help), modifier = Modifier.padding(horizontal = 16.dp))
+                MinRating(current.minRating, viewModel::setMinRating)
+            }
+            SettingsSection(stringResource(R.string.settings_data)) {
+                BackupButtons(
+                    busy = backupBusy,
+                    fileName = viewModel::exportFileName,
+                    onExport = viewModel::export,
+                    onImport = viewModel::import,
+                )
             }
             SettingsSection(stringResource(R.string.settings_tools)) {
                 Column(
@@ -260,6 +327,80 @@ private fun Sources(
 }
 
 private const val ITAD_SITE = "https://isthereanydeal.com"
+private const val STEAM_KEY_PAGE = "https://steamcommunity.com/dev/apikey"
+
+/**
+ * Réglages › Ma bibliothèque Steam (W1) : identifiant (réaffiché, il n'est pas secret), clé (jamais réaffichée),
+ * état de la dernière lecture, « Vérifier » et « Oublier ».
+ */
+@Composable
+private fun Library(
+    status: LibraryStatus,
+    busy: Boolean,
+    onRead: (profile: String, key: String) -> Unit,
+    onForget: () -> Unit,
+) {
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    val now = rememberOnResume { Instant.now() }
+    var profile by rememberSaveable(status.profile) { mutableStateOf(status.profile.orEmpty()) }
+    var key by rememberSaveable { mutableStateOf("") }
+    Column(modifier = Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        HelpText(stringResource(R.string.library_intro))
+        val readAt = status.readAt
+        Text(
+            when {
+                status.error != null -> stringResource(libraryErrorText(status.error))
+                readAt != null -> (status.count ?: 0).let { count ->
+                    resources.getQuantityString(R.plurals.library_count, count, count, agoText(readAt, now))
+                }
+                else -> stringResource(R.string.library_never)
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (status.error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        OutlinedTextField(
+            value = profile,
+            // Un identifiant ou un lien Steam n'a jamais d'espace (le clavier en ajoute en corrigeant « steamcommunity »).
+            onValueChange = { profile = it.filterNot(Char::isWhitespace) },
+            label = { Text(stringResource(R.string.library_profile_label)) },
+            supportingText = { Text(stringResource(R.string.library_profile_help)) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Text(
+            stringResource(
+                when {
+                    status.keyInSettings -> R.string.library_key_from_settings
+                    status.keyInBuild -> R.string.library_key_from_build
+                    else -> R.string.library_key_none
+                },
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        OutlinedTextField(
+            value = key,
+            onValueChange = { key = it.trim() },
+            label = { Text(stringResource(R.string.library_key_label)) },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { onRead(profile, key); key = "" }, enabled = !busy && profile.isNotBlank()) {
+                BusyLabel(busy, busyText = R.string.library_reading, idleText = R.string.library_read)
+            }
+            if (status.profile != null || status.keyInSettings) {
+                OutlinedButton(onClick = onForget, enabled = !busy) { Text(stringResource(R.string.library_forget)) }
+            }
+        }
+        HelpText(stringResource(R.string.library_key_help))
+        TextButton(onClick = { openInBrowser(context, STEAM_KEY_PAGE) }, contentPadding = PaddingValues(0.dp)) {
+            Text(stringResource(R.string.library_get_key))
+        }
+    }
+}
 
 /** Saisie de la clé IsThereAnyDeal : jamais réaffichée en clair, seulement son origine (saisie ici ou build). */
 @Composable
@@ -293,6 +434,120 @@ private fun ItadKeyField(itadKey: String?, buildHasKey: Boolean, onSave: (String
         }
     }
     HelpText(stringResource(R.string.itad_key_help))
+}
+
+/** Délai du rappel avant la fin : 6, 24 (par défaut) ou 48 h (W3). */
+@Composable
+private fun ReminderDelay(selected: Int, onSelect: (Int) -> Unit) {
+    Row(
+        modifier = Modifier.padding(horizontal = 16.dp).selectableGroup(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        for (hours in REMINDER_HOURS) {
+            FilterChip(
+                selected = hours == selected,
+                onClick = { onSelect(hours) },
+                label = { Text(stringResource(R.string.settings_reminder_delay_value, hours)) },
+                modifier = Modifier.semantics { role = Role.RadioButton },
+            )
+        }
+        Text(stringResource(R.string.settings_reminder_delay_suffix))
+    }
+}
+
+/** « De [22 h] à [8 h] » : plage des heures calmes. */
+@Composable
+private fun HourRange(start: Int, end: Int, onChange: (Int, Int) -> Unit) {
+    val title = stringResource(R.string.settings_quiet)
+    Row(modifier = Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.settings_from))
+        HourPicker(start, label = "$title, ${stringResource(R.string.settings_from)}") { onChange(it, end) }
+        Text(stringResource(R.string.settings_to))
+        HourPicker(end, label = "$title, ${stringResource(R.string.settings_to)}") { onChange(start, it) }
+    }
+}
+
+/** Bouton « 22 h » qui ouvre la liste des heures pleines (0 à 23). [label] : ce que l'heure règle, pour TalkBack. */
+@Composable
+private fun HourPicker(hour: Int, label: String, onSelect: (Int) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val description = stringResource(R.string.hour_choose, label)
+    Box {
+        TextButton(onClick = { open = true }, modifier = Modifier.semantics { contentDescription = "$description : $hour h" }) {
+            Text(stringResource(R.string.hour_value, hour))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            for (h in 0..23) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.hour_value, h)) },
+                    onClick = {
+                        open = false
+                        onSelect(h)
+                    },
+                )
+            }
+        }
+    }
+}
+
+/** « Seulement les jeux notés au moins » : aucun seuil, 70, 80 ou 90 % d'avis positifs (W2). */
+@Composable
+private fun MinRating(selected: Int?, onSelect: (Int?) -> Unit) {
+    Text(
+        stringResource(R.string.settings_min_rating),
+        style = MaterialTheme.typography.titleSmall,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
+    )
+    for (percent in RATING_THRESHOLDS) {
+        LabeledRow(
+            text = percent?.let { stringResource(R.string.settings_min_rating_value, it) }
+                ?: stringResource(R.string.settings_min_rating_none),
+            modifier = Modifier.selectable(selected = percent == selected, role = Role.RadioButton, onClick = { onSelect(percent) }),
+        ) { RadioButton(selected = percent == selected, onClick = null) }
+    }
+    HelpText(stringResource(R.string.settings_min_rating_help), modifier = Modifier.padding(horizontal = 16.dp))
+}
+
+/** Mots exclus (W2) : liste avec « Retirer », saisie d'un mot, suggestions pas encore ajoutées. */
+@Composable
+private fun Keywords(words: Set<String>, onAdd: (String) -> Unit, onRemove: (String) -> Unit) {
+    var text by rememberSaveable { mutableStateOf("") }
+    Column(modifier = Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        HelpText(stringResource(R.string.settings_keywords_help))
+        if (words.isEmpty()) Text(stringResource(R.string.keywords_none), style = MaterialTheme.typography.bodyMedium)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (word in words.sortedWith(String.CASE_INSENSITIVE_ORDER)) {
+                val description = stringResource(R.string.keyword_remove, word)
+                InputChip(
+                    selected = false,
+                    onClick = { onRemove(word) },
+                    label = { Text(word) },
+                    trailingIcon = { Text("✕") },
+                    modifier = Modifier.semantics { contentDescription = description },
+                )
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                label = { Text(stringResource(R.string.keyword_label)) },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+            )
+            Button(onClick = { onAdd(text); text = "" }, enabled = text.isNotBlank()) {
+                Text(stringResource(R.string.keyword_add))
+            }
+        }
+        val suggestions = KEYWORD_SUGGESTIONS.filter { s -> words.none { it.equals(s, ignoreCase = true) } }
+        if (suggestions.isNotEmpty()) {
+            Text(stringResource(R.string.keyword_suggestions), style = MaterialTheme.typography.bodyMedium)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (word in suggestions) SuggestionChip(onClick = { onAdd(word) }, label = { Text(word) })
+            }
+        }
+    }
 }
 
 @Composable
@@ -345,6 +600,35 @@ private fun AppVersion(updatesEnabled: Boolean, busy: UpdateBusy?, onCheck: () -
         HelpText(stringResource(R.string.update_help))
     }
 }
+
+/**
+ * Réglages › Données (W6) : « Exporter » et « Importer » par le sélecteur de fichiers d'Android (aucune permission
+ * de stockage).
+ */
+@Composable
+private fun BackupButtons(busy: Boolean, fileName: () -> String, onExport: (Uri) -> Unit, onImport: (Uri) -> Unit) {
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(JSON_MIME)) { uri ->
+        uri?.let(onExport)
+    }
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let(onImport)
+    }
+    Column(modifier = Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { exportLauncher.launch(fileName()) }, enabled = !busy) {
+                Text(stringResource(R.string.backup_export))
+            }
+            // Selon le gestionnaire de fichiers, un .json est annoncé comme JSON, texte ou binaire quelconque.
+            OutlinedButton(onClick = { importLauncher.launch(IMPORT_MIMES) }, enabled = !busy) {
+                Text(stringResource(R.string.backup_import))
+            }
+        }
+        HelpText(stringResource(R.string.backup_help))
+    }
+}
+
+private const val JSON_MIME = "application/json"
+private val IMPORT_MIMES = arrayOf(JSON_MIME, "text/plain", "application/octet-stream")
 
 /** Contenu d'un bouton : indicateur et [busyText] pendant le travail, [idleText] sinon. */
 @Composable

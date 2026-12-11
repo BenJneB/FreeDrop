@@ -36,6 +36,7 @@ import fr.freedrop.app.MainActivity
 import fr.freedrop.app.R
 import fr.freedrop.app.appContainer
 import fr.freedrop.app.data.db.GameEntity
+import fr.freedrop.app.data.db.claimTarget
 import fr.freedrop.app.ui.remainingText
 import fr.freedrop.app.ui.splitGames
 import kotlinx.coroutines.CancellationException
@@ -150,7 +151,7 @@ private fun GameRow(game: GameEntity, now: Instant) {
     Column(
         GlanceModifier.fillMaxWidth()
             .padding(vertical = 5.dp)
-            .clickable(actionStartActivity(WidgetClaimActivity.intent(context, game.id, game.title, game.url))),
+            .clickable(actionStartActivity(WidgetClaimActivity.intent(context, game.id, game.title, game.claimTarget))),
     ) {
         Text(
             game.title,

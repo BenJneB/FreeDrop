@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sauvegarde Android jusqu'à Android 11 : tout, sauf les clés saisies par l'utilisateur (DataStore « secrets »,
+     voir data/Secrets.kt). Android 12+ : data_extraction_rules.xml. -->
+<full-backup-content>
+    <exclude domain="file" path="datastore/secrets.preferences_pb" />
+</full-backup-content>

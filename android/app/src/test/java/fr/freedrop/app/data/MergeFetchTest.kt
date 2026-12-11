@@ -47,6 +47,21 @@ class MergeFetchTest {
     }
 
     @Test
+    fun `note deja cherchee gardee`() {
+        val existing = entity("gp:1").copy(rating = 87, ratingChecked = true)
+        val row = mergeFetch(listOf(existing), FetchResult(listOf(game("gp:1")), emptyList()), now).rows.single()
+        assertEquals(87, row.rating)
+        assertTrue(row.ratingChecked)
+    }
+
+    @Test
+    fun `correction de l'utilisateur gardee (jeu pas possede)`() {
+        val existing = entity("gp:1").copy(owned = true, ownedRejected = true)
+        val row = mergeFetch(listOf(existing), FetchResult(listOf(game("gp:1")), emptyList()), now).rows.single()
+        assertTrue(row.ownedRejected)
+    }
+
+    @Test
     fun `prix et description recopies depuis la source`() {
         val fetched = game("gp:1").copy(worth = Worth("$4.99", 499, "USD"), description = "Un jeu.")
         val row = mergeFetch(listOf(entity("gp:1")), FetchResult(listOf(fetched), emptyList()), now).rows.single()
@@ -134,6 +149,23 @@ class MergeFetchTest {
         val row = mergeFetch(emptyList(), FetchResult(listOf(fetched), emptyList()), now).rows.single()
         assertEquals(fr.freedrop.app.data.source.Kind.DLC, row.kind)
         assertTrue(row.drmFree)
+    }
+
+    @Test
+    fun `date de recuperation gardee`() {
+        val at = Instant.parse("2026-12-01T10:00:00Z")
+        val existing = entity("gp:1").copy(claimed = true, claimedAt = at)
+        val row = mergeFetch(listOf(existing), FetchResult(listOf(game("gp:1")), emptyList()), now).rows.single()
+        assertEquals(at, row.claimedAt)
+    }
+
+    @Test
+    fun `page de commande recopiee, et gardee si la source ne la donne plus`() {
+        val fetched = game("epic:1").copy(claimUrl = "https://store.epicgames.com/purchase?offers=1-ns-1")
+        assertEquals(fetched.claimUrl, mergeFetch(emptyList(), FetchResult(listOf(fetched), emptyList()), now).rows.single().claimUrl)
+        val existing = entity("epic:1").copy(claimUrl = fetched.claimUrl)
+        val row = mergeFetch(listOf(existing), FetchResult(listOf(game("epic:1")), emptyList()), now).rows.single()
+        assertEquals(fetched.claimUrl, row.claimUrl)
     }
 
     @Test

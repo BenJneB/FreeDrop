@@ -24,6 +24,8 @@ data class Game(
     val kind: Kind = Kind.GAME,
     /** Offre sans DRM (badge « DRM-Free »). */
     val drmFree: Boolean = false,
+    /** Page qui ajoute directement le jeu au compte (commande Epic, W4) ; null : passer par [url]. */
+    val claimUrl: String? = null,
 )
 
 /**
@@ -63,9 +65,14 @@ fun isExpired(endsAt: Instant?, now: Instant): Boolean = endsAt != null && endsA
  * Clé de dédoublonnage entre sources : titre normalisé (minuscules, sans ponctuation, espaces ni ™ ®) + boutique.
  * « DOOM™ : Eternal » chez Steam et « Doom: Eternal » chez GamerPower sont le même jeu ; le même titre offert sur
  * deux boutiques reste en double (deux offres à récupérer).
+ * Le type ([Kind]) n'en fait volontairement pas partie : les sources ne classent pas toujours une offre pareil
+ * (liste DLC de Steam, « loot » de GamerPower, types d'ITAD), et l'y mettre créerait des doublons. Un jeu et un DLC de
+ * titre identique sur la même boutique, seul cas fusionné à tort, n'arrive pas en pratique (décidé en W0, v3).
  */
-fun dedupeKey(title: String, store: Store): String =
-    title.lowercase().filter(Char::isLetterOrDigit) + "|" + store.name
+fun dedupeKey(title: String, store: Store): String = titleKey(title) + "|" + store.name
+
+/** Titre normalisé : minuscules, lettres et chiffres seulement (« DOOM™ : Eternal » → « doometernal »). */
+fun titleKey(title: String): String = title.lowercase().filter(Char::isLetterOrDigit)
 
 /**
  * Une offre par [dedupeKey] : celle de la source prioritaire (ordre de [Source] : officielles d'abord), complétée
@@ -81,5 +88,6 @@ fun dedupe(games: List<Game>): List<Game> =
             worth = best.worth ?: sorted.firstNotNullOfOrNull { it.worth },
             description = best.description ?: sorted.firstNotNullOfOrNull { it.description },
             drmFree = sorted.any { it.drmFree },
+            claimUrl = best.claimUrl ?: sorted.firstNotNullOfOrNull { it.claimUrl },
         )
     }
