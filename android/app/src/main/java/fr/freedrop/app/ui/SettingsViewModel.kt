@@ -30,7 +30,6 @@ import fr.freedrop.app.update.ApkInstaller
 import fr.freedrop.app.update.AvailableUpdate
 import fr.freedrop.app.update.InstallResult
 import fr.freedrop.app.update.UpdateChecker
-import fr.freedrop.app.work.CheckWorker
 import fr.freedrop.app.work.GameChecker
 import fr.freedrop.app.work.Notifier
 import kotlinx.coroutines.CancellationException
@@ -88,16 +87,11 @@ class SettingsViewModel(
 
     fun setReminderHours(hours: Int) = viewModelScope.launch { settings.setReminderHours(hours) }
 
-    /** Heures calmes et résumé : enregistrés, puis passages de notification reprogrammés (W3). */
-    fun setQuietHours(enabled: Boolean, start: Int, end: Int) = viewModelScope.launch {
-        settings.setQuietHours(enabled, start, end)
-        checker.reschedule()
-    }
+    /** Heures calmes et résumé (W3) ; les passages de notification sont reprogrammés par `FreeDropApp`. */
+    fun setQuietHours(enabled: Boolean, start: Int, end: Int) =
+        viewModelScope.launch { settings.setQuietHours(enabled, start, end) }
 
-    fun setDigest(enabled: Boolean, hour: Int) = viewModelScope.launch {
-        settings.setDigest(enabled, hour)
-        checker.reschedule()
-    }
+    fun setDigest(enabled: Boolean, hour: Int) = viewModelScope.launch { settings.setDigest(enabled, hour) }
 
     fun addKeyword(word: String) = viewModelScope.launch { settings.addKeyword(word) }
 
@@ -146,11 +140,8 @@ class SettingsViewModel(
     private fun runLibraryTask(block: suspend () -> Unit) =
         runExclusive(_libraryBusy, idle = false, running = true, R.string.library_error_unreadable, "Bibliothèque Steam", block)
 
-    /** Enregistre la fréquence et replanifie tout de suite la vérification en arrière-plan. */
-    fun setCheckIntervalHours(hours: Int) = viewModelScope.launch {
-        settings.setCheckIntervalHours(hours)
-        CheckWorker.schedule(app, hours, replace = true)
-    }
+    /** Enregistre la fréquence ; `FreeDropApp` replanifie la vérification en arrière-plan. */
+    fun setCheckIntervalHours(hours: Int) = viewModelScope.launch { settings.setCheckIntervalHours(hours) }
 
     fun checkNow() = launchCheck(
         app, checker, CheckOrigin.BUTTON, _checking,
@@ -213,14 +204,10 @@ class SettingsViewModel(
         messageChannel.send(app.getString(R.string.backup_exported))
     }
 
-    /** Importe le fichier choisi, puis replanifie la vérification et les passages de notification (réglages changés). */
+    /** Importe le fichier choisi ; les réglages importés sont replanifiés par `FreeDropApp` comme les autres. */
     fun import(uri: Uri) = runBackupTask(R.string.backup_import_failed) {
         val input = app.contentResolver.openInputStream(uri) ?: throw IOException("Fichier introuvable : $uri")
         val result = input.use { backup.import(it) }
-        if (result is ImportResult.Done) {
-            CheckWorker.schedule(app, settings.prefs.first().checkIntervalHours, replace = true)
-            checker.reschedule()
-        }
         messageChannel.send(importText(result))
     }
 

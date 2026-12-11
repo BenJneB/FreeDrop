@@ -81,6 +81,10 @@
 
     <!-- Réglages -->
     <string name="settings_title">Réglages</string>
+    <string name="settings_tab_games">Jeux</string>
+    <string name="settings_tab_notifications">Alertes</string>
+    <string name="settings_tab_sources">Sources</string>
+    <string name="settings_tab_app">Appli</string>
     <string name="settings_stores">Boutiques suivies</string>
     <string name="settings_stores_help">Les jeux des boutiques décochées ne sont ni affichés ni notifiés. Ceux que vous avez récupérés restent dans l\'historique.</string>
     <string name="settings_small_stores">Petites boutiques</string>
@@ -111,7 +115,6 @@
     <string name="settings_frequency">Vérification en arrière-plan</string>
     <string name="settings_frequency_hours">Toutes les %d h</string>
     <string name="settings_frequency_help">Android peut retarder une vérification (batterie faible, pas de réseau). L\'appli vérifie aussi à l\'ouverture (au plus toutes les 5 min ; tirez l\'accueil vers le bas pour forcer).</string>
-    <string name="settings_reminder">Notifications</string>
     <string name="settings_reminder_text">Prévenir avant la fin d\'un jeu pas encore récupéré</string>
     <string name="settings_reminder_delay_value">%d h</string>
     <string name="settings_reminder_delay_suffix">avant la fin</string>
