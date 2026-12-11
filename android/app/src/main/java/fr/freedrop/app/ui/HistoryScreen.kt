@@ -102,7 +102,6 @@ fun SavedTotal(saved: Savings, modifier: Modifier = Modifier) {
 @Composable
 private fun HistoryRow(game: GameEntity, now: Instant, action: (@Composable (GameEntity) -> Unit)?) {
     ListItem(
-        headlineContent = { Text(game.title) },
         supportingContent = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 4.dp)) {
                 StoreBadge(game.store)
@@ -121,7 +120,7 @@ private fun HistoryRow(game: GameEntity, now: Instant, action: (@Composable (Gam
             }
         },
         trailingContent = action?.let { { it(game) } },
-    )
+    ) { Text(game.title) }
 }
 
 /**

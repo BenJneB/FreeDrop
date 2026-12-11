@@ -17,6 +17,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -29,6 +31,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.RadioButton
@@ -58,7 +61,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -344,7 +346,7 @@ private fun Library(
     val resources = LocalResources.current
     val now = rememberOnResume { Instant.now() }
     var profile by rememberSaveable(status.profile) { mutableStateOf(status.profile.orEmpty()) }
-    var key by rememberSaveable { mutableStateOf("") }
+    val key = rememberTextFieldState()
     Column(modifier = Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         HelpText(stringResource(R.string.library_intro))
         val readAt = status.readAt
@@ -379,16 +381,13 @@ private fun Library(
             ),
             style = MaterialTheme.typography.bodyMedium,
         )
-        OutlinedTextField(
-            value = key,
-            onValueChange = { key = it.trim() },
+        OutlinedSecureTextField(
+            state = key,
             label = { Text(stringResource(R.string.library_key_label)) },
-            singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
             modifier = Modifier.fillMaxWidth(),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { onRead(profile, key); key = "" }, enabled = !busy && profile.isNotBlank()) {
+            Button(onClick = { onRead(profile, key.text.toString().trim()); key.clearText() }, enabled = !busy && profile.isNotBlank()) {
                 BusyLabel(busy, busyText = R.string.library_reading, idleText = R.string.library_read)
             }
             if (status.profile != null || status.keyInSettings) {
@@ -405,7 +404,7 @@ private fun Library(
 /** Saisie de la clé IsThereAnyDeal : jamais réaffichée en clair, seulement son origine (saisie ici ou build). */
 @Composable
 private fun ItadKeyField(itadKey: String?, buildHasKey: Boolean, onSave: (String) -> Unit) {
-    var text by rememberSaveable { mutableStateOf("") }
+    val text = rememberTextFieldState()
     Text(
         stringResource(
             when {
@@ -417,16 +416,13 @@ private fun ItadKeyField(itadKey: String?, buildHasKey: Boolean, onSave: (String
         style = MaterialTheme.typography.bodyMedium,
         modifier = Modifier.padding(top = 8.dp),
     )
-    OutlinedTextField(
-        value = text,
-        onValueChange = { text = it.trim() },
+    OutlinedSecureTextField(
+        state = text,
         label = { Text(stringResource(R.string.itad_key_label)) },
-        singleLine = true,
-        visualTransformation = PasswordVisualTransformation(),
         modifier = Modifier.fillMaxWidth(),
     )
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button(onClick = { onSave(text); text = "" }, enabled = text.isNotBlank()) {
+        Button(onClick = { onSave(text.text.toString().trim()); text.clearText() }, enabled = text.text.isNotBlank()) {
             Text(stringResource(R.string.itad_key_save))
         }
         if (itadKey != null) {
