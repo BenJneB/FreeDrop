@@ -14,16 +14,21 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import fr.freedrop.app.data.db.GameEntity
 import fr.freedrop.app.data.db.decodeSourceError
 import fr.freedrop.app.data.db.encodeSourceError
+import fr.freedrop.app.data.library.LibraryError
+import fr.freedrop.app.data.library.LibraryStatus
 import fr.freedrop.app.data.source.Kind
 import fr.freedrop.app.data.source.Source
 import fr.freedrop.app.data.source.SourceError
 import fr.freedrop.app.data.source.Store
+import fr.freedrop.app.work.QuietHours
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.io.IOException
+import java.text.Normalizer
+import java.time.Duration
 import java.time.Instant
 
 /** Un seul DataStore par fichier et par processus : d'où cette propriété de niveau fichier. */
@@ -56,19 +61,86 @@ data class UserPrefs(
     val remindersEnabled: Boolean = true,
     /** Rappel mensuel « Voir les jeux Prime Gaming » (aucune source ne les donne sans compte). */
     val primeReminder: Boolean = false,
+    /** Seuil de note des notifications (W2), en % d'avis positifs ; null : aucun seuil. */
+    val minRating: Int? = null,
+    /** Mots exclus (W2) : un jeu dont le titre en contient un n'apparaît nulle part, comme une boutique décochée. */
+    val excludedKeywords: Set<String> = emptySet(),
+    /** Délai du rappel avant la fin d'un jeu (W3), en heures ([REMINDER_HOURS]). */
+    val reminderHours: Int = DEFAULT_REMINDER_HOURS,
+    /** Heures calmes (W3) : activées, et plage gardée même désactivée (réaffichée telle quelle). */
+    val quietEnabled: Boolean = false,
+    val quietStart: Int = DEFAULT_QUIET_START,
+    val quietEnd: Int = DEFAULT_QUIET_END,
+    /** Résumé quotidien (W3) au lieu d'une notification par jeu, à [digestHour] h. */
+    val digestEnabled: Boolean = false,
+    val digestHour: Int = DEFAULT_DIGEST_HOUR,
 ) {
+    /** Heures calmes en vigueur ; null si désactivées (ou plage vide, début = fin). */
+    val quiet: QuietHours? get() = if (quietEnabled && quietStart != quietEnd) QuietHours(quietStart, quietEnd) else null
+
+    /** Délai du rappel avant la fin. */
+    val remindBefore: Duration get() = Duration.ofHours(reminderHours.toLong())
+
+    /** Mots exclus normalisés une fois pour toutes (hors de equals : calculés depuis [excludedKeywords]). */
+    private val keywordPatterns: List<String> = excludedKeywords.map(::normalizeWords).filter(String::isNotBlank)
+
+    /** Le titre contient un mot exclu, entier (« Demo » n'exclut pas « Demolition »), sans casse ni accents. */
+    fun excludes(title: String): Boolean {
+        if (keywordPatterns.isEmpty()) return false
+        val words = normalizeWords(title)
+        return keywordPatterns.any(words::contains)
+    }
+
     fun follows(store: Store): Boolean = when (store) {
         in shownStores -> true
         in hiddenStores -> false
         else -> store.followedByDefault
     }
 
-    /** Jeu montré à l'accueil et notifié : boutique suivie et type de contenu coché. */
-    fun shows(game: GameEntity): Boolean = follows(game.store) && game.kind in kinds
+    /** Boutique suivie, type de contenu coché, aucun mot exclu dans le titre. */
+    private fun matches(game: GameEntity): Boolean = follows(game.store) && game.kind in kinds && !excludes(game.title)
 
-    /** Historique : jeux montrés, plus les jeux récupérés de toutes les boutiques (un jeu récupéré reste acquis). */
-    fun showsInHistory(game: GameEntity): Boolean = game.claimed || shows(game)
+    /** Jeu montré à l'accueil et notifié : boutique suivie, type de contenu coché, pas déjà possédé (W1). */
+    fun shows(game: GameEntity): Boolean = matches(game) && !game.owned
+
+    /**
+     * Historique : jeux des boutiques et types suivis (possédés compris, dans leur section), plus les jeux récupérés
+     * de toutes les boutiques (un jeu récupéré reste acquis).
+     */
+    fun showsInHistory(game: GameEntity): Boolean = game.claimed || matches(game)
+
+    /** Jeu notifié (nouveau jeu, rappel) : montré, et note inconnue ou au moins égale au seuil. */
+    fun notifies(game: GameEntity): Boolean {
+        val rating = game.rating
+        return shows(game) && (minRating == null || rating == null || rating >= minRating)
+    }
 }
+
+/** Délais du rappel proposés (Réglages › Notifications), en heures avant la fin du jeu. */
+val REMINDER_HOURS = listOf(6, 24, 48)
+const val DEFAULT_REMINDER_HOURS = 24
+const val DEFAULT_QUIET_START = 22
+const val DEFAULT_QUIET_END = 8
+const val DEFAULT_DIGEST_HOUR = 18
+
+/** Seuils de note proposés (Réglages › Notifications), en % d'avis positifs ; null : aucun seuil. */
+val RATING_THRESHOLDS: List<Int?> = listOf(null, 70, 80, 90)
+
+/** Mots proposés dans Réglages › Mots exclus (liste vide par défaut). */
+val KEYWORD_SUGGESTIONS = listOf("Soundtrack", "Demo", "Costume", "Wallpaper")
+
+/**
+ * « Démo : Le Jeu™ » → « ␣demo le jeu␣ » : minuscules sans accents, mots séparés par une espace, encadrés d'espaces
+ * pour comparer des mots entiers avec un simple `contains`.
+ */
+internal fun normalizeWords(text: String): String {
+    val plain = Normalizer.normalize(text, Normalizer.Form.NFD).replace(MARKS, "").lowercase()
+    val words = plain.split(NOT_ALNUM).filter(String::isNotEmpty)
+    return if (words.isEmpty()) "" else words.joinToString(" ", prefix = " ", postfix = " ")
+}
+
+private val MARKS = Regex("\\p{M}+")
+private val NOT_ALNUM = Regex("[^\\p{L}\\p{N}]+")
 
 /** Boutons de filtre de l'accueil par défaut, et leur nombre maximal (au-delà, la barre passe sur deux lignes). */
 val DEFAULT_BAR_STORES: List<Store> = listOf(Store.EPIC, Store.AMAZON, Store.UBISOFT)
@@ -102,6 +174,14 @@ class AppSettings(private val store: DataStore<Preferences>) {
             checkIntervalHours = prefs[CHECK_INTERVAL]?.takeIf { it in CHECK_INTERVALS } ?: DEFAULT_CHECK_INTERVAL,
             remindersEnabled = prefs[REMINDERS] ?: true,
             primeReminder = prefs[PRIME_REMINDER] ?: false,
+            minRating = prefs[MIN_RATING]?.takeIf { it in RATING_THRESHOLDS },
+            excludedKeywords = prefs[KEYWORDS].orEmpty(),
+            reminderHours = prefs[REMINDER_HOURS_KEY]?.takeIf { it in REMINDER_HOURS } ?: DEFAULT_REMINDER_HOURS,
+            quietEnabled = prefs[QUIET_ENABLED] ?: false,
+            quietStart = prefs[QUIET_START]?.takeIf { it in 0..23 } ?: DEFAULT_QUIET_START,
+            quietEnd = prefs[QUIET_END]?.takeIf { it in 0..23 } ?: DEFAULT_QUIET_END,
+            digestEnabled = prefs[DIGEST_ENABLED] ?: false,
+            digestHour = prefs[DIGEST_HOUR]?.takeIf { it in 0..23 } ?: DEFAULT_DIGEST_HOUR,
         )
     }.distinctUntilChanged() // toute écriture du fichier réémet : seuls les vrais changements comptent
 
@@ -120,6 +200,58 @@ class AppSettings(private val store: DataStore<Preferences>) {
             val kinds = it[KINDS] ?: DEFAULT_KINDS.mapTo(HashSet()) { k -> k.name }
             it[KINDS] = if (enabled) kinds + kind.name else kinds - kind.name
         }
+    }
+
+    suspend fun setReminderHours(hours: Int) {
+        require(hours in REMINDER_HOURS) { "Délai non proposé : $hours h" }
+        store.edit { it[REMINDER_HOURS_KEY] = hours }
+    }
+
+    /** Dernier résumé quotidien envoyé (null : jamais, ou résumé tout juste activé). */
+    suspend fun digestShownAt(): Instant? = store.data.first()[DIGEST_SHOWN_AT]?.let(Instant::ofEpochMilli)
+
+    suspend fun setDigestShownAt(at: Instant) {
+        store.edit { it[DIGEST_SHOWN_AT] = at.toEpochMilli() }
+    }
+
+    /** Heures calmes : [enabled], de [start] h à [end] h (heures locales, 0 à 23). */
+    suspend fun setQuietHours(enabled: Boolean, start: Int, end: Int) {
+        require(start in 0..23 && end in 0..23) { "Heure invalide : $start, $end" }
+        store.edit {
+            it[QUIET_ENABLED] = enabled
+            it[QUIET_START] = start
+            it[QUIET_END] = end
+        }
+    }
+
+    /** Résumé quotidien : [enabled], à [hour] h. L'activer repart de zéro (pas de résumé des jours passés). */
+    suspend fun setDigest(enabled: Boolean, hour: Int) {
+        require(hour in 0..23) { "Heure invalide : $hour" }
+        store.edit {
+            if (enabled && it[DIGEST_ENABLED] != true) it.remove(DIGEST_SHOWN_AT)
+            it[DIGEST_ENABLED] = enabled
+            it[DIGEST_HOUR] = hour
+        }
+    }
+
+    /** null : aucun seuil. */
+    suspend fun setMinRating(percent: Int?) {
+        require(percent in RATING_THRESHOLDS) { "Seuil non proposé : $percent" }
+        store.edit { if (percent == null) it.remove(MIN_RATING) else it[MIN_RATING] = percent }
+    }
+
+    /** Ajoute un mot exclu (sans espaces autour) ; un mot vide ou déjà là (sans tenir compte de la casse) est ignoré. */
+    suspend fun addKeyword(word: String) {
+        val clean = word.trim()
+        if (clean.isEmpty()) return
+        store.edit {
+            val words = it[KEYWORDS].orEmpty()
+            if (words.none { w -> w.equals(clean, ignoreCase = true) }) it[KEYWORDS] = words + clean
+        }
+    }
+
+    suspend fun removeKeyword(word: String) {
+        store.edit { it[KEYWORDS] = it[KEYWORDS].orEmpty() - word }
     }
 
     suspend fun setPrimeReminder(enabled: Boolean) {
@@ -150,6 +282,43 @@ class AppSettings(private val store: DataStore<Preferences>) {
     /** Enregistre la clé saisie ; vide = retour à celle du build, s'il y en a une. */
     suspend fun setItadKey(key: String) {
         store.edit { if (key.isBlank()) it.remove(ITAD_KEY) else it[ITAD_KEY] = key.trim() }
+    }
+
+    /** Identifiant Steam et résultat des lectures de la bibliothèque (W1) ; la clé est dans [Secrets]. */
+    val library: Flow<LibraryStatus> = data.map { prefs ->
+        LibraryStatus(
+            profile = prefs[STEAM_PROFILE]?.takeIf(String::isNotBlank),
+            readAt = prefs[LIBRARY_READ_AT]?.let(Instant::ofEpochMilli),
+            count = prefs[LIBRARY_COUNT],
+            error = prefs[LIBRARY_ERROR]?.let { name -> LibraryError.entries.find { it.name == name } },
+        )
+    }.distinctUntilChanged()
+
+    suspend fun setSteamProfile(profile: String) {
+        store.edit { if (profile.isBlank()) it.remove(STEAM_PROFILE) else it[STEAM_PROFILE] = profile.trim() }
+    }
+
+    /** Note une lecture : réussie ([error] null, [count] jeux trouvés) ou échouée (date et nombre précédents gardés). */
+    suspend fun recordLibraryRead(at: Instant, count: Int?, error: LibraryError?) {
+        store.edit {
+            if (error == null) {
+                it[LIBRARY_READ_AT] = at.toEpochMilli()
+                if (count != null) it[LIBRARY_COUNT] = count
+                it.remove(LIBRARY_ERROR)
+            } else {
+                it[LIBRARY_ERROR] = error.name
+            }
+        }
+    }
+
+    /** « Oublier » la bibliothèque : identifiant et état des lectures effacés. */
+    suspend fun clearLibrary() {
+        store.edit {
+            it.remove(STEAM_PROFILE)
+            it.remove(LIBRARY_READ_AT)
+            it.remove(LIBRARY_COUNT)
+            it.remove(LIBRARY_ERROR)
+        }
     }
 
     /** État de chaque source, d'après les vérifications passées (Réglages › Sources). */
@@ -216,6 +385,19 @@ class AppSettings(private val store: DataStore<Preferences>) {
         val PRIME_REMINDED_MONTH = stringPreferencesKey("prime_reminded_month")
         val ITAD_KEY = stringPreferencesKey("itad_api_key")
         val BAR_STORES = stringPreferencesKey("bar_stores")
+        val MIN_RATING = intPreferencesKey("min_rating")
+        val REMINDER_HOURS_KEY = intPreferencesKey("reminder_hours")
+        val QUIET_ENABLED = booleanPreferencesKey("quiet_enabled")
+        val QUIET_START = intPreferencesKey("quiet_start")
+        val QUIET_END = intPreferencesKey("quiet_end")
+        val DIGEST_ENABLED = booleanPreferencesKey("digest_enabled")
+        val DIGEST_HOUR = intPreferencesKey("digest_hour")
+        val DIGEST_SHOWN_AT = longPreferencesKey("digest_shown_at")
+        val KEYWORDS = stringSetPreferencesKey("excluded_keywords")
+        val STEAM_PROFILE = stringPreferencesKey("steam_profile")
+        val LIBRARY_READ_AT = longPreferencesKey("library_read_at")
+        val LIBRARY_COUNT = intPreferencesKey("library_count")
+        val LIBRARY_ERROR = stringPreferencesKey("library_error")
 
         fun lastAnswerKey(source: Source) = longPreferencesKey("source_answer_${source.name}")
         fun lastErrorKey(source: Source) = stringPreferencesKey("source_error_${source.name}")

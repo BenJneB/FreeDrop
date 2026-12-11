@@ -8,6 +8,7 @@ import androidx.browser.customtabs.CustomTabsClient
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.net.toUri
 import fr.freedrop.app.R
+import fr.freedrop.app.data.db.GameEntity
 
 private const val CHROME = "com.android.chrome"
 
@@ -55,4 +56,14 @@ fun openInBrowser(context: Context, url: String) {
     } catch (_: ActivityNotFoundException) {
     }
     Toast.makeText(context, R.string.no_browser, Toast.LENGTH_LONG).show()
+}
+
+/**
+ * « Partager » (W4) : titre, boutique et lien du jeu par le partage d'Android. Lien de la fiche (pas la page de
+ * commande, propre à chaque compte), tel que la source le donne : les liens affiliés d'IsThereAnyDeal restent intacts.
+ */
+fun shareGame(context: Context, game: GameEntity) {
+    val text = context.getString(R.string.share_text, game.title, game.store.label, game.url)
+    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+    context.startActivity(Intent.createChooser(send, context.getString(R.string.action_share)))
 }

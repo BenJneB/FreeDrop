@@ -16,6 +16,9 @@ import fr.freedrop.app.data.AppSettings
 import fr.freedrop.app.data.SourceStatus
 import fr.freedrop.app.data.UserPrefs
 import fr.freedrop.app.data.db.CheckOrigin
+import fr.freedrop.app.data.library.LibraryError
+import fr.freedrop.app.data.library.LibraryStatus
+import fr.freedrop.app.data.library.SteamLibrary
 import fr.freedrop.app.data.source.Kind
 import fr.freedrop.app.data.source.Source
 import fr.freedrop.app.data.source.Store
@@ -32,6 +35,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -50,6 +54,7 @@ class SettingsViewModel(
     private val notifier: Notifier,
     private val updater: UpdateChecker,
     private val installer: ApkInstaller,
+    private val library: SteamLibrary,
 ) : ViewModel() {
 
     /** null le temps de lire les réglages. */
@@ -71,6 +76,25 @@ class SettingsViewModel(
 
     fun setPrimeReminder(enabled: Boolean) = viewModelScope.launch { settings.setPrimeReminder(enabled) }
 
+    fun setMinRating(percent: Int?) = viewModelScope.launch { settings.setMinRating(percent) }
+
+    fun setReminderHours(hours: Int) = viewModelScope.launch { settings.setReminderHours(hours) }
+
+    /** Heures calmes et résumé : enregistrés, puis passages de notification reprogrammés (W3). */
+    fun setQuietHours(enabled: Boolean, start: Int, end: Int) = viewModelScope.launch {
+        settings.setQuietHours(enabled, start, end)
+        checker.reschedule()
+    }
+
+    fun setDigest(enabled: Boolean, hour: Int) = viewModelScope.launch {
+        settings.setDigest(enabled, hour)
+        checker.reschedule()
+    }
+
+    fun addKeyword(word: String) = viewModelScope.launch { settings.addKeyword(word) }
+
+    fun removeKeyword(word: String) = viewModelScope.launch { settings.removeKeyword(word) }
+
     /** État de chaque source d'après les vérifications passées. */
     val sourceStatus: StateFlow<Map<Source, SourceStatus>> =
         settings.sourceStatus.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
@@ -85,6 +109,47 @@ class SettingsViewModel(
     fun saveItadKey(key: String) = viewModelScope.launch {
         settings.setItadKey(key)
         messageChannel.send(app.getString(if (key.isBlank()) R.string.itad_key_cleared else R.string.itad_key_saved))
+    }
+
+    /** Bibliothèque Steam (W1) : identifiant, origine de la clé, dernière lecture. null le temps de la lire. */
+    val libraryStatus: StateFlow<LibraryStatus?> =
+        library.status.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    private val _libraryBusy = MutableStateFlow(false)
+    val libraryBusy: StateFlow<Boolean> = _libraryBusy.asStateFlow()
+
+    /** « Vérifier » : enregistre l'identifiant (et la clé saisie), puis lit la bibliothèque. */
+    fun readLibrary(profile: String, key: String) = runLibraryTask {
+        library.setCredentials(profile, key)
+        val error = library.read()
+        val count = library.status.first().count ?: 0
+        messageChannel.send(
+            if (error == null) app.resources.getQuantityString(R.plurals.library_done, count, count)
+            else app.getString(libraryErrorText(error)),
+        )
+    }
+
+    fun forgetLibrary() = runLibraryTask {
+        library.forget()
+        messageChannel.send(app.getString(R.string.library_forgotten))
+    }
+
+    /** Une seule lecture à la fois ; une erreur inattendue (base) est journalisée sans planter. */
+    private fun runLibraryTask(block: suspend () -> Unit) {
+        if (_libraryBusy.value) return
+        _libraryBusy.value = true
+        viewModelScope.launch {
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Bibliothèque Steam : échec", e)
+                messageChannel.send(app.getString(R.string.library_error_unreadable))
+            } finally {
+                _libraryBusy.value = false
+            }
+        }
     }
 
     /** Enregistre la fréquence et replanifie tout de suite la vérification en arrière-plan. */
@@ -167,8 +232,20 @@ class SettingsViewModel(
                 val container = app.appContainer
                 SettingsViewModel(
                     app, container.settings, container.checker, container.notifier, container.updater, container.installer,
+                    container.library,
                 )
             }
         }
     }
+}
+
+/** Texte d'une erreur de lecture de la bibliothèque Steam. */
+@StringRes
+fun libraryErrorText(error: LibraryError): Int = when (error) {
+    LibraryError.NOT_SET -> R.string.library_error_not_set
+    LibraryError.PROFILE_NOT_FOUND -> R.string.library_error_profile
+    LibraryError.PRIVATE -> R.string.library_error_private
+    LibraryError.KEY_REJECTED -> R.string.library_error_key
+    LibraryError.NETWORK -> R.string.library_error_network
+    LibraryError.UNREADABLE -> R.string.library_error_unreadable
 }

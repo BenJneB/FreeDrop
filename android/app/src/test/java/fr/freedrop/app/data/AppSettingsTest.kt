@@ -5,6 +5,7 @@ import fr.freedrop.app.data.source.Kind
 import fr.freedrop.app.data.source.Source
 import fr.freedrop.app.data.source.SourceError
 import fr.freedrop.app.data.source.Store
+import fr.freedrop.app.work.QuietHours
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -18,6 +19,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.time.Duration
 import java.time.Instant
 
 class AppSettingsTest {
@@ -120,5 +122,62 @@ class AppSettingsTest {
     @Test(expected = IllegalArgumentException::class)
     fun `frequence non proposee refusee`(): Unit = runBlocking {
         settings.setCheckIntervalHours(1)
+    }
+
+    @Test
+    fun `seuil de note et mots exclus enregistres`() = runBlocking {
+        settings.setMinRating(80)
+        settings.addKeyword(" Demo ")
+        settings.addKeyword("demo") // déjà là, à la casse près
+        settings.addKeyword("Soundtrack")
+        settings.addKeyword("  ")
+        var prefs = settings.prefs.first()
+        assertEquals(80, prefs.minRating)
+        assertEquals(setOf("Demo", "Soundtrack"), prefs.excludedKeywords)
+
+        settings.setMinRating(null)
+        settings.removeKeyword("Demo")
+        prefs = settings.prefs.first()
+        assertEquals(null, prefs.minRating)
+        assertEquals(setOf("Soundtrack"), prefs.excludedKeywords)
+    }
+
+    @Test
+    fun `rappel, heures calmes et resume enregistres`() = runBlocking {
+        var prefs = settings.prefs.first()
+        assertEquals(24, prefs.reminderHours)
+        assertEquals(null, prefs.quiet)
+        assertEquals(false, prefs.digestEnabled)
+
+        settings.setReminderHours(6)
+        settings.setQuietHours(enabled = true, start = 23, end = 7)
+        settings.setDigest(enabled = true, hour = 19)
+        prefs = settings.prefs.first()
+        assertEquals(Duration.ofHours(6), prefs.remindBefore)
+        assertEquals(QuietHours(23, 7), prefs.quiet)
+        assertEquals(19, prefs.digestHour)
+
+        // Désactivées, les heures calmes gardent leur plage ; une plage vide vaut « pas d'heures calmes ».
+        settings.setQuietHours(enabled = false, start = 23, end = 7)
+        assertEquals(23, settings.prefs.first().quietStart)
+        assertEquals(null, settings.prefs.first().quiet)
+        settings.setQuietHours(enabled = true, start = 5, end = 5)
+        assertEquals(null, settings.prefs.first().quiet)
+    }
+
+    @Test
+    fun `reactiver le resume repart de zero`() = runBlocking {
+        settings.setDigest(enabled = true, hour = 18)
+        settings.setDigestShownAt(Instant.parse("2026-12-04T18:00:00Z"))
+        settings.setDigest(enabled = true, hour = 20) // changement d'heure : on garde
+        assertEquals(Instant.parse("2026-12-04T18:00:00Z"), settings.digestShownAt())
+        settings.setDigest(enabled = false, hour = 20)
+        settings.setDigest(enabled = true, hour = 20)
+        assertEquals(null, settings.digestShownAt())
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `delai de rappel non propose refuse`(): Unit = runBlocking {
+        settings.setReminderHours(12)
     }
 }

@@ -5,17 +5,21 @@ import fr.freedrop.app.data.db.CheckLogEntry
 import fr.freedrop.app.data.db.CheckOrigin
 import fr.freedrop.app.data.db.GameDao
 import fr.freedrop.app.data.db.GameEntity
+import fr.freedrop.app.data.db.LibraryDao
 import fr.freedrop.app.data.db.SQL_CHUNK
 import fr.freedrop.app.data.db.isExpired
 import fr.freedrop.app.data.db.isUpcoming
+import fr.freedrop.app.data.library.OwnedGames
 import fr.freedrop.app.data.source.FetchResult
 import fr.freedrop.app.data.source.GameSources
 import fr.freedrop.app.data.source.Source
 import fr.freedrop.app.data.source.SourceError
+import fr.freedrop.app.data.source.SteamRatings
 import fr.freedrop.app.data.source.dedupeKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.time.Duration
 import java.time.Instant
@@ -23,8 +27,11 @@ import java.time.Instant
 /** Les jeux expirés depuis plus longtemps que ça sont supprimés de la base (sauf les jeux récupérés). */
 private val PURGE_AFTER: Duration = Duration.ofDays(180)
 
-/** Un rappel part quand il reste moins que ça avant la fin d'un jeu non récupéré. */
-val REMIND_BEFORE: Duration = Duration.ofHours(24)
+/** Notes cherchées par vérification au plus : la première vérification après la mise à jour en a beaucoup. */
+private const val RATE_PER_CHECK = 40
+
+/** Délai du rappel par défaut (réglable en W3 : 6, 24 ou 48 h). */
+val REMIND_BEFORE: Duration = Duration.ofHours(DEFAULT_REMINDER_HOURS.toLong())
 
 /** Point d'entrée unique vers les jeux : la base pour l'affichage, les sources pour la mise à jour. */
 class GameRepository(
@@ -33,7 +40,11 @@ class GameRepository(
     private val log: CheckLogDao,
     /** Réglages : seuls les jeux des boutiques suivies sont montrés. */
     private val prefs: Flow<UserPrefs>,
+    /** Bibliothèque Steam (W1) : les jeux possédés sont marqués `owned` à chaque vérification. */
+    private val library: LibraryDao,
     private val clock: () -> Instant = Instant::now,
+    /** Notes des joueurs (W2) ; null : jeux jamais notés (tests). */
+    private val ratings: SteamRatings? = null,
 ) {
     /** Jeux encore proposés, ni récupérés ni ignorés, des boutiques et types suivis. Suit la base et les réglages. */
     val visibleGames: Flow<List<GameEntity>> =
@@ -50,11 +61,24 @@ class GameRepository(
     suspend fun refresh(): RefreshResult = withContext(Dispatchers.IO) {
         val now = clock()
         val result = sources.fetchAll(now)
+        val owned = OwnedGames(library.getAll())
         var newGames = 0
         dao.mergeAndPurge(purgeBefore = now - PURGE_AFTER) { existing ->
-            mergeFetch(existing, result, now).also { newGames = it.newGames }.let { it.rows to it.deletedIds }
+            mergeFetch(existing, result, now).also { newGames = it.newGames }.let { it.rows.map(owned::mark) to it.deletedIds }
         }
         RefreshResult(result.errors, newGames, result.allFailed, result.queried)
+    }
+
+    /**
+     * Cherche la note des jeux encore proposés qui n'en ont jamais eu, parmi ceux qui s'affichent (boutiques, types
+     * et mots exclus : un DLC masqué n'est pas cherché tant que son type est décoché). Au plus [RATE_PER_CHECK] par
+     * vérification, les plus récents d'abord : la note sert surtout aux nouveaux jeux, avant leur notification.
+     */
+    suspend fun rateNewGames() = withContext(Dispatchers.IO) {
+        val source = ratings ?: return@withContext
+        val current = prefs.first()
+        val games = dao.getUnrated().filter(current::shows).take(RATE_PER_CHECK)
+        if (games.isNotEmpty()) dao.setRatings(source.ratings(games))
     }
 
     /** Vérifications récentes (écran « Journal »), de la plus récente à la plus ancienne. */
@@ -72,23 +96,43 @@ class GameRepository(
     /** Jeux en cours jamais notifiés, de toutes les boutiques (ceux des boutiques non suivies sont marqués sans notification). */
     suspend fun gamesToNotify(): List<GameEntity> = selectToNotify(dao.getNotNotified(), clock())
 
-    /** Marque notifiés ; un jeu qui se termine dans moins de [REMIND_BEFORE] n'aura pas en plus de rappel. */
-    suspend fun markNotified(ids: List<String>) {
-        val cutoff = clock() + REMIND_BEFORE
+    /** Marque notifiés ; un jeu qui se termine dans moins de [remindBefore] n'aura pas en plus de rappel. */
+    suspend fun markNotified(ids: List<String>, remindBefore: Duration = REMIND_BEFORE) {
+        val cutoff = clock() + remindBefore
         // Par paquets : SQLite d'Android 8-10 refuse plus de 999 paramètres par requête.
         for (chunk in ids.chunked(SQL_CHUNK)) dao.markNotified(chunk, remindCutoff = cutoff)
     }
 
-    /** Jeux en cours, de toutes les boutiques, qui se terminent dans moins de [REMIND_BEFORE], sans rappel envoyé. */
-    suspend fun gamesToRemind(): List<GameEntity> = selectToRemind(dao.getNotReminded(), clock())
+    /**
+     * Jeux en cours, de toutes les boutiques, sans rappel envoyé, qui se terminent dans moins de [before], ou avant
+     * [until] (fin des heures calmes à venir : leur rappel part avant la plage).
+     */
+    suspend fun gamesToRemind(before: Duration = REMIND_BEFORE, until: Instant? = null): List<GameEntity> =
+        selectToRemind(dao.getNotReminded(), clock(), before, until)
 
     suspend fun markReminded(ids: List<String>) {
         for (chunk in ids.chunked(SQL_CHUNK)) dao.markReminded(chunk)
     }
 
-    suspend fun setClaimed(id: String, claimed: Boolean) = dao.setClaimed(id, claimed)
+    suspend fun setClaimed(id: String, claimed: Boolean) = dao.setClaimed(id, claimed, clock())
 
     suspend fun setDismissed(id: String, dismissed: Boolean) = dao.setDismissed(id, dismissed)
+
+    /** « Ce n'est pas le cas » : fausse correspondance avec la bibliothèque, le jeu redevient visible. */
+    suspend fun rejectOwned(id: String) = dao.rejectOwned(id)
+
+    /**
+     * Recalcule `owned` de tous les jeux d'après la bibliothèque en base (après une lecture, ou « Oublier »).
+     * Un jeu qui devient possédé disparaît de l'accueil ; il sera marqué notifié, sans notification, à la prochaine
+     * vérification (voir [UserPrefs.shows]).
+     */
+    suspend fun applyLibrary() = withContext(Dispatchers.IO) {
+        val owned = OwnedGames(library.getAll())
+        // Jeux dont l'état change : ceux qui ne l'étaient pas deviennent possédés, et inversement.
+        val (nowOwned, noLongerOwned) = dao.getAll().filter { owned.mark(it).owned != it.owned }.partition { !it.owned }
+        for (chunk in nowOwned.map { it.id }.chunked(SQL_CHUNK)) dao.setOwned(chunk, true)
+        for (chunk in noLongerOwned.map { it.id }.chunked(SQL_CHUNK)) dao.setOwned(chunk, false)
+    }
 }
 
 /**
@@ -107,11 +151,16 @@ data class RefreshResult(
 internal fun selectToNotify(games: List<GameEntity>, now: Instant): List<GameEntity> =
     games.filter { !it.isUpcoming(now) && !it.isExpired(now) }
 
-/** Parmi des jeux sans rappel, ceux en cours dont la fin tombe dans les [REMIND_BEFORE] à venir. */
-internal fun selectToRemind(games: List<GameEntity>, now: Instant): List<GameEntity> =
+/** Parmi des jeux sans rappel, ceux en cours dont la fin tombe dans les [before] à venir, ou avant [until]. */
+internal fun selectToRemind(
+    games: List<GameEntity>,
+    now: Instant,
+    before: Duration = REMIND_BEFORE,
+    until: Instant? = null,
+): List<GameEntity> =
     games.filter { game ->
         val end = game.endsAt ?: return@filter false
-        !game.isUpcoming(now) && !game.isExpired(now) && end <= now + REMIND_BEFORE
+        !game.isUpcoming(now) && !game.isExpired(now) && (end <= now + before || (until != null && end <= until))
     }
 
 /**
@@ -160,6 +209,7 @@ internal fun mergeFetch(existing: List<GameEntity>, result: FetchResult, now: In
             description = game.description,
             kind = game.kind,
             drmFree = game.drmFree,
+            claimUrl = game.claimUrl,
             firstSeenAt = now,
             lastSeenAt = now,
             available = true,
@@ -180,11 +230,17 @@ internal fun mergeFetch(existing: List<GameEntity>, result: FetchResult, now: In
                 worthCents = if (keepWorth) it.worthCents else fresh.worthCents,
                 currency = if (keepWorth) it.currency else fresh.currency,
                 description = fresh.description ?: it.description,
+                claimUrl = fresh.claimUrl ?: it.claimUrl,
                 firstSeenAt = it.firstSeenAt,
                 notified = it.notified,
                 claimed = it.claimed,
+                claimedAt = it.claimedAt,
                 dismissed = it.dismissed,
                 reminded = it.reminded,
+                owned = it.owned,
+                ownedRejected = it.ownedRejected,
+                rating = it.rating,
+                ratingChecked = it.ratingChecked,
             )
         } ?: fresh.also { newGames++ }
     }

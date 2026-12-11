@@ -18,32 +18,36 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Instant
 
-/** Historique, en trois listes triées du plus récent au plus ancien. */
+/** Historique, en quatre listes triées du plus récent au plus ancien. */
 data class History(
     val claimed: List<GameEntity> = emptyList(),
     /** Encore proposés mais ignorés : on peut les remettre dans « En cours ». */
     val dismissed: List<GameEntity> = emptyList(),
     /** Terminés sans avoir été récupérés. */
     val ended: List<GameEntity> = emptyList(),
+    /** Déjà dans la bibliothèque Steam (W1), non récupérés ici : en cours ou terminés, hors du total économisé. */
+    val owned: List<GameEntity> = emptyList(),
     /** Heure du calcul, pour les textes « jusqu'au » / « terminé le ». */
     val now: Instant = Instant.EPOCH,
     /** Total économisé, voir [savings]. */
     val saved: Savings = Savings(emptyMap(), approximate = false),
 ) {
-    fun isEmpty() = claimed.isEmpty() && dismissed.isEmpty() && ended.isEmpty()
+    fun isEmpty() = claimed.isEmpty() && dismissed.isEmpty() && ended.isEmpty() && owned.isEmpty()
 }
 
 /**
- * Range les jeux de la base pour l'historique : récupérés, ignorés (encore en cours), terminés sans être récupérés.
- * Les jeux en cours ni récupérés ni ignorés, et les jeux à venir, n'y figurent pas.
+ * Range les jeux de la base pour l'historique : récupérés, ignorés (encore en cours), terminés sans être récupérés,
+ * déjà possédés (un jeu récupéré reste dans « Récupérés », même possédé). Les jeux en cours ni récupérés, ni ignorés,
+ * ni possédés, et les jeux à venir non possédés, n'y figurent pas.
  */
 internal fun splitHistory(games: List<GameEntity>, now: Instant): History {
     val recentFirst = games.sortedWith(compareByDescending<GameEntity> { it.endsAt ?: it.lastSeenAt })
     val claimed = recentFirst.filter { it.claimed }
     return History(
         claimed = claimed,
-        dismissed = recentFirst.filter { !it.claimed && it.dismissed && !it.isEnded(now) },
-        ended = recentFirst.filter { !it.claimed && it.isEnded(now) && !it.isUpcoming(now) },
+        dismissed = recentFirst.filter { !it.claimed && !it.owned && it.dismissed && !it.isEnded(now) },
+        ended = recentFirst.filter { !it.claimed && !it.owned && it.isEnded(now) && !it.isUpcoming(now) },
+        owned = recentFirst.filter { !it.claimed && it.owned },
         now = now,
         saved = savings(claimed),
     )
@@ -78,6 +82,9 @@ class HistoryViewModel(private val repository: GameRepository) : ViewModel() {
     fun unclaim(game: GameEntity) = viewModelScope.launch { repository.setClaimed(game.id, false) }
 
     fun restore(game: GameEntity) = viewModelScope.launch { repository.setDismissed(game.id, false) }
+
+    /** « Ce n'est pas le cas » : le jeu n'est plus tenu pour possédé et revient à l'accueil s'il est en cours. */
+    fun rejectOwned(game: GameEntity) = viewModelScope.launch { repository.rejectOwned(game.id) }
 
     companion object {
         val Factory: ViewModelProvider.Factory = viewModelFactory {

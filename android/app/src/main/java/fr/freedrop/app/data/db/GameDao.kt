@@ -45,11 +45,32 @@ abstract class GameDao {
     @Upsert
     abstract suspend fun upsertAll(games: List<GameEntity>)
 
-    @Query("UPDATE games SET claimed = :claimed WHERE id = :id")
-    abstract suspend fun setClaimed(id: String, claimed: Boolean)
+    /** Marque récupéré à [at] ([at] effacé si [claimed] est faux : « Annuler »). */
+    @Query("UPDATE games SET claimed = :claimed, claimedAt = CASE WHEN :claimed THEN :at ELSE NULL END WHERE id = :id")
+    abstract suspend fun setClaimed(id: String, claimed: Boolean, at: Instant)
 
     @Query("UPDATE games SET dismissed = :dismissed WHERE id = :id")
     abstract suspend fun setDismissed(id: String, dismissed: Boolean)
+
+    /** Jeux encore proposés dont la note n'a jamais été cherchée, les plus récents d'abord. */
+    @Query("SELECT * FROM games WHERE available = 1 AND ratingChecked = 0 ORDER BY firstSeenAt DESC")
+    abstract suspend fun getUnrated(): List<GameEntity>
+
+    @Query("UPDATE games SET rating = :rating, ratingChecked = 1 WHERE id = :id")
+    abstract suspend fun setRating(id: String, rating: Int?)
+
+    /** Notes trouvées par [GameRepository.rateNewGames], en une transaction. */
+    @Transaction
+    open suspend fun setRatings(ratings: Map<String, Int?>) {
+        for ((id, rating) in ratings) setRating(id, rating)
+    }
+
+    @Query("UPDATE games SET owned = :owned WHERE id IN (:ids)")
+    abstract suspend fun setOwned(ids: List<String>, owned: Boolean)
+
+    /** « Ce n'est pas le cas » : le jeu n'est plus jamais tenu pour possédé. */
+    @Query("UPDATE games SET ownedRejected = 1, owned = 0 WHERE id = :id")
+    abstract suspend fun rejectOwned(id: String)
 
     /**
      * Supprime les jeux plus proposés dont la fin (ou, à défaut, la dernière apparition) est antérieure à [before].

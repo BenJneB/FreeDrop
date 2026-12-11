@@ -47,6 +47,24 @@ data class GameEntity(
     @ColumnInfo(defaultValue = "GAME") val kind: Kind = Kind.GAME,
     /** Offre sans DRM (badge « DRM-Free »). */
     @ColumnInfo(defaultValue = "0") val drmFree: Boolean = false,
+    /**
+     * Déjà dans la bibliothèque Steam de l'utilisateur (W1, version 8 de la base) : ni affiché à l'accueil ni notifié.
+     * Recalculé à chaque vérification et à chaque lecture de la bibliothèque.
+     */
+    @ColumnInfo(defaultValue = "0") val owned: Boolean = false,
+    /** L'utilisateur a corrigé une fausse correspondance (« Ce n'est pas le cas ») : jamais plus [owned]. */
+    @ColumnInfo(defaultValue = "0") val ownedRejected: Boolean = false,
+    /** Note des joueurs Steam, en % d'avis positifs (W2, version 9 de la base) ; null : inconnue. */
+    val rating: Int? = null,
+    /** La note a été cherchée (trouvée ou non) : elle n'est lue qu'une fois par jeu. */
+    @ColumnInfo(defaultValue = "0") val ratingChecked: Boolean = false,
+    /** Page qui ajoute directement le jeu (commande Epic, W4, version 10 de la base) ; null : [url]. */
+    val claimUrl: String? = null,
+    /**
+     * Moment où l'utilisateur l'a marqué récupéré (W5, version 11 de la base) ; null si pas récupéré, ou récupéré
+     * avant la version 11 (les statistiques prennent alors [firstSeenAt]).
+     */
+    val claimedAt: Instant? = null,
 )
 
 /** L'offre n'a pas encore commencé (jeu Epic « à venir »). */
@@ -57,3 +75,6 @@ fun GameEntity.isExpired(now: Instant): Boolean = isExpired(endsAt, now)
 
 /** L'offre est finie : retirée par sa source ou date de fin passée (historique, section « Terminés »). */
 fun GameEntity.isEnded(now: Instant): Boolean = !available || isExpired(now)
+
+/** Page ouverte par « Récupérer » (accueil, notification, widget) : la commande directe si connue, sinon la fiche. */
+val GameEntity.claimTarget: String get() = claimUrl ?: url

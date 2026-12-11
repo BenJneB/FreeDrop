@@ -15,12 +15,12 @@ import kotlinx.coroutines.launch
 
 /** Écrans de l'appli, avec celui où ramène le retour. */
 private enum class Screen(val parent: Screen?) {
-    Home(null), History(Home), Settings(Home), Reliability(Settings), Journal(Reliability),
+    Home(null), History(Home), Stats(History), Settings(Home), Reliability(Settings), Journal(Reliability),
 }
 
 /**
  * Racine de l'interface : l'assistant tant qu'il n'a pas été terminé, sinon l'accueil et ses écrans.
- * Navigation volontairement simple (pas de bibliothèque) : Accueil → Historique, Accueil → Réglages → Fiabilité → Journal.
+ * Navigation volontairement simple (pas de bibliothèque) : Accueil → Historique → Statistiques, Accueil → Réglages → Fiabilité → Journal.
  * [openSettings] : ouvrir les Réglages (notification de mise à jour), puis [onSettingsOpened].
  */
 @Composable
@@ -53,7 +53,8 @@ fun AppRoot(openSettings: Boolean = false, onSettingsOpened: () -> Unit = {}) {
                     onOpenHistory = { screen = Screen.History },
                     onOpenSettings = { screen = Screen.Settings },
                 )
-                Screen.History -> HistoryScreen(onBack = back)
+                Screen.History -> HistoryScreen(onBack = back, onOpenStats = { screen = Screen.Stats })
+                Screen.Stats -> StatsScreen(onBack = back)
                 Screen.Settings -> SettingsScreen(onBack = back, onOpenReliability = { screen = Screen.Reliability })
                 Screen.Reliability -> ReliabilityScreen(onBack = back, onOpenJournal = { screen = Screen.Journal })
                 Screen.Journal -> JournalScreen(onBack = back)

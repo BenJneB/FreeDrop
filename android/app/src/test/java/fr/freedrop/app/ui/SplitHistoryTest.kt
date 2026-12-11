@@ -23,12 +23,30 @@ class SplitHistoryTest {
         lastSeenAt: String = "2026-12-03T10:00:00Z",
         worthCents: Long? = null,
         currency: String? = null,
+        owned: Boolean = false,
     ) = GameEntity(
         id = id, title = id, source = Source.GAMERPOWER, store = Store.STEAM, url = "https://example.com", imageUrl = null,
         startsAt = startsAt?.let(Instant::parse), endsAt = endsAt?.let(Instant::parse),
         firstSeenAt = now, lastSeenAt = Instant.parse(lastSeenAt), available = available,
-        claimed = claimed, dismissed = dismissed, worthCents = worthCents, currency = currency,
+        claimed = claimed, dismissed = dismissed, worthCents = worthCents, currency = currency, owned = owned,
     )
+
+    @Test
+    fun `jeux possedes - dans leur section seulement, sauf s'ils ont ete recuperes`() {
+        val history = splitHistory(
+            listOf(
+                entity("en-cours", owned = true),
+                entity("ignore", owned = true, dismissed = true),
+                entity("termine", owned = true, available = false),
+                entity("recupere", owned = true, claimed = true, worthCents = 999, currency = "EUR"),
+            ),
+            now,
+        )
+        assertEquals(listOf("en-cours", "ignore", "termine"), history.owned.map { it.id }.sorted())
+        assertEquals(listOf("recupere"), history.claimed.map { it.id })
+        assertTrue(history.dismissed.isEmpty() && history.ended.isEmpty())
+        assertFalse(history.isEmpty())
+    }
 
     @Test
     fun `total economise en euros, dollars comptes un pour un, autre devise a part, recuperes seulement`() {

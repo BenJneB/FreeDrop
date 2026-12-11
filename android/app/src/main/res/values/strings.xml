@@ -9,6 +9,8 @@
     <string name="action_claimed">Déjà récupéré</string>
     <string name="action_dismiss">Ignorer</string>
     <string name="action_view">Voir la page</string>
+    <string name="action_share">Partager</string>
+    <string name="share_text">%1$s, gratuit sur %2$s : %3$s</string>
     <string name="undo">Annuler</string>
     <string name="ends_in_days">encore %d j</string>
     <string name="ends_in_hours">encore %d h</string>
@@ -58,6 +60,18 @@
     <string name="history_saved_approx">Économisé : ~%s</string>
     <string name="history_saved_dollars_note">Les prix en dollars sont comptés au même montant en euros.</string>
     <string name="history_saved_sum_separator">" + "</string>
+    <string name="stats_open">Voir les statistiques</string>
+    <string name="stats_title">Statistiques</string>
+    <string name="stats_empty">Aucun jeu récupéré pour l\'instant.</string>
+    <plurals name="stats_claimed_count">
+        <item quantity="one">%d jeu récupéré</item>
+        <item quantity="many">%d jeux récupérés</item>
+        <item quantity="other">%d jeux récupérés</item>
+    </plurals>
+    <string name="stats_by_month">Économisé par mois</string>
+    <string name="stats_by_store">Par boutique</string>
+    <string name="stats_best">Plus belle économie</string>
+    <string name="stats_bar_description">%1$s : %2$s</string>
     <string name="history_dismissed">Ignorés</string>
     <string name="history_ended">Terminés sans être récupérés</string>
     <string name="history_until">jusqu\'au %s</string>
@@ -97,8 +111,24 @@
     <string name="settings_frequency">Vérification en arrière-plan</string>
     <string name="settings_frequency_hours">Toutes les %d h</string>
     <string name="settings_frequency_help">Android peut retarder une vérification (batterie faible, pas de réseau). L\'appli vérifie aussi à l\'ouverture (au plus toutes les 5 min ; tirez l\'accueil vers le bas pour forcer).</string>
-    <string name="settings_reminder">Rappel</string>
-    <string name="settings_reminder_text">Prévenir 24 h avant la fin d\'un jeu pas encore récupéré</string>
+    <string name="settings_reminder">Notifications</string>
+    <string name="settings_reminder_text">Prévenir avant la fin d\'un jeu pas encore récupéré</string>
+    <string name="settings_reminder_delay_value">%d h</string>
+    <string name="settings_reminder_delay_suffix">avant la fin</string>
+    <string name="settings_quiet">Heures calmes</string>
+    <string name="settings_quiet_help">Aucune notification pendant la plage : les nouveaux jeux sont annoncés à la fin. Un jeu qui se termine pendant la plage reçoit son rappel juste avant.</string>
+    <string name="settings_digest">Résumé quotidien</string>
+    <string name="settings_digest_help">Une seule notification par jour, qui liste les nouveaux jeux, au lieu d\'une par jeu. Les rappels avant la fin restent séparés.</string>
+    <string name="settings_from">De</string>
+    <string name="settings_to">à</string>
+    <string name="settings_at">À</string>
+    <string name="hour_value">%d h</string>
+    <string name="hour_choose">Choisir l\'heure (%s)</string>
+    <plurals name="notif_digest_title">
+        <item quantity="one">%d nouveau jeu gratuit</item>
+        <item quantity="many">%d nouveaux jeux gratuits</item>
+        <item quantity="other">%d nouveaux jeux gratuits</item>
+    </plurals>
     <string name="settings_tools">Outils</string>
     <string name="check_now">Vérifier maintenant</string>
     <string name="check_running">Vérification…</string>
@@ -209,4 +239,53 @@
         <item quantity="many">%d jeux</item>
         <item quantity="other">%d jeux</item>
     </plurals>
+
+    <!-- Bibliothèque Steam (W1) -->
+    <string name="settings_library">Ma bibliothèque Steam</string>
+    <string name="library_intro">Les jeux que vous possédez déjà sur Steam ne sont ni affichés ni notifiés. Ils restent dans l\'historique, section « Déjà dans votre bibliothèque ».</string>
+    <string name="library_profile_label">Identifiant Steam</string>
+    <string name="library_profile_help">Nom du profil, SteamID64 ou lien du profil</string>
+    <string name="library_key_label">Clé Web API Steam</string>
+    <string name="library_key_from_settings">Clé saisie ici</string>
+    <string name="library_key_from_build">Clé fournie par le build</string>
+    <string name="library_key_none">Aucune clé enregistrée.</string>
+    <string name="library_key_help">Clé gratuite, liée à votre compte Steam (nom de domaine demandé : localhost convient). Ne la partagez pas.</string>
+    <string name="library_get_key">Obtenir une clé Steam</string>
+    <string name="library_read">Vérifier</string>
+    <string name="library_reading">Lecture…</string>
+    <string name="library_forget">Oublier</string>
+    <string name="library_forgotten">Bibliothèque oubliée : plus aucun jeu n\'est masqué.</string>
+    <string name="library_never">Bibliothèque pas encore lue.</string>
+    <plurals name="library_count">
+        <item quantity="one">%1$d jeu trouvé, lu %2$s</item>
+        <item quantity="many">%1$d jeux trouvés, lus %2$s</item>
+        <item quantity="other">%1$d jeux trouvés, lus %2$s</item>
+    </plurals>
+    <plurals name="library_done">
+        <item quantity="one">Bibliothèque lue : %d jeu</item>
+        <item quantity="many">Bibliothèque lue : %d jeux</item>
+        <item quantity="other">Bibliothèque lue : %d jeux</item>
+    </plurals>
+    <string name="library_error_not_set">Saisissez votre identifiant Steam et votre clé.</string>
+    <string name="library_error_profile">Profil Steam introuvable : vérifiez l\'identifiant.</string>
+    <string name="library_error_private">Steam ne donne pas la liste de vos jeux : dans votre profil Steam › Modifier le profil › Confidentialité, mettez « Détails des jeux » sur Public.</string>
+    <string name="library_error_key">Clé refusée par Steam : vérifiez-la.</string>
+    <string name="library_error_network">Steam est injoignable : réessayez plus tard.</string>
+    <string name="library_error_unreadable">Réponse de Steam illisible : réessayez plus tard.</string>
+    <!-- Notes et mots exclus (W2) -->
+    <string name="rating_badge">%d %% positifs</string>
+    <string name="rating_badge_description">Note des joueurs Steam : %d %% d\'avis positifs</string>
+    <string name="settings_min_rating">Seulement les jeux notés au moins</string>
+    <string name="settings_min_rating_none">Aucun seuil</string>
+    <string name="settings_min_rating_value">%d %% d\'avis positifs</string>
+    <string name="settings_min_rating_help">Note des joueurs sur Steam. Les jeux sous le seuil restent affichés, avec leur note, sans notification ; un jeu sans note est toujours notifié.</string>
+    <string name="settings_keywords">Mots exclus</string>
+    <string name="settings_keywords_help">Un jeu dont le titre contient un de ces mots (mot entier, sans tenir compte des majuscules ni des accents) n\'apparaît nulle part.</string>
+    <string name="keyword_label">Mot à exclure</string>
+    <string name="keyword_add">Ajouter</string>
+    <string name="keyword_remove">Retirer « %s »</string>
+    <string name="keyword_suggestions">Suggestions :</string>
+    <string name="keywords_none">Aucun mot exclu.</string>
+    <string name="history_owned">Déjà dans votre bibliothèque</string>
+    <string name="action_not_owned">Ce n\'est pas le cas</string>
 </resources>

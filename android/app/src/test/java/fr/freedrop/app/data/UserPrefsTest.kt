@@ -50,4 +50,38 @@ class UserPrefsTest {
         assertFalse(prefs.showsInHistory(game(Store.GOG)))
         assertTrue(prefs.showsInHistory(game(Store.GOG, claimed = true)))
     }
+
+    @Test
+    fun `jeu possede - ni accueil ni notification, mais dans l'historique`() {
+        val owned = game(Store.STEAM).copy(owned = true)
+        assertFalse(prefs.shows(owned))
+        assertTrue(prefs.showsInHistory(owned))
+        assertFalse(prefs.showsInHistory(game(Store.GOG).copy(owned = true)))
+    }
+
+    @Test
+    fun `mots exclus - mot entier, sans casse ni accents, nulle part sauf recupere`() {
+        val prefs = UserPrefs(excludedKeywords = setOf("Démo", "soundtrack"))
+        assertTrue(prefs.excludes("Super Jeu DEMO"))
+        assertTrue(prefs.excludes("Super Jeu - Démo"))
+        assertTrue(prefs.excludes("Jeu: Original Soundtrack"))
+        assertFalse(prefs.excludes("Demolition Derby"))
+        assertFalse(UserPrefs().excludes("Demo"))
+        val demo = game(Store.STEAM).copy(title = "Jeu Demo")
+        assertFalse(prefs.shows(demo))
+        assertFalse(prefs.showsInHistory(demo))
+        assertTrue(prefs.showsInHistory(demo.copy(claimed = true)))
+    }
+
+    @Test
+    fun `seuil de note - affiche toujours, notifie si note inconnue ou suffisante`() {
+        val prefs = UserPrefs(minRating = 80)
+        val low = game(Store.STEAM).copy(rating = 60)
+        assertTrue(prefs.shows(low))
+        assertFalse(prefs.notifies(low))
+        assertTrue(prefs.notifies(low.copy(rating = 80)))
+        assertTrue(prefs.notifies(low.copy(rating = null)))
+        assertTrue(UserPrefs().notifies(low))
+        assertFalse(prefs.notifies(low.copy(rating = 95, owned = true)))
+    }
 }

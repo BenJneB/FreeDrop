@@ -9,10 +9,14 @@ import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import fr.freedrop.app.data.AppSettings
 import fr.freedrop.app.data.GameRepository
+import fr.freedrop.app.data.Secrets
 import fr.freedrop.app.data.db.AppDatabase
+import fr.freedrop.app.data.library.SteamLibrary
 import fr.freedrop.app.data.source.GameSources
 import fr.freedrop.app.data.source.OkHttpGet
+import fr.freedrop.app.data.source.SteamRatings
 import fr.freedrop.app.data.source.newHttpClient
+import fr.freedrop.app.data.secretsDataStore
 import fr.freedrop.app.data.settingsDataStore
 import fr.freedrop.app.update.ApkInstaller
 import fr.freedrop.app.update.UpdateChecker
@@ -20,6 +24,7 @@ import fr.freedrop.app.widget.GamesWidget
 import fr.freedrop.app.work.CheckWorker
 import fr.freedrop.app.work.GameChecker
 import fr.freedrop.app.work.Notifier
+import fr.freedrop.app.work.WorkManagerScheduler
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -65,9 +70,16 @@ class AppContainer(context: Context) {
     suspend fun itadKey(): String? = settings.itadKey.first() ?: BuildConfig.ITAD_API_KEY.takeIf(String::isNotBlank)
     val repository = GameRepository(
         database.gameDao(), GameSources(OkHttpGet { httpClient }, ::itadKey), database.checkLogDao(), settings.prefs,
+        database.libraryDao(),
+        ratings = SteamRatings(OkHttpGet { httpClient }),
+    )
+    /** Bibliothèque Steam (W1) ; la clé est rangée à part, dans [Secrets]. */
+    val library = SteamLibrary(
+        OkHttpGet { httpClient }, database.libraryDao(), repository, settings, Secrets(context.secretsDataStore),
+        buildKey = BuildConfig.STEAM_API_KEY,
     )
     val notifier = Notifier(context)
-    val checker = GameChecker(repository, notifier, settings)
+    val checker = GameChecker(repository, notifier, settings, scheduler = WorkManagerScheduler(context))
     val updater = UpdateChecker(
         store = context.settingsDataStore,
         get = OkHttpGet { httpClient },
@@ -81,11 +93,20 @@ class AppContainer(context: Context) {
      * « Déjà récupéré » hors de l'appli (action d'une notification, jeu touché dans le widget) : retire la notification
      * et marque le jeu, puis [onDone]. Un échec est journalisé par [appScope].
      */
-    fun claimInBackground(gameId: String, onDone: () -> Unit = {}) {
+    fun claimInBackground(gameId: String, onDone: () -> Unit = {}) = markInBackground(gameId, onDone) {
+        repository.setClaimed(gameId, true)
+    }
+
+    /** Action « Ignorer » d'une notification (W4) : comme « Ignorer » à l'accueil (rétablissable dans l'historique). */
+    fun dismissInBackground(gameId: String, onDone: () -> Unit = {}) = markInBackground(gameId, onDone) {
+        repository.setDismissed(gameId, true)
+    }
+
+    private fun markInBackground(gameId: String, onDone: () -> Unit, mark: suspend () -> Unit) {
         notifier.cancel(gameId)
         appScope.launch(Dispatchers.IO) {
             try {
-                repository.setClaimed(gameId, true)
+                mark()
             } finally {
                 onDone()
             }

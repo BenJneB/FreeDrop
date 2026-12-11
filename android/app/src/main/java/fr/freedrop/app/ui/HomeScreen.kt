@@ -72,6 +72,7 @@ import fr.freedrop.app.R
 import fr.freedrop.app.data.DEFAULT_BAR_STORES
 import fr.freedrop.app.data.MAX_BAR_STORES
 import fr.freedrop.app.data.db.GameEntity
+import fr.freedrop.app.data.db.claimTarget
 import fr.freedrop.app.data.source.Kind
 import fr.freedrop.app.data.source.Store
 import java.time.Instant
@@ -159,8 +160,12 @@ private fun GameList(state: HomeState, filter: Store?, onClaimed: (GameEntity) -
             }
         }
         items(current, key = { it.id }) { game ->
-            GameCard(game, subtitle = remainingText(LocalResources.current, game.endsAt, now)) {
-                Button(onClick = { openInBrowser(context, game.url) }, contentPadding = CompactPadding) {
+            GameCard(
+                game,
+                subtitle = remainingText(LocalResources.current, game.endsAt, now),
+                onShare = { shareGame(context, game) },
+            ) {
+                Button(onClick = { openInBrowser(context, game.claimTarget) }, contentPadding = CompactPadding) {
                     Text(stringResource(R.string.action_claim))
                 }
                 OutlinedButton(onClick = { onClaimed(game) }, contentPadding = CompactPadding) {
@@ -253,7 +258,12 @@ private fun BarStoresSheet(stores: List<Store>, onChange: (List<Store>) -> Unit,
 }
 
 @Composable
-private fun GameCard(game: GameEntity, subtitle: String, actions: @Composable () -> Unit) {
+private fun GameCard(
+    game: GameEntity,
+    subtitle: String,
+    onShare: (() -> Unit)? = null,
+    actions: @Composable () -> Unit,
+) {
     Card(modifier = Modifier.fillMaxWidth()) {
         if (game.imageUrl != null) {
             AsyncImage(
@@ -264,7 +274,17 @@ private fun GameCard(game: GameEntity, subtitle: String, actions: @Composable ()
             )
         }
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(game.title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+            Row(verticalAlignment = Alignment.Top) {
+                Text(
+                    game.title,
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.weight(1f).semantics { heading() },
+                )
+                // « Partager » (W4) à côté du titre : les trois actions principales restent sur une ligne.
+                onShare?.let {
+                    TextButton(onClick = it, contentPadding = CompactPadding) { Text(stringResource(R.string.action_share)) }
+                }
+            }
             game.worth?.let { WorthText(it) }
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -363,7 +383,7 @@ fun StoreBadge(store: Store) {
     Badge(store.label, color, Color.White)
 }
 
-/** Étiquettes « DRM-Free », « DLC » (rien pour un jeu PC). */
+/** Étiquettes « DRM-Free », « DLC » (rien pour un jeu PC), et note des joueurs si elle est connue (W2). */
 @Composable
 fun GameBadges(game: GameEntity) {
     val outline = MaterialTheme.colorScheme.secondaryContainer
@@ -373,11 +393,18 @@ fun GameBadges(game: GameEntity) {
         Kind.GAME -> Unit
     }
     if (game.drmFree) Badge(stringResource(R.string.badge_drm_free), outline, onOutline)
+    game.rating?.let { rating ->
+        val description = stringResource(R.string.rating_badge_description, rating)
+        Badge(
+            stringResource(R.string.rating_badge, rating), outline, onOutline,
+            modifier = Modifier.semantics { contentDescription = description },
+        )
+    }
 }
 
 @Composable
-private fun Badge(text: String, color: Color, contentColor: Color) {
-    Surface(color = color, contentColor = contentColor, shape = MaterialTheme.shapes.small) {
+private fun Badge(text: String, color: Color, contentColor: Color, modifier: Modifier = Modifier) {
+    Surface(color = color, contentColor = contentColor, shape = MaterialTheme.shapes.small, modifier = modifier) {
         Text(text, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
     }
 }

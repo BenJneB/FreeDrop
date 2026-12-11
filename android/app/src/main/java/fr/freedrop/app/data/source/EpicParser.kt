@@ -61,8 +61,16 @@ private fun EpicElement.toGame(offer: EpicOffer, start: Instant?, end: Instant?)
         endsAt = end,
         worth = price?.totalPrice?.toWorth(),
         description = cleanDescription(description, gameTitle),
+        claimUrl = namespace?.takeIf(String::isNotBlank)?.let { epicPurchaseUrl(it, epicId) },
     )
 }
+
+/**
+ * Page de commande d'Epic pour l'offre (espace de noms, id) : un toucher sur « Passer la commande » ajoute le jeu.
+ * Demande d'être connecté à Epic dans le navigateur (sinon erreur 400 « Account id is missing »), vérifié en W0.
+ */
+internal fun epicPurchaseUrl(namespace: String, offerId: String) =
+    "https://store.epicgames.com/purchase?offers=1-$namespace-$offerId"
 
 /**
  * Prix habituel (`originalPrice`, avant la promotion) : texte d'Epic (« 19,99 € ») et montant en centimes.
@@ -93,6 +101,7 @@ private class EpicSearchStore(val elements: List<EpicElement> = emptyList())
 @Serializable
 private class EpicElement(
     val id: String? = null,
+    val namespace: String? = null,
     val title: String? = null,
     val description: String? = null,
     val productSlug: String? = null,

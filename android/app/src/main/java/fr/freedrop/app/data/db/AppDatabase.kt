@@ -17,11 +17,14 @@ import java.time.Instant
  * Version 2 (J6) : colonne `reminded`. Version 3 (V1) : colonne `source`. Version 4 (V4) : table `check_log`.
  * Version 5 (V5) : prix habituel et description des jeux. Version 6 (V6) : type de contenu et DRM-Free des jeux,
  * colonne `allFailed` du journal. Version 7 (V7) : jeux Android (Google Play) supprimés, schéma inchangé.
+ * Version 8 (W1) : colonnes `owned` et `ownedRejected` des jeux, table `steam_library`. Version 9 (W2) : colonnes
+ * `rating` et `ratingChecked` des jeux. Version 10 (W4) : colonne `claimUrl` des jeux.
+ * Version 11 (W5) : colonne `claimedAt` des jeux.
  * Migrations automatiques, à partir des schémas versionnés dans app/schemas.
  */
 @Database(
-    entities = [GameEntity::class, CheckLogEntry::class],
-    version = 7,
+    entities = [GameEntity::class, CheckLogEntry::class, LibraryGame::class],
+    version = 11,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3, spec = AppDatabase.AddSource::class),
@@ -29,12 +32,17 @@ import java.time.Instant
         AutoMigration(from = 4, to = 5),
         AutoMigration(from = 5, to = 6, spec = AppDatabase.AddAllFailed::class),
         AutoMigration(from = 6, to = 7, spec = AppDatabase.RemoveGooglePlay::class),
+        AutoMigration(from = 7, to = 8),
+        AutoMigration(from = 8, to = 9),
+        AutoMigration(from = 9, to = 10),
+        AutoMigration(from = 10, to = 11),
     ],
 )
 @TypeConverters(InstantConverter::class, StoreConverter::class, SourceErrorsConverter::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun gameDao(): GameDao
     abstract fun checkLogDao(): CheckLogDao
+    abstract fun libraryDao(): LibraryDao
 
     /** Remplit la nouvelle colonne `source` des jeux existants d'après le préfixe de leur id (`epic:`, `gp:`). */
     class AddSource : AutoMigrationSpec {

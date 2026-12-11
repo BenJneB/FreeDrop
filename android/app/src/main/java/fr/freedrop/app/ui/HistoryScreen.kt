@@ -30,11 +30,15 @@ import fr.freedrop.app.data.db.isExpired
 import java.time.Instant
 
 /**
- * Écran Historique : jeux récupérés (toutes boutiques), ignorés et terminés (boutiques suivies).
+ * Écran Historique : jeux récupérés (toutes boutiques), ignorés, terminés et déjà possédés (boutiques suivies).
  * La base garde les jeux terminés 180 jours, et les jeux récupérés pour toujours.
  */
 @Composable
-fun HistoryScreen(onBack: () -> Unit, viewModel: HistoryViewModel = viewModel(factory = HistoryViewModel.Factory)) {
+fun HistoryScreen(
+    onBack: () -> Unit,
+    onOpenStats: () -> Unit,
+    viewModel: HistoryViewModel = viewModel(factory = HistoryViewModel.Factory),
+) {
     val history by viewModel.history.collectAsStateWithLifecycle()
 
     Scaffold(topBar = { BackTopBar(stringResource(R.string.history_title), onBack) }) { padding ->
@@ -45,7 +49,14 @@ fun HistoryScreen(onBack: () -> Unit, viewModel: HistoryViewModel = viewModel(fa
         }
         LazyColumn(modifier = Modifier.fillMaxSize().padding(padding)) {
             if (current.saved.totals.isNotEmpty()) {
-                item(key = "saved") { SavedTotal(current.saved) }
+                item(key = "saved") { SavedTotal(current.saved, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)) }
+            }
+            if (current.claimed.isNotEmpty()) {
+                item(key = "stats") {
+                    TextButton(onClick = onOpenStats, modifier = Modifier.padding(horizontal = 4.dp)) {
+                        Text(stringResource(R.string.stats_open))
+                    }
+                }
             }
             section(R.string.history_claimed, current.claimed, current.now) { game ->
                 TextButton(onClick = { viewModel.unclaim(game) }) { Text(stringResource(R.string.undo)) }
@@ -54,6 +65,9 @@ fun HistoryScreen(onBack: () -> Unit, viewModel: HistoryViewModel = viewModel(fa
                 TextButton(onClick = { viewModel.restore(game) }) { Text(stringResource(R.string.action_restore)) }
             }
             section(R.string.history_ended, current.ended, current.now, action = null)
+            section(R.string.history_owned, current.owned, current.now) { game ->
+                TextButton(onClick = { viewModel.rejectOwned(game) }) { Text(stringResource(R.string.action_not_owned)) }
+            }
         }
     }
 }
@@ -76,10 +90,10 @@ private fun LazyListScope.section(
 
 /** « Économisé : ~26,18 € » : prix habituels des jeux récupérés, avec une note si des dollars y sont comptés. */
 @Composable
-private fun SavedTotal(saved: Savings) {
+fun SavedTotal(saved: Savings, modifier: Modifier = Modifier) {
     val separator = stringResource(R.string.history_saved_sum_separator)
     val total = saved.totals.entries.joinToString(separator) { (currency, cents) -> formatMoney(cents, currency) }
-    Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
+    Column(modifier = modifier) {
         SectionTitle(stringResource(if (saved.approximate) R.string.history_saved_approx else R.string.history_saved, total))
         if (saved.approximate) HelpText(stringResource(R.string.history_saved_dollars_note))
     }

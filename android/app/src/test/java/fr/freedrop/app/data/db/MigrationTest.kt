@@ -154,6 +154,53 @@ class MigrationTest {
         assertEquals(setOf("gp:1"), openWithApp().keys)
     }
 
+    @Test
+    fun `version 7 - jeux gardes, aucun possede, bibliotheque vide`() {
+        createDatabase(7) {
+            insert(it, "gp:1", "Steam", claimed = true)
+            it.execSQL("UPDATE games SET source = 'GAMERPOWER'")
+        }
+        val game = openWithApp().getValue("gp:1")
+        assertTrue(game.claimed)
+        assertFalse(game.owned || game.ownedRejected)
+        assertTrue(runBlocking { room!!.libraryDao().getAll() }.isEmpty())
+    }
+
+    @Test
+    fun `version 8 - jeux gardes, note pas encore cherchee`() {
+        createDatabase(8) {
+            insert(it, "gp:1", "Steam", claimed = true)
+            it.execSQL("UPDATE games SET source = 'GAMERPOWER', owned = 1")
+        }
+        val game = openWithApp().getValue("gp:1")
+        assertTrue(game.claimed && game.owned)
+        assertNull(game.rating)
+        assertFalse(game.ratingChecked)
+    }
+
+    @Test
+    fun `version 9 - jeux gardes, sans page de commande`() {
+        createDatabase(9) {
+            insert(it, "gp:1", "Steam", claimed = true)
+            it.execSQL("UPDATE games SET source = 'GAMERPOWER', rating = 87, ratingChecked = 1")
+        }
+        val game = openWithApp().getValue("gp:1")
+        assertTrue(game.claimed)
+        assertEquals(87, game.rating)
+        assertNull(game.claimUrl)
+    }
+
+    @Test
+    fun `version 10 - jeux recuperes gardes, date de recuperation inconnue`() {
+        createDatabase(10) {
+            insert(it, "gp:1", "Steam", claimed = true)
+            it.execSQL("UPDATE games SET source = 'GAMERPOWER'")
+        }
+        val game = openWithApp().getValue("gp:1")
+        assertTrue(game.claimed)
+        assertNull(game.claimedAt)
+    }
+
     private companion object {
         const val DB = "migration-test.db"
     }

@@ -20,14 +20,21 @@ fun env(name: String): String? =
 // Signature stable des APK distribués : fournie par GitHub Actions (secrets du dépôt, voir android/README.md)
 // ou, en local, par des variables du même nom (environnement ou .env). Sans elle, l'APK release est signé avec la
 // clé de debug : il s'installe, mais ne pourra pas être mis à jour par un APK signé avec la vraie clé.
-val keystore = env("ANDROID_KEYSTORE_FILE")?.let { file(it) }?.takeIf { it.isFile }
+// Chemin relatif : lu depuis android/app/.
+val keystorePath = env("ANDROID_KEYSTORE_FILE")
+val keystore = keystorePath?.let { file(it) }?.takeIf { it.isFile }
 val storePass = env("ANDROID_KEYSTORE_PASSWORD")
 val alias = env("ANDROID_KEY_ALIAS")
 val keyPass = env("ANDROID_KEY_PASSWORD")
 // Les quatre valeurs ou rien : une clé sans mot de passe ferait échouer assembleRelease.
 val signingComplete = keystore != null && storePass != null && alias != null && keyPass != null
-if (keystore != null && !signingComplete) {
-    logger.warn("Signature incomplète (mot de passe ou alias manquant) : APK release signé avec la clé de debug.")
+when {
+    keystorePath != null && keystore == null ->
+        logger.warn("Keystore introuvable (${file(keystorePath)}) : APK release signé avec la clé de debug.")
+    keystorePath == null && (storePass != null || alias != null || keyPass != null) ->
+        logger.warn("ANDROID_KEYSTORE_FILE manquant : APK release signé avec la clé de debug.")
+    keystore != null && !signingComplete ->
+        logger.warn("Signature incomplète (mot de passe ou alias manquant) : APK release signé avec la clé de debug.")
 }
 
 // Numéro de version : numéro du passage GitHub Actions, pour que chaque APK s'installe par-dessus le précédent.
@@ -42,6 +49,11 @@ val githubRepository = env("GITHUB_REPOSITORY") ?: "BenJneB/FreeDrop"
 // sont publiques et une clé s'extrait d'un APK). Une clé saisie dans Réglages › Sources la remplace.
 val itadApiKey = if (env("CI") == "true") "" else env("ITAD_API_KEY").orEmpty()
 
+// Clé Web API Steam (W1, bibliothèque) : même règle que la clé IsThereAnyDeal, saisie dans Réglages › Ma bibliothèque.
+val steamApiKey = if (env("CI") == "true") "" else env("STEAM_API_KEY").orEmpty()
+
+fun quoted(value: String) = "\"${value.replace("\\", "\\\\").replace("\"", "\\\"")}\""
+
 android {
     namespace = "fr.freedrop.app"
     compileSdk = 37
@@ -53,7 +65,8 @@ android {
         versionCode = buildNumber
         versionName = "0.2.$buildNumber"
         buildConfigField("String", "GITHUB_REPOSITORY", "\"$githubRepository\"")
-        buildConfigField("String", "ITAD_API_KEY", "\"${itadApiKey.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
+        buildConfigField("String", "ITAD_API_KEY", quoted(itadApiKey))
+        buildConfigField("String", "STEAM_API_KEY", quoted(steamApiKey))
     }
 
     signingConfigs {
