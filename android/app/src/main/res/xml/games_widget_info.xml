@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Widget « Jeux gratuits en cours » (V7), dessiné par Glance (GamesWidget).
+  updatePeriodMillis : une heure, pour les « encore X h » et les jeux terminés entre deux vérifications
+  (les changements de jeux, eux, le mettent à jour tout de suite).
+-->
+<!-- targetCell* : Android 12+ ; les lanceurs plus anciens se servent de minWidth / minHeight. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:ignore="UnusedAttribute"
+    android:description="@string/widget_description"
+    android:initialLayout="@layout/glance_default_loading_layout"
+    android:minWidth="180dp"
+    android:minHeight="110dp"
+    android:minResizeWidth="110dp"
+    android:minResizeHeight="70dp"
+    android:targetCellWidth="3"
+    android:targetCellHeight="2"
+    android:resizeMode="horizontal|vertical"
+    android:updatePeriodMillis="3600000"
+    android:widgetCategory="home_screen" />

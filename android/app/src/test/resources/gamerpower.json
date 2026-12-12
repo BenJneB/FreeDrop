@@ -1,0 +1,83 @@
+[
+  {
+    "id": 101,
+    "title": "Jeu Steam (Steam) Giveaway",
+    "worth": "$19.99",
+    "thumbnail": "https://img.example/101-thumb.jpg",
+    "image": "https://img.example/101.jpg",
+    "description": "Grab it for free on Steam!",
+    "platforms": "PC, Steam",
+    "end_date": "2026-12-10 23:59:00",
+    "status": "Active",
+    "open_giveaway_url": "https://www.gamerpower.com/open/101",
+    "gamerpower_url": "https://www.gamerpower.com/101"
+  },
+  {
+    "id": 102,
+    "title": "Jeu GOG Giveaway",
+    "thumbnail": "https://img.example/102-thumb.jpg",
+    "image": "",
+    "description": "Free DRM-free copy.",
+    "platforms": "PC, GOG",
+    "end_date": "N/A",
+    "status": "Active",
+    "open_giveaway_url": "https://www.gamerpower.com/open/102",
+    "gamerpower_url": "https://www.gamerpower.com/102"
+  },
+  {
+    "id": 103,
+    "title": "Jeu Epic Giveaway",
+    "description": "Free on the Epic Games Store.",
+    "platforms": "PC, Epic Games Store",
+    "end_date": "2026-12-10 16:00:00",
+    "status": "Active",
+    "open_giveaway_url": "https://www.gamerpower.com/open/103"
+  },
+  {
+    "id": 104,
+    "title": "Jeu Prime Giveaway",
+    "image": "https://img.example/104.jpg",
+    "description": "Free with Prime Gaming, redeem a code on the Epic Games Store.",
+    "platforms": "PC, Epic Games Store",
+    "end_date": "2026-12-31 23:59:00",
+    "status": "Active",
+    "open_giveaway_url": "https://www.gamerpower.com/open/104"
+  },
+  {
+    "id": 105,
+    "title": "Jeu Itch Giveaway",
+    "description": "Free on itch.io.",
+    "platforms": "PC, Itch.io",
+    "end_date": "N/A",
+    "status": "Active",
+    "open_giveaway_url": "https://www.gamerpower.com/open/105"
+  },
+  {
+    "id": 106,
+    "title": "Jeu Fini Giveaway",
+    "description": "Free on Steam.",
+    "platforms": "PC, Steam",
+    "end_date": "2026-11-01 23:59:00",
+    "status": "Expired",
+    "open_giveaway_url": "https://www.gamerpower.com/open/106"
+  },
+  {
+    "id": 107,
+    "title": "JEU GRATUIT Giveaway",
+    "description": "Same game as the Epic one, but on Steam.",
+    "platforms": "PC, Steam",
+    "end_date": "2026-12-10 23:59:00",
+    "status": "Active",
+    "open_giveaway_url": "https://www.gamerpower.com/open/107"
+  },
+  {
+    "id": 108,
+    "title": "Jeu Ubisoft Giveaway",
+    "description": "Free on Ubisoft Connect.",
+    "platforms": "PC, Ubisoft",
+    "end_date": "N/A",
+    "status": "Active",
+    "open_giveaway_url": null,
+    "gamerpower_url": "https://www.gamerpower.com/108"
+  }
+]

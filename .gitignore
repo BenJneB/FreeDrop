@@ -1,0 +1,7 @@
+# Clés de signature de l'appli Android (et leur version base64) : jamais dans le dépôt.
+*.jks
+*.jks.b64
+*.keystore
+
+# Fichiers locaux de l'IDE et du démon Gradle (JDK 25 en local, 21 en CI).
+.idea/
