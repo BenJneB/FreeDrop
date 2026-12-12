@@ -77,17 +77,23 @@ fun titleKey(title: String): String = title.lowercase().filter(Char::isLetterOrD
 /**
  * Une offre par [dedupeKey] : celle de la source prioritaire (ordre de [Source] : officielles d'abord), complétée
  * par les autres pour ce qui lui manque (date de fin, prix, image, description). Ordre de première apparition gardé.
+ * [complements] ne servent qu'à compléter, en dernier recours, sans jamais créer d'offre : offres Epic de GamerPower,
+ * car l'API d'Epic donne souvent un prix d'origine nul pour ses cadeaux (constaté : « Skull and Bones Deluxe
+ * Edition », décembre 2026) et ITAD aucun.
  */
-fun dedupe(games: List<Game>): List<Game> =
-    games.groupBy { dedupeKey(it.title, it.store) }.values.map { same ->
+fun dedupe(games: List<Game>, complements: List<Game> = emptyList()): List<Game> {
+    val extra = complements.groupBy { dedupeKey(it.title, it.store) }
+    return games.groupBy { dedupeKey(it.title, it.store) }.map { (key, same) ->
         val sorted = same.sortedBy { it.source.ordinal } // tri stable : à source égale, la première reçue
         val best = sorted.first()
+        val all = sorted + extra[key].orEmpty()
         best.copy(
-            imageUrl = best.imageUrl ?: sorted.firstNotNullOfOrNull { it.imageUrl },
-            endsAt = best.endsAt ?: sorted.firstNotNullOfOrNull { it.endsAt },
-            worth = best.worth ?: sorted.firstNotNullOfOrNull { it.worth },
-            description = best.description ?: sorted.firstNotNullOfOrNull { it.description },
+            imageUrl = best.imageUrl ?: all.firstNotNullOfOrNull { it.imageUrl },
+            endsAt = best.endsAt ?: all.firstNotNullOfOrNull { it.endsAt },
+            worth = best.worth ?: all.firstNotNullOfOrNull { it.worth },
+            description = best.description ?: all.firstNotNullOfOrNull { it.description },
             drmFree = sorted.any { it.drmFree },
-            claimUrl = best.claimUrl ?: sorted.firstNotNullOfOrNull { it.claimUrl },
+            claimUrl = best.claimUrl ?: all.firstNotNullOfOrNull { it.claimUrl },
         )
     }
+}

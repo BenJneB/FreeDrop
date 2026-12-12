@@ -120,6 +120,10 @@ class SourcesTest {
         """{"id":${id ?: "null"},"title":"$title","description":"$description","platforms":"$platforms",
             "status":"Active","open_giveaway_url":"https://example.com/$id"}"""
 
+    private fun epicGiveaway(id: Long, title: String, worth: String) =
+        """{"id":$id,"title":"$title","worth":"$worth","platforms":"PC, Epic Games Store",
+            "status":"Active","open_giveaway_url":"https://example.com/$id"}"""
+
     @Test
     fun `gamerpower sans id ignore`() {
         val games = parseGamerPower("[${giveaway(null, "A", "Free on Steam.", "PC, Steam")}]")
@@ -135,14 +139,17 @@ class SourcesTest {
                 giveaway(3, "Lunaire", "Epic adventure on the lunar surface.", "PC, Epic Games Store"),
             ).joinToString(",") + "]",
         )
-        // « Steampunk » n'est pas Steam : sa plateforme itch.io compte ; « Lunaire » reste une offre Epic, écartée.
-        assertEquals(listOf("Primeval" to Store.STEAM, "Steampunk" to Store.ITCH), games.map { it.title to it.store })
+        // « Steampunk » n'est pas Steam : sa plateforme itch.io compte ; « Lunaire » reste une offre Epic.
+        assertEquals(
+            listOf("Primeval" to Store.STEAM, "Steampunk" to Store.ITCH, "Lunaire" to Store.EPIC),
+            games.map { it.title to it.store },
+        )
     }
 
     @Test
     fun `gamerpower filtre les boutiques et les offres inactives`() {
         assertEquals(
-            listOf("Jeu Steam", "Jeu GOG", "Jeu Prime", "Jeu Itch", "JEU GRATUIT", "Jeu Ubisoft"),
+            listOf("Jeu Steam", "Jeu GOG", "Jeu Epic", "Jeu Prime", "Jeu Itch", "JEU GRATUIT", "Jeu Ubisoft"),
             gamerPower.map { it.title },
         )
     }
@@ -185,9 +192,37 @@ class SourcesTest {
     }
 
     @Test
-    fun `gamerpower epic ignore sauf offre amazon prime`() {
-        assertTrue(gamerPower.none { it.title == "Jeu Epic" })
+    fun `gamerpower epic sous sa boutique sauf offre amazon prime`() {
+        assertEquals(Store.EPIC, gamerPower.byTitle("Jeu Epic").store)
         assertEquals(Store.AMAZON, gamerPower.byTitle("Jeu Prime").store)
+    }
+
+    @Test
+    fun `gamerpower offre epic lue avec son prix`() {
+        val epic = parseGamerPower("[" + epicGiveaway(1, "Skull and Bones Deluxe Edition (Epic Games) Giveaway", "$39.99") + "]").single()
+        assertEquals("Skull and Bones Deluxe Edition" to Store.EPIC, epic.title to epic.store)
+        assertEquals(Worth("$39.99", 3999, "USD"), epic.worth)
+    }
+
+    @Test
+    fun `prix complete sans ajouter d'offre ni remplacer un prix connu`() {
+        fun game(id: String, title: String, store: Store, worth: Worth?) =
+            Game(id, Source.EPIC, title, store, "https://example.com/$id", null, null, null, worth)
+        val euros = Worth("19,99 €", 1999, "EUR")
+        val dollars = Worth("$9.99", 999, "USD")
+        val games = listOf(
+            game("a", "Sans Prix", Store.EPIC, null),
+            game("b", "Avec Prix", Store.EPIC, euros),
+            game("c", "Sans Prix", Store.STEAM, null), // autre boutique : pas le même jeu
+        )
+        val extra = listOf(
+            game("gp:1", "SANS PRIX™", Store.EPIC, dollars),
+            game("gp:2", "Avec Prix", Store.EPIC, Worth("$1.00", 100, "USD")),
+            game("gp:3", "Inconnu", Store.EPIC, dollars),
+        )
+        val merged = dedupe(games, complements = extra)
+        assertEquals(listOf(dollars, euros, null), merged.map { it.worth })
+        assertEquals(listOf("a", "b", "c"), merged.map { it.id })
     }
 
     @Test
@@ -244,6 +279,20 @@ class SourcesTest {
         assertEquals(listOf("Jeu Futur"), result.upcoming.map { it.title })
         assertTrue(result.errors.isEmpty())
         assertEquals(Source.entries.toSet() - Source.ITAD, result.queried) // pas de clé IsThereAnyDeal
+    }
+
+    @Test
+    fun `prix epic manquant complete par gamerpower, sans offre epic en plus`() {
+        val gamerPowerBody = "[" + listOf(
+            epicGiveaway(1, "Sans Slug (Epic Games) Giveaway", "$9.99"),
+            epicGiveaway(2, "Jeu Gratuit (Epic Games) Giveaway", "$1.00"),
+            epicGiveaway(3, "Seulement Chez GamerPower (Epic Games) Giveaway", "$4.99"),
+        ).joinToString(",") + "]"
+        val result = GameSources(fakeHttp({ fixture("epic.json") }, { gamerPowerBody })).fetchAllBlocking()
+        assertEquals(listOf("Jeu Gratuit", "Sans Slug", "Slug Produit"), result.games.map { it.title })
+        assertEquals(Worth("$9.99", 999, "USD"), result.games.byTitle("Sans Slug").worth)
+        assertEquals(1999L, result.games.byTitle("Jeu Gratuit").worth?.cents) // prix d'Epic gardé
+        assertTrue(result.games.all { it.source == Source.EPIC })
     }
 
     @Test

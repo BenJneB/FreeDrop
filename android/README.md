@@ -116,8 +116,8 @@ d'une journée, le téléphone bloque FreeDrop, refaites les réglages.
     reste à toucher « Passer la commande ») ;
   - **Déjà récupéré** et **Ignorer** retirent le jeu de la liste (avec « Annuler » juste après) ;
   - **Partager** (à droite du titre) envoie le lien du jeu par le partage d'Android.
-  - **Barre du bas** : toucher « Epic », « Prime » ou « Ubisoft » n'affiche que les jeux de cette boutique
-    (encore une fois : tous). **Autres** permet de choisir jusqu'à 3 boutiques pour remplacer ces boutons.
+  - **Barre du bas** : un bouton par boutique qui a des offres en ce moment, avec leur nombre (« Epic (2) »),
+    toujours dans le même ordre ; le toucher n'affiche que les jeux de cette boutique (encore une fois : tous).
   - **Récupérer tout** : avec une boutique choisie dans la barre et au moins 2 jeux, une carte en haut de la liste
     ouvre leurs pages une à une (revenez dans FreeDrop et touchez « Ouvrir » pour la suivante, ou « Arrêter »),
     puis propose de les marquer tous récupérés.
@@ -133,11 +133,12 @@ d'une journée, le téléphone bloque FreeDrop, refaites les réglages.
 - **Widget** (appui long sur l'écran d'accueil du téléphone › Widgets › FreeDrop « Jeux gratuits en cours ») :
   les jeux en cours pas encore ajoutés, avec leur boutique et le temps restant ; redimensionnable. **Toucher un jeu
   ouvre sa page et le marque comme récupéré** (il sort du widget ; « Annuler » dans l'historique si c'était une
-  erreur). Toucher l'en-tête ouvre l'appli. Le widget se met à jour après chaque vérification, même en
+  erreur, tant que l'offre n'est pas terminée). Toucher l'en-tête ouvre l'appli. Le widget se met à jour après chaque vérification, même en
   arrière-plan, et toutes les heures pour le temps restant.
-- **⋮ › Historique** : en tête, le **total économisé** (somme des jeux récupérés ; un dollar y compte pour un euro,
+- **⋮ › Historique** : en tête, un **filtre par boutique** (boutiques présentes dans l'historique), le **total
+  économisé** (somme des jeux récupérés, de la boutique filtrée s'il y en a une ; un dollar y compte pour un euro,
   d'où le « ~ ») et le lien **Voir les statistiques** ; puis les jeux récupérés (« Annuler » pour les remettre dans
-  la liste), ignorés encore en cours (« Rétablir »), déjà dans votre bibliothèque Steam (« Ce n'est pas le cas » si
+  la liste, tant que l'offre n'est pas terminée), ignorés encore en cours (« Rétablir »), déjà dans votre bibliothèque Steam (« Ce n'est pas le cas » si
   FreeDrop s'est trompé), et terminés sans avoir été récupérés. Les jeux récupérés sont gardés pour toujours, les
   autres oubliés 180 jours après leur fin.
 - **Statistiques** (depuis l'historique) : nombre de jeux récupérés, total économisé, barres des 12 derniers mois

@@ -5,10 +5,15 @@ import android.annotation.SuppressLint
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -34,6 +39,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.freedrop.app.R
 import fr.freedrop.app.appContainer
+import fr.freedrop.app.data.source.Store
 import fr.freedrop.app.work.Notifier
 import kotlinx.coroutines.launch
 
@@ -75,6 +81,30 @@ fun HelpText(text: String, modifier: Modifier = Modifier) {
 }
 
 /** Message centré d'un écran vide (historique, journal). */
+/**
+ * Boutons de filtre par boutique (accueil, historique) : toucher le filtre actif l'enlève ([onSelect] reçoit null).
+ * Défilables : plusieurs boutiques, ou une grande police, ne tiennent pas sur la largeur de l'écran.
+ */
+@Composable
+fun StoreFilterChips(
+    stores: List<Store>,
+    selected: Store?,
+    onSelect: (Store?) -> Unit,
+    modifier: Modifier = Modifier,
+    horizontalArrangement: Arrangement.Horizontal = Arrangement.spacedBy(8.dp),
+    label: @Composable (Store) -> String = { it.shortLabel },
+) {
+    Row(modifier = modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = horizontalArrangement) {
+        for (store in stores) {
+            FilterChip(
+                selected = selected == store,
+                onClick = { onSelect(store.takeIf { it != selected }) },
+                label = { Text(label(store), maxLines = 1) },
+            )
+        }
+    }
+}
+
 @Composable
 fun EmptyState(text: String, modifier: Modifier = Modifier) {
     Box(modifier = modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {

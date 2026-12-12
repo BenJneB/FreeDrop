@@ -15,6 +15,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
@@ -27,11 +31,13 @@ import fr.freedrop.app.R
 import fr.freedrop.app.data.db.GameEntity
 import fr.freedrop.app.data.db.isEnded
 import fr.freedrop.app.data.db.isExpired
+import fr.freedrop.app.data.source.Store
 import java.time.Instant
 
 /**
  * Écran Historique : jeux récupérés (toutes boutiques), ignorés, terminés et déjà possédés (boutiques suivies).
- * La base garde les jeux terminés 180 jours, et les jeux récupérés pour toujours.
+ * La base garde les jeux terminés 180 jours, et les jeux récupérés pour toujours. Filtre par boutique en haut
+ * (boutiques présentes seulement, non mémorisé), qui s'applique aussi au total économisé.
  */
 @Composable
 fun HistoryScreen(
@@ -40,6 +46,8 @@ fun HistoryScreen(
     viewModel: HistoryViewModel = viewModel(factory = HistoryViewModel.Factory),
 ) {
     val history by viewModel.history.collectAsStateWithLifecycle()
+    // Boutique choisie (null : toutes).
+    var filter by rememberSaveable { mutableStateOf<Store?>(null) }
 
     Scaffold(topBar = { BackTopBar(stringResource(R.string.history_title), onBack) }) { padding ->
         val current = history ?: return@Scaffold
@@ -47,9 +55,21 @@ fun HistoryScreen(
             EmptyState(stringResource(R.string.history_empty), modifier = Modifier.padding(padding))
             return@Scaffold
         }
+        val stores = remember(current) { current.stores }
+        // Plus aucun jeu de cette boutique (dernier « Rétablir », purge) : son bouton a disparu, le filtre aussi.
+        if (filter != null && filter !in stores) filter = null
+        val shown = remember(current, filter) { current.filteredBy(filter) }
         LazyColumn(modifier = Modifier.fillMaxSize().padding(padding)) {
-            if (current.saved.totals.isNotEmpty()) {
-                item(key = "saved") { SavedTotal(current.saved, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)) }
+            if (stores.size > 1) {
+                item(key = "filter") {
+                    StoreFilterChips(
+                        stores, filter, onSelect = { filter = it },
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
+                    )
+                }
+            }
+            if (shown.saved.totals.isNotEmpty()) {
+                item(key = "saved") { SavedTotal(shown.saved, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)) }
             }
             if (current.claimed.isNotEmpty()) {
                 item(key = "stats") {
@@ -58,14 +78,16 @@ fun HistoryScreen(
                     }
                 }
             }
-            section(R.string.history_claimed, current.claimed, current.now) { game ->
-                TextButton(onClick = { viewModel.unclaim(game) }) { Text(stringResource(R.string.undo)) }
+            section(R.string.history_claimed, shown.claimed, shown.now) { game ->
+                if (game.canUnclaim(shown.now)) {
+                    TextButton(onClick = { viewModel.unclaim(game) }) { Text(stringResource(R.string.undo)) }
+                }
             }
-            section(R.string.history_dismissed, current.dismissed, current.now) { game ->
+            section(R.string.history_dismissed, shown.dismissed, shown.now) { game ->
                 TextButton(onClick = { viewModel.restore(game) }) { Text(stringResource(R.string.action_restore)) }
             }
-            section(R.string.history_ended, current.ended, current.now, action = null)
-            section(R.string.history_owned, current.owned, current.now) { game ->
+            section(R.string.history_ended, shown.ended, shown.now, action = null)
+            section(R.string.history_owned, shown.owned, shown.now) { game ->
                 TextButton(onClick = { viewModel.rejectOwned(game) }) { Text(stringResource(R.string.action_not_owned)) }
             }
         }

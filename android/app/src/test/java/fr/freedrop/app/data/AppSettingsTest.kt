@@ -128,15 +128,6 @@ class AppSettingsTest {
     }
 
     @Test
-    fun `boutons de la barre - Epic Prime Ubisoft par defaut, choix garde dans l'ordre, 3 au plus`() = runBlocking {
-        assertEquals(listOf(Store.EPIC, Store.AMAZON, Store.UBISOFT), settings.barStores.first())
-        settings.setBarStores(listOf(Store.STEAM, Store.EPIC, Store.GOG, Store.ITCH))
-        assertEquals(listOf(Store.STEAM, Store.EPIC, Store.GOG), settings.barStores.first())
-        settings.setBarStores(emptyList())
-        assertEquals(emptyList<Store>(), settings.barStores.first())
-    }
-
-    @Test
     fun `cle isthereanydeal saisie puis effacee, dans les secrets`() = runBlocking {
         assertEquals(null, secrets.itadKey.first())
         secrets.setItadKey("  abc  ")

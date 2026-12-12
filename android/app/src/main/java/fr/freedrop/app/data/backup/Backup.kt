@@ -57,9 +57,7 @@ class Backup(
             version = BACKUP_VERSION,
             exportedAt = clock().toString(),
             games = repository.allGamesForBackup().map(GameEntity::toBackup),
-            settings = BackupSettings.from(
-                settings.prefs.first(), settings.barStores.first(), settings.library.first().profile,
-            ),
+            settings = BackupSettings.from(settings.prefs.first(), settings.library.first().profile),
         )
         out.write(BackupJson.encodeToString(BackupFile.serializer(), file).toByteArray())
     }
@@ -70,7 +68,7 @@ class Backup(
         if (file.version > BACKUP_VERSION) return@withContext ImportResult.TooNew(file.version)
         val games = file.games.map { it.toEntity() }
         val merge = repository.importGames(games.filterNotNull())
-        file.settings.let { settings.restore(it.toPrefs(), it.barStores(), it.steamProfile) }
+        file.settings.let { settings.restore(it.toPrefs(), it.steamProfile) }
         ImportResult.Done(merge.added, merge.updated, skipped = games.count { it == null })
     }
 }
@@ -256,7 +254,6 @@ internal data class BackupSettings(
     val quietEnd: Int? = null,
     val digestEnabled: Boolean? = null,
     val digestHour: Int? = null,
-    val barStores: List<String>? = null,
     val steamProfile: String? = null,
 ) {
     /** Champ absent du fichier : valeur par défaut. */
@@ -280,11 +277,8 @@ internal data class BackupSettings(
         )
     }
 
-    /** null : champ absent, boutons par défaut. */
-    fun barStores(): List<Store>? = barStores?.mapNotNull(::storeNamed)
-
     companion object {
-        fun from(prefs: UserPrefs, barStores: List<Store>, steamProfile: String?) = BackupSettings(
+        fun from(prefs: UserPrefs, steamProfile: String?) = BackupSettings(
             hiddenStores = prefs.hiddenStores.map { it.name }.sorted(),
             shownStores = prefs.shownStores.map { it.name }.sorted(),
             kinds = prefs.kinds.map { it.name }.sorted(),
@@ -299,7 +293,6 @@ internal data class BackupSettings(
             quietEnd = prefs.quietEnd,
             digestEnabled = prefs.digestEnabled,
             digestHour = prefs.digestHour,
-            barStores = barStores.map { it.name },
             steamProfile = steamProfile,
         )
     }
