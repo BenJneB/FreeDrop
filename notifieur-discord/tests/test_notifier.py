@@ -80,13 +80,46 @@ class DiscordTest(unittest.TestCase):
 
     def test_send_in_chunks_of_ten(self):
         sent, payloads = [], []
-        hook = discord.Webhook("https://hook")
+        hook = discord.Webhook("https://discord.com/api/webhooks/1/jeton")
         hook._post = payloads.append
         games = [Game(f"gp:{i}", f"Jeu {i}", "GOG", "u") for i in range(12)]
         hook.send("titre", games, on_sent=sent.append)
         self.assertEqual([len(p["embeds"]) for p in payloads], [10, 2])
         self.assertEqual([p["content"] for p in payloads], ["titre", ""])
         self.assertEqual([len(c) for c in sent], [10, 2])
+
+
+class WebhookUrlTest(unittest.TestCase):
+    URL = "https://discord.com/api/webhooks/123456/abc-DEF_789"
+
+    def test_accepts_and_cleans(self):
+        for raw in (self.URL, f'  "{self.URL}"\n', f"<{self.URL}>",
+                    "https://discordapp.com/api/webhooks/1/x", "https://canary.discord.com/api/v10/webhooks/1/x"):
+            self.assertTrue(discord.clean_webhook_url(raw).startswith("https://"), raw)
+
+    def test_rejects_with_hint_without_leaking_url(self):
+        cases = {
+            "": "n'est pas définie",
+            "discord.com/api/webhooks/123456/abc": "ne commence pas par https://",
+            "https://discord.gg/invitation": "pas une URL de webhook",
+            "https://discord.com/api/webhooks/123456/": "coupée",
+        }
+        for raw, hint in cases.items():
+            with self.assertRaises(discord.WebhookError) as caught:
+                discord.clean_webhook_url(raw)
+            self.assertIn(hint, str(caught.exception))
+            if raw:
+                self.assertNotIn(raw, str(caught.exception))
+
+    def test_refused_webhook_gives_clear_error(self):
+        import io
+        import urllib.error
+        from unittest import mock
+        error = urllib.error.HTTPError(self.URL, 404, "Not Found", {}, io.BytesIO(b"{}"))
+        with mock.patch.object(discord, "post_json", side_effect=error):
+            with self.assertRaises(discord.WebhookError) as caught:
+                discord.Webhook(self.URL).send("test")
+        self.assertIn("HTTP 404", str(caught.exception))
 
 
 if __name__ == "__main__":

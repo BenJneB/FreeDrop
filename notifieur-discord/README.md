@@ -36,7 +36,7 @@ changements de `android/`.
 ## Mise en route
 
 ### 1. Créer le webhook Discord
-1. Créez un serveur Discord rien que pour vous (bouton **+** dans Discord), avec un salon `#jeux-gratuits`.
+1. Créez un serveur Discord rien que pour vous (bouton **+** dans Discord), avec un salon `#freedrop` (Discord écrit les noms de salon en minuscules).
 2. Ouvrez les **Paramètres du salon**, puis **Intégrations**, **Webhooks** et **Nouveau webhook**.
 3. Appuyez sur **Copier l'URL du webhook** et gardez-la de côté. Elle est secrète : ne la partagez pas.
 
@@ -63,9 +63,9 @@ copiez son `seen.json` dans `notifieur-discord/` : la version 2 le relit.
 
 ## Partager avec quelqu'un (iPhone compris)
 Pas besoin d'un second dépôt : invitez la personne sur votre serveur Discord.
-1. Salon `#jeux-gratuits` : **Permissions**, `@everyone`, **Envoyer des messages** ❌ (le webhook poste quand même).
+1. Salon `#freedrop` : **Permissions**, `@everyone`, **Envoyer des messages** ❌ (le webhook poste quand même).
 2. Nom du serveur, **Inviter des membres**, lien qui n'expire **jamais**.
-3. De son côté : installer Discord, rejoindre le serveur, puis appui long sur `#jeux-gratuits`,
+3. De son côté : installer Discord, rejoindre le serveur, puis appui long sur `#freedrop`,
    **Paramètres de notification** et **Tous les messages** (par défaut, seules les @mentions notifient).
 
 ## Personnaliser

@@ -1,5 +1,6 @@
 """Messages Discord envoyés par webhook."""
 import json
+import re
 import time
 import urllib.error
 
@@ -13,10 +14,35 @@ MAX_CONTENT = 2000     # caractères du texte d'un message
 MAX_TITLE = 256        # caractères du titre d'une carte
 RETRIES = 3
 
+# https://discord.com/api/webhooks/<id>/<jeton> (aussi discordapp.com, ptb. et canary.).
+WEBHOOK_URL = re.compile(r"^https://(?:(?:ptb|canary)\.)?discord(?:app)?\.com/api/(?:v\d+/)?webhooks/\d+/[\w-]+$")
+EXPECTED = "https://discord.com/api/webhooks/…"
+
+
+class WebhookError(Exception):
+    """Webhook mal configuré : le message explique quoi corriger, sans jamais citer l'URL (secrète)."""
+
+
+def clean_webhook_url(raw: str) -> str:
+    """URL nettoyée des espaces, guillemets et chevrons souvent collés avec elle.
+    Lève WebhookError si elle n'a pas la forme d'un webhook Discord."""
+    url = (raw or "").strip().strip("\"'<>").strip()
+    if not url:
+        raise WebhookError("la variable DISCORD_WEBHOOK_URL n'est pas définie.")
+    if WEBHOOK_URL.match(url):
+        return url
+    if not url.startswith("http"):
+        hint = "elle ne commence pas par https:// (morceau d'URL ou autre texte collé ?)"
+    elif "/api/webhooks/" not in url:
+        hint = "ce n'est pas une URL de webhook (lien d'invitation ou de salon ?)"
+    else:
+        hint = "elle semble coupée ou modifiée (identifiant ou jeton incomplet)"
+    raise WebhookError(f"DISCORD_WEBHOOK_URL invalide : {hint}. Elle doit avoir la forme {EXPECTED}")
+
 
 class Webhook:
     def __init__(self, url: str):
-        self.url = url
+        self.url = clean_webhook_url(url)
 
     def send(self, content: str, games=(), on_sent=lambda chunk: None):
         """Une carte par jeu, par paquets de 10 ; [on_sent] reçoit chaque paquet une fois parti."""
@@ -37,6 +63,9 @@ class Webhook:
                 post_json(self.url, payload)
                 return
             except urllib.error.HTTPError as error:
+                if error.code in (401, 403, 404):
+                    raise WebhookError(f"Discord refuse le webhook (HTTP {error.code}) : il a été supprimé ou "
+                                       "son URL est incorrecte. Recopiez-la dans le secret DISCORD_WEBHOOK_URL.")
                 if error.code != 429 or attempt == RETRIES:
                     raise
                 time.sleep(_retry_after(error))

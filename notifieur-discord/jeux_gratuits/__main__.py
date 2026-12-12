@@ -10,20 +10,26 @@ import sys
 from datetime import date
 
 from . import config
-from .discord import Webhook, headline
+from .discord import Webhook, WebhookError, headline
 from .memory import Memory
 from .sources import fetch_all
 
 
 def main(argv=None) -> int:
     args = _parse_args(argv)
-    webhook_url = os.environ.get("DISCORD_WEBHOOK_URL", "").strip()
-    if not webhook_url and not args.dry_run:
-        print("Erreur : la variable DISCORD_WEBHOOK_URL n'est pas définie.", file=sys.stderr)
+    try:
+        return _run(args)
+    except WebhookError as error:
+        print(f"Erreur : {error}", file=sys.stderr)
         return 2
 
+
+def _run(args) -> int:
+    # Vérifiée avant d'interroger les sources : une URL fausse est signalée tout de suite.
+    webhook = None if args.dry_run else Webhook(os.environ.get("DISCORD_WEBHOOK_URL", ""))
+
     if args.test:
-        Webhook(webhook_url).send("✅ Le notifieur de jeux gratuits est bien branché !")
+        webhook.send("✅ Le notifieur de jeux gratuits est bien branché !")
         print("Message de test envoyé.")
         return 0
 
@@ -40,7 +46,7 @@ def main(argv=None) -> int:
         def on_sent(chunk):  # chaque paquet parti est noté aussitôt : pas de doublon si un suivant échoue
             memory.mark_notified(chunk)
             memory.save()
-        Webhook(webhook_url).send(headline(new_games, result.upcoming), new_games, on_sent)
+        webhook.send(headline(new_games, result.upcoming), new_games, on_sent)
 
     memory.mark_seen(result.games)
     memory.save()
