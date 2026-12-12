@@ -15,7 +15,9 @@ MAX_TITLE = 256        # caractères du titre d'une carte
 RETRIES = 3
 
 # https://discord.com/api/webhooks/<id>/<jeton> (aussi discordapp.com, ptb. et canary.).
-WEBHOOK_URL = re.compile(r"^https://(?:(?:ptb|canary)\.)?discord(?:app)?\.com/api/(?:v\d+/)?webhooks/\d+/[\w-]+$")
+# Paramètres acceptés (?thread_id=… pour poster dans un fil ou un forum).
+WEBHOOK_URL = re.compile(
+    r"^https://(?:(?:ptb|canary)\.)?discord(?:app)?\.com/api/(?:v\d+/)?webhooks/\d+/[\w-]+(?:\?[^\s#]*)?$")
 EXPECTED = "https://discord.com/api/webhooks/…"
 
 

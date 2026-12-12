@@ -94,7 +94,8 @@ class WebhookUrlTest(unittest.TestCase):
 
     def test_accepts_and_cleans(self):
         for raw in (self.URL, f'  "{self.URL}"\n', f"<{self.URL}>",
-                    "https://discordapp.com/api/webhooks/1/x", "https://canary.discord.com/api/v10/webhooks/1/x"):
+                    "https://discordapp.com/api/webhooks/1/x", "https://canary.discord.com/api/v10/webhooks/1/x",
+                    f"{self.URL}?thread_id=42"):
             self.assertTrue(discord.clean_webhook_url(raw).startswith("https://"), raw)
 
     def test_rejects_with_hint_without_leaking_url(self):

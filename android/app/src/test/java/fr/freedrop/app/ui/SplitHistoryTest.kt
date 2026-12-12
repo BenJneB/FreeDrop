@@ -24,12 +24,42 @@ class SplitHistoryTest {
         worthCents: Long? = null,
         currency: String? = null,
         owned: Boolean = false,
+        store: Store = Store.STEAM,
     ) = GameEntity(
-        id = id, title = id, source = Source.GAMERPOWER, store = Store.STEAM, url = "https://example.com", imageUrl = null,
+        id = id, title = id, source = Source.GAMERPOWER, store = store, url = "https://example.com", imageUrl = null,
         startsAt = startsAt?.let(Instant::parse), endsAt = endsAt?.let(Instant::parse),
         firstSeenAt = now, lastSeenAt = Instant.parse(lastSeenAt), available = available,
         claimed = claimed, dismissed = dismissed, worthCents = worthCents, currency = currency, owned = owned,
     )
+
+    @Test
+    fun `filtre par boutique - toutes les sections et le total, boutiques presentes seulement`() {
+        val history = splitHistory(
+            listOf(
+                entity("epic-recupere", claimed = true, worthCents = 3999, currency = "USD", store = Store.EPIC),
+                entity("steam-recupere", claimed = true, worthCents = 999, currency = "EUR"),
+                entity("epic-ignore", dismissed = true, store = Store.EPIC),
+                entity("gog-termine", available = false, store = Store.GOG),
+            ),
+            now,
+        )
+        assertEquals(listOf(Store.EPIC, Store.STEAM, Store.GOG), history.stores) // ordre de Store
+        val epic = history.filteredBy(Store.EPIC)
+        assertEquals(listOf("epic-recupere"), epic.claimed.map { it.id })
+        assertEquals(listOf("epic-ignore"), epic.dismissed.map { it.id })
+        assertTrue(epic.ended.isEmpty() && epic.owned.isEmpty())
+        assertEquals(Savings(mapOf("EUR" to 3999L), approximate = true), epic.saved)
+        assertEquals(Savings(mapOf("EUR" to 999L), approximate = false), history.filteredBy(Store.STEAM).saved)
+        assertEquals(history, history.filteredBy(null))
+    }
+
+    @Test
+    fun `annuler propose tant que la date de fin n'est pas passee`() {
+        assertTrue(entity("en-cours", endsAt = "2026-12-10T10:00:00Z", claimed = true).canUnclaim(now))
+        assertTrue(entity("sans-fin", claimed = true).canUnclaim(now))
+        assertTrue(entity("retire-par-la-source", available = false, claimed = true).canUnclaim(now))
+        assertFalse(entity("expire", endsAt = "2026-12-01T10:00:00Z", claimed = true).canUnclaim(now))
+    }
 
     @Test
     fun `jeux possedes - dans leur section seulement, sauf s'ils ont ete recuperes`() {
