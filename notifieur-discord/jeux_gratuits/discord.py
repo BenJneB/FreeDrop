@@ -7,7 +7,7 @@ import urllib.error
 from . import config
 from .net import post_json
 
-COLORS = {"Epic": 0x2A2A2A, "GOG": 0x86328A, "Steam": 0x1B2838, "Amazon": 0x00A8E1, "Ubisoft": 0x0070FF}
+COLORS = {"Epic": 0x2A2A2A, "Steam": 0x1B2838}
 DEFAULT_COLOR = 0x5865F2
 MAX_EMBEDS = 10        # cartes par message (limite Discord)
 MAX_CONTENT = 2000     # caractères du texte d'un message
@@ -15,7 +15,9 @@ MAX_TITLE = 256        # caractères du titre d'une carte
 RETRIES = 3
 
 # https://discord.com/api/webhooks/<id>/<jeton> (aussi discordapp.com, ptb. et canary.).
-WEBHOOK_URL = re.compile(r"^https://(?:(?:ptb|canary)\.)?discord(?:app)?\.com/api/(?:v\d+/)?webhooks/\d+/[\w-]+$")
+# Paramètres acceptés (?thread_id=… pour poster dans un fil ou un forum).
+WEBHOOK_URL = re.compile(
+    r"^https://(?:(?:ptb|canary)\.)?discord(?:app)?\.com/api/(?:v\d+/)?webhooks/\d+/[\w-]+(?:\?[^\s#]*)?$")
 EXPECTED = "https://discord.com/api/webhooks/…"
 
 

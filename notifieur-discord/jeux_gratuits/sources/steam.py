@@ -1,7 +1,7 @@
 """Steam : recherche officielle des promotions dont le prix final est nul (jeux seulement, pas les DLC).
 
 Pas de compte ni de clé. La réponse est du JSON contenant le HTML de la liste ; elle ne donne pas de date
-de fin (elle vient de GamerPower quand il propose la même offre, voir `game.dedupe`).
+de fin.
 """
 import html
 import json

@@ -255,10 +255,7 @@
     <!-- Plus de jeux et de sources (V6) -->
     <string name="badge_drm_free">DRM-Free</string>
     <string name="kind_badge_dlc">DLC</string>
-    <string name="bar_other">Autres</string>
-    <string name="bar_stores_title">Boutons de la barre</string>
-    <string name="bar_stores_help" tools:ignore="PluralsCandidate">Choisissez jusqu\'à %d boutiques : toucher leur bouton n\'affiche que leurs jeux.</string>
-    <string name="filter_empty">Aucun jeu gratuit sur %s en ce moment.</string>
+    <string name="bar_store_count">%1$s (%2$d)</string>
     <string name="notif_prime_title">Jeux Prime Gaming du mois</string>
     <string name="notif_prime_text">Touchez pour voir les jeux offerts aux abonnés Prime.</string>
 

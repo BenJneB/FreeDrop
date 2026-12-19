@@ -10,7 +10,10 @@ import fr.freedrop.app.appContainer
 import fr.freedrop.app.data.GameRepository
 import fr.freedrop.app.data.db.GameEntity
 import fr.freedrop.app.data.db.isEnded
+import fr.freedrop.app.data.db.isExpired
 import fr.freedrop.app.data.db.isUpcoming
+import fr.freedrop.app.data.db.storesPresent
+import fr.freedrop.app.data.source.Store
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
@@ -33,7 +36,31 @@ data class History(
     val saved: Savings = Savings(emptyMap(), approximate = false),
 ) {
     fun isEmpty() = claimed.isEmpty() && dismissed.isEmpty() && ended.isEmpty() && owned.isEmpty()
+
+    /** Boutiques présentes dans l'historique, dans l'ordre de [Store] : boutons du filtre de l'écran. */
+    val stores: List<Store>
+        get() = (claimed + dismissed + ended + owned).storesPresent()
 }
+
+/** Historique d'une seule boutique ([store] null : tout), total économisé compris (les statistiques restent globales). */
+internal fun History.filteredBy(store: Store?): History {
+    if (store == null) return this
+    val claimedHere = claimed.filter { it.store == store }
+    return copy(
+        claimed = claimedHere,
+        dismissed = dismissed.filter { it.store == store },
+        ended = ended.filter { it.store == store },
+        owned = owned.filter { it.store == store },
+        saved = savings(claimedHere),
+    )
+}
+
+/**
+ * « Annuler » proposé sur un jeu récupéré tant que son offre n'a pas dépassé sa date de fin : après, le jeu ne
+ * reviendrait pas sur l'accueil. Une offre seulement retirée par sa source (sans date passée) le garde, car une
+ * source peut la remettre (panne, liste incomplète).
+ */
+internal fun GameEntity.canUnclaim(now: Instant): Boolean = !isExpired(now)
 
 /**
  * Range les jeux de la base pour l'historique : récupérés, ignorés (encore en cours), terminés sans être récupérés,

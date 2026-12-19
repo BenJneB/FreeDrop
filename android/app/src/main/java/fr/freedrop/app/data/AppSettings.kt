@@ -143,10 +143,6 @@ internal fun normalizeWords(text: String): String {
 private val MARKS = Regex("\\p{M}+")
 private val NOT_ALNUM = Regex("[^\\p{L}\\p{N}]+")
 
-/** Boutons de filtre de l'accueil par défaut, et leur nombre maximal (au-delà, la barre passe sur deux lignes). */
-val DEFAULT_BAR_STORES: List<Store> = listOf(Store.EPIC, Store.AMAZON, Store.UBISOFT)
-const val MAX_BAR_STORES = 3
-
 val DEFAULT_KINDS: Set<Kind> = Kind.entries.filterTo(HashSet()) { it.enabledByDefault }
 
 /** Une source qui ne répond plus depuis ce temps est signalée par une notification ([AppSettings.sourcesToAlert]). */
@@ -261,17 +257,6 @@ class AppSettings(private val store: DataStore<Preferences>) {
         store.edit { it[PRIME_REMINDED_MONTH] = month }
     }
 
-    /** Boutiques des boutons de filtre de l'accueil, dans l'ordre choisi (au plus [MAX_BAR_STORES]). */
-    val barStores: Flow<List<Store>> = data.map { prefs ->
-        prefs[BAR_STORES]?.split(',')?.mapNotNull { name -> Store.entries.find { it.name == name } }
-            ?.distinct()?.take(MAX_BAR_STORES)
-            ?: DEFAULT_BAR_STORES
-    }.distinctUntilChanged()
-
-    suspend fun setBarStores(stores: List<Store>) {
-        store.edit { it.writeBarStores(stores) }
-    }
-
     /**
      * Clé IsThereAnyDeal saisie avant W6, quand elle était rangée ici (fichier sauvegardé par Android) : déplacée dans
      * [Secrets] au démarrage ([Secrets.moveItadKeyFrom]).
@@ -283,10 +268,10 @@ class AppSettings(private val store: DataStore<Preferences>) {
     }
 
     /**
-     * Import (W6) : remplace les réglages de [prefs], les boutons de la barre ([barStores], null : par défaut) et
-     * l'identifiant Steam (gardé si [steamProfile] est null), en une écriture.
+     * Import (W6) : remplace les réglages de [prefs] et l'identifiant Steam (gardé si [steamProfile] est null), en une
+     * écriture.
      */
-    suspend fun restore(prefs: UserPrefs, barStores: List<Store>?, steamProfile: String?) {
+    suspend fun restore(prefs: UserPrefs, steamProfile: String?) {
         store.edit {
             it[HIDDEN_STORES] = prefs.hiddenStores.mapTo(HashSet()) { s -> s.label }
             it[SHOWN_STORES] = prefs.shownStores.mapTo(HashSet()) { s -> s.label }
@@ -299,7 +284,6 @@ class AppSettings(private val store: DataStore<Preferences>) {
             it[REMINDER_HOURS_KEY] = prefs.reminderHours
             it.writeQuiet(prefs.quietEnabled, prefs.quietStart, prefs.quietEnd)
             it.writeDigest(prefs.digestEnabled, prefs.digestHour)
-            if (barStores == null) it.remove(BAR_STORES) else it.writeBarStores(barStores)
             if (!steamProfile.isNullOrBlank()) it[STEAM_PROFILE] = steamProfile.trim()
         }
     }
@@ -321,10 +305,6 @@ class AppSettings(private val store: DataStore<Preferences>) {
 
     private fun MutablePreferences.writeMinRating(percent: Int?) {
         if (percent == null) remove(MIN_RATING) else this[MIN_RATING] = percent
-    }
-
-    private fun MutablePreferences.writeBarStores(stores: List<Store>) {
-        this[BAR_STORES] = stores.distinct().take(MAX_BAR_STORES).joinToString(",") { it.name }
     }
 
     /** Identifiant Steam et résultat des lectures de la bibliothèque (W1) ; la clé est dans [Secrets]. */
@@ -452,7 +432,6 @@ class AppSettings(private val store: DataStore<Preferences>) {
         val PRIME_REMINDER = booleanPreferencesKey("prime_reminder")
         val PRIME_REMINDED_MONTH = stringPreferencesKey("prime_reminded_month")
         val ITAD_KEY = stringPreferencesKey("itad_api_key")
-        val BAR_STORES = stringPreferencesKey("bar_stores")
         val MIN_RATING = intPreferencesKey("min_rating")
         val REMINDER_HOURS_KEY = intPreferencesKey("reminder_hours")
         val QUIET_ENABLED = booleanPreferencesKey("quiet_enabled")

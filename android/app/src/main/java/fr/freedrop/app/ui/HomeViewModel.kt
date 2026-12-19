@@ -15,6 +15,7 @@ import fr.freedrop.app.data.db.CheckOrigin
 import fr.freedrop.app.data.db.GameEntity
 import fr.freedrop.app.data.db.isExpired
 import fr.freedrop.app.data.db.isUpcoming
+import fr.freedrop.app.data.db.storesPresent
 import fr.freedrop.app.work.GameChecker
 import fr.freedrop.app.work.Notifier
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
@@ -88,12 +89,6 @@ class HomeViewModel(
         }
     }
 
-    /** Boutiques des boutons de filtre de la barre du bas ; null le temps de lire les réglages. */
-    val barStores: StateFlow<List<Store>?> =
-        settings.barStores.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
-
-    fun setBarStores(stores: List<Store>) = viewModelScope.launch { settings.setBarStores(stores) }
-
     /** L'utilisateur tire l'écran vers le bas. */
     fun refresh() = check(CheckOrigin.PULL)
 
@@ -146,6 +141,15 @@ internal fun splitGames(games: List<GameEntity>, now: Instant): HomeState {
         upcoming = upcoming.sortedBy { it.startsAt },
         now = now,
     )
+}
+
+/**
+ * Boutons de la barre du bas : les boutiques qui ont des offres en cours ou à venir (celles affichées, donc suivies),
+ * dans l'ordre de [Store], avec leur nombre d'offres en cours (0 : seulement des jeux à venir).
+ */
+internal fun HomeState.barStores(): Map<Store, Int> {
+    val counts = current.groupingBy { it.store }.eachCount()
+    return (current + upcoming).storesPresent().associateWith { counts[it] ?: 0 }
 }
 
 /** Jeux de [store] seulement (filtre de la barre du bas) ; tous si null. */

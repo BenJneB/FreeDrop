@@ -185,10 +185,11 @@ class MoreSourcesTest {
         assertEquals("Jeu gratuit", cleanGamerPowerTitle(" Giveaway"))
         assertEquals("Jeu gratuit", cleanGamerPowerTitle(null))
         assertEquals("Full Steam", cleanGamerPowerTitle("Full Steam Giveaway")) // jeu : nom gardé
+        assertEquals("Will Glow the Wisp", cleanGamerPowerTitle("Will Glow the Wisp (itchio) Giveaway"))
     }
 
     @Test
-    fun `gamerpower - liste des objets - DLC, Epic toujours ecarte`() {
+    fun `gamerpower - liste des objets - DLC, Epic sous sa boutique (complement seulement)`() {
         val games = parseGamerPower(
             list(
                 giveaway(1, "World of Warships: Holiday Pack Giveaway", "PC", type = "DLC"),
@@ -197,7 +198,7 @@ class MoreSourcesTest {
             ),
             Kind.DLC,
         )
-        assertEquals(listOf(Store.OTHER, Store.STEAM), games.map { it.store })
+        assertEquals(listOf(Store.OTHER, Store.STEAM, Store.EPIC), games.map { it.store })
         assertTrue(games.all { it.kind == Kind.DLC })
     }
 

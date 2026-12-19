@@ -1,6 +1,5 @@
 # Appli Android : tests unitaires et Android Lint (jobs séparés, en parallèle), puis APK signé et GitHub Release
 # téléchargeable depuis le téléphone. L'APK n'est construit que si les deux contrôles passent.
-# Le workflow de la v1 (jeux-gratuits.yml) est indépendant et n'est pas concerné.
 name: FreeDrop Android
 
 # Pull requests : contrôles + APK en artefact. Fusion sur main : Release « dernière version ».

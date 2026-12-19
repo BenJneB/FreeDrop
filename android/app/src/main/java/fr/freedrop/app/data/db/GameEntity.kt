@@ -76,5 +76,8 @@ fun GameEntity.isExpired(now: Instant): Boolean = isExpired(endsAt, now)
 /** L'offre est finie : retirée par sa source ou date de fin passée (historique, section « Terminés »). */
 fun GameEntity.isEnded(now: Instant): Boolean = !available || isExpired(now)
 
+/** Boutiques de ces jeux, dans l'ordre de [Store] : chaque bouton de filtre garde sa place d'un jour à l'autre. */
+fun Iterable<GameEntity>.storesPresent(): List<Store> = map { it.store }.distinct().sorted()
+
 /** Page ouverte par « Récupérer » (accueil, notification, widget) : la commande directe si connue, sinon la fiche. */
 val GameEntity.claimTarget: String get() = claimUrl ?: url

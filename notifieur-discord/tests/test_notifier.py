@@ -16,17 +16,17 @@ class DedupeTest(unittest.TestCase):
     def test_title_key(self):
         self.assertEqual(title_key("DOOM™ : Eternal"), title_key("Doom Eternal"))
 
-    def test_official_source_wins_and_is_completed(self):
-        gp = Game("gp:7", "Hades™", "Steam", "https://gp", ends_at=END, worth="24.99 $")
-        st = Game("steam:App_1", "Hades", "Steam", "https://steam", worth="24,50€")
-        (game,) = dedupe([gp, st])
+    def test_first_offer_wins_and_is_completed(self):
+        app = Game("steam:App_1", "Hades", "Steam", "https://steam/app", worth="24,50€")
+        sub = Game("steam:Sub_2", "Hades™", "Steam", "https://steam/sub", ends_at=END, worth="29,99€")
+        (game,) = dedupe([app, sub])
         self.assertEqual(game.id, "steam:App_1")
-        self.assertEqual(game.worth, "24,50€")  # celui de la source prioritaire
-        self.assertEqual(game.ends_at, END)  # complété par GamerPower
-        self.assertEqual(game.ids, ("steam:App_1", "gp:7"))
+        self.assertEqual(game.worth, "24,50€")  # celui de la première offre
+        self.assertEqual(game.ends_at, END)  # complété par la seconde
+        self.assertEqual(game.ids, ("steam:App_1", "steam:Sub_2"))
 
     def test_same_title_other_store_kept(self):
-        games = dedupe([Game("gp:1", "Jeu", "GOG", "u"), Game("gp:2", "Jeu", "Steam", "u")])
+        games = dedupe([Game("epic:1", "Jeu", "Epic", "u"), Game("steam:App_2", "Jeu", "Steam", "u")])
         self.assertEqual(len(games), 2)
 
 
@@ -37,10 +37,9 @@ class MemoryTest(unittest.TestCase):
     def test_round_trip_and_v1_compatibility(self):
         self.path.write_text(json.dumps({"gp:7": "2026-12-01"}))  # seen.json de la v1
         memory = Memory(self.path, TODAY)
-        merged = dedupe([Game("steam:App_1", "Hades", "Steam", "u"), Game("gp:7", "Hades", "Steam", "u")])[0]
-        self.assertFalse(memory.is_new(merged))  # déjà annoncé par la v1 via GamerPower
+        self.assertFalse(memory.is_new(Game("gp:7", "Hades", "Steam", "u")))  # déjà annoncé par la v1
 
-        fresh = Game("gp:8", "Celeste", "GOG", "u")
+        fresh = Game("steam:App_8", "Celeste", "Steam", "u")
         self.assertTrue(memory.is_new(fresh))
         memory.mark_notified([fresh])
         memory.save()
@@ -48,11 +47,11 @@ class MemoryTest(unittest.TestCase):
 
     def test_same_title_not_renotified_under_new_id(self):
         memory = Memory(self.path, TODAY)
-        memory.mark_notified([Game("gp:1", "Celeste", "GOG", "u")])
-        self.assertFalse(memory.is_new(Game("gp:2", "Celeste", "GOG", "u")))
+        memory.mark_notified([Game("steam:App_1", "Celeste", "Steam", "u")])
+        self.assertFalse(memory.is_new(Game("steam:Sub_2", "Celeste", "Steam", "u")))
         later = Memory(self.path, date(2027, 2, 1))
         later.entries = memory.entries
-        self.assertTrue(later.is_new(Game("gp:2", "Celeste", "GOG", "u")))
+        self.assertTrue(later.is_new(Game("steam:Sub_2", "Celeste", "Steam", "u")))
 
     def test_old_entries_forgotten(self):
         memory = Memory(self.path, TODAY)
@@ -82,7 +81,7 @@ class DiscordTest(unittest.TestCase):
         sent, payloads = [], []
         hook = discord.Webhook("https://discord.com/api/webhooks/1/jeton")
         hook._post = payloads.append
-        games = [Game(f"gp:{i}", f"Jeu {i}", "GOG", "u") for i in range(12)]
+        games = [Game(f"steam:App_{i}", f"Jeu {i}", "Steam", "u") for i in range(12)]
         hook.send("titre", games, on_sent=sent.append)
         self.assertEqual([len(p["embeds"]) for p in payloads], [10, 2])
         self.assertEqual([p["content"] for p in payloads], ["titre", ""])
@@ -94,7 +93,8 @@ class WebhookUrlTest(unittest.TestCase):
 
     def test_accepts_and_cleans(self):
         for raw in (self.URL, f'  "{self.URL}"\n', f"<{self.URL}>",
-                    "https://discordapp.com/api/webhooks/1/x", "https://canary.discord.com/api/v10/webhooks/1/x"):
+                    "https://discordapp.com/api/webhooks/1/x", "https://canary.discord.com/api/v10/webhooks/1/x",
+                    f"{self.URL}?thread_id=42"):
             self.assertTrue(discord.clean_webhook_url(raw).startswith("https://"), raw)
 
     def test_rejects_with_hint_without_leaking_url(self):

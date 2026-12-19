@@ -1,5 +1,5 @@
 # Notifieur Discord (v2, dossier notifieur-discord/) : poste chaque jour les nouveaux jeux gratuits dans un salon
-# Discord. Indépendant de l'appli Android (android.yml) et de la v1 (free_games.py, jeux-gratuits.yml).
+# Discord. Indépendant de l'appli Android (android.yml).
 # Secret requis : DISCORD_WEBHOOK_URL (Settings › Secrets and variables › Actions).
 name: Notifieur Discord
 
@@ -32,8 +32,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: python -m unittest -v
@@ -48,8 +48,8 @@ jobs:
     concurrency:
       group: notifieur-discord
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 

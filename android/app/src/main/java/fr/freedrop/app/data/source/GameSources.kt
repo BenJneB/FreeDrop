@@ -98,7 +98,9 @@ class GameSources(private val get: HttpGet, private val itadKey: suspend () -> S
         val answers = results.values.mapNotNull { it.getOrNull() }
         FetchResult(
             // Ordre de [Source] : à doublon égal, la source prioritaire est vue en premier.
-            games = withoutPaidItch(dedupe(Source.entries.flatMap { results[it]?.getOrNull()?.current.orEmpty() })),
+            games = withoutPaidItch(
+                dedupe(Source.entries.flatMap { results[it]?.getOrNull()?.current.orEmpty() }, answers.flatMap { it.complements }),
+            ),
             upcoming = answers.flatMap { it.upcoming },
             errors = results.mapNotNull { (source, result) -> result.exceptionOrNull()?.let { source to sourceError(it) } }.toMap(),
             queried = queried,
@@ -139,14 +141,25 @@ class GameSources(private val get: HttpGet, private val itadKey: suspend () -> S
             val headers = mapOf(ITAD_KEY_HEADER to requireNotNull(itadKey))
             SourceGames(parseItadGiveaways(get(ITAD_GIVEAWAYS_URL, headers)) + parseItadDeals(get(ITAD_DEALS_URL, headers)))
         }
-        Source.GAMERPOWER -> SourceGames(
-            parseGamerPower(get(GAMERPOWER_URL, emptyMap()), Kind.GAME) +
-                parseGamerPower(get(GAMERPOWER_LOOT_URL, emptyMap()), Kind.DLC),
-        )
+        Source.GAMERPOWER -> {
+            // Offres Epic : déjà couvertes par l'API d'Epic, elles ne font que la compléter (voir [dedupe]).
+            val (epic, offers) = (
+                parseGamerPower(get(GAMERPOWER_URL, emptyMap()), Kind.GAME) +
+                    parseGamerPower(get(GAMERPOWER_LOOT_URL, emptyMap()), Kind.DLC)
+                ).partition { it.store == Store.EPIC }
+            SourceGames(offers, complements = epic)
+        }
     }
 
-    /** Jeux d'une source : en cours, et à venir (Epic seulement). */
-    private class SourceGames(val current: List<Game>, val upcoming: List<Game> = emptyList())
+    /**
+     * Jeux d'une source : en cours, à venir (Epic seulement), et offres qui ne servent qu'à compléter les autres
+     * (GamerPower pour Epic, voir [dedupe]).
+     */
+    private class SourceGames(
+        val current: List<Game>,
+        val upcoming: List<Game> = emptyList(),
+        val complements: List<Game> = emptyList(),
+    )
 
     private fun <T> attempt(source: Source, block: () -> T): Result<T> = try {
         Result.success(block())
