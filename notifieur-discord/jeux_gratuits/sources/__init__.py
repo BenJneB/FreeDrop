@@ -3,10 +3,10 @@ import sys
 from dataclasses import dataclass, field
 
 from ..game import dedupe
-from . import epic, gamerpower, steam
+from . import epic, steam
 
 # Par ordre de priorité (voir game.SOURCE_PRIORITY).
-SOURCES = {"Epic": epic, "Steam": steam, "GamerPower": gamerpower}
+SOURCES = {"Epic": epic, "Steam": steam}
 
 
 @dataclass

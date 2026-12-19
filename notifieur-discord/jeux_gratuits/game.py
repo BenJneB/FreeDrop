@@ -7,18 +7,15 @@ from typing import Optional
 STORES = {
     "Epic": "Epic Games Store",
     "Steam": "Steam",
-    "GOG": "GOG",
-    "Amazon": "Amazon Prime (Luna)",
-    "Ubisoft": "Ubisoft",
 }
 
 # Sources par ordre de priorité : quand deux sources proposent le même jeu, la première gagne.
-SOURCE_PRIORITY = ("epic", "steam", "gp")
+SOURCE_PRIORITY = ("epic", "steam")
 
 
 @dataclass(frozen=True)
 class Game:
-    """Une offre gratuite. [id] commence par le préfixe de sa source (« epic: », « steam: », « gp: »)."""
+    """Une offre gratuite. [id] commence par le préfixe de sa source (« epic: », « steam: »)."""
     id: str
     title: str
     store: str

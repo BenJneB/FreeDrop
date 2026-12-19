@@ -2,7 +2,7 @@ import json
 import unittest
 from datetime import datetime, timezone
 
-from jeux_gratuits.sources import epic, gamerpower, steam
+from jeux_gratuits.sources import epic, steam
 
 NOW = datetime(2026, 12, 11, 12, 0, tzinfo=timezone.utc)
 
@@ -72,41 +72,6 @@ class SteamTest(unittest.TestCase):
 
     def test_empty_result(self):
         self.assertEqual(steam.parse(json.dumps({"results_html": "<!-- List Items -->"})), [])
-
-
-class GamerPowerTest(unittest.TestCase):
-    def test_store_words_not_substrings(self):
-        self.assertIsNone(gamerpower.store_of("PC, DRM-Free", "Steampunk Tower", "A lunar primeval world"))
-        self.assertEqual(gamerpower.store_of("PC, Steam", "Steampunk Tower", ""), "Steam")
-
-    def test_prime_alone_only_counts_in_platforms_or_title(self):
-        self.assertEqual(gamerpower.store_of("PC, GOG", "Jeu", "Watch it on Prime Video"), "GOG")
-        self.assertEqual(gamerpower.store_of("PC, Prime", "Jeu", ""), "Amazon")
-        self.assertEqual(gamerpower.store_of("PC, Epic Games Store", "Jeu", "Free with Prime Gaming"), "Amazon")
-
-    def test_epic_is_left_to_official_api(self):
-        self.assertIsNone(gamerpower.store_of("PC, Epic Games Store", "Jeu", ""))
-
-    def test_platforms_win_over_description(self):
-        self.assertEqual(gamerpower.store_of("PC, Steam", "Jeu", "Also on GOG"), "Steam")
-
-    def test_clean_title(self):
-        self.assertEqual(gamerpower.clean_title("Hades (Steam) Key Giveaway"), "Hades")
-        self.assertEqual(gamerpower.clean_title("Giveaway"), "Jeu gratuit")
-
-    def test_parse_worth(self):
-        self.assertEqual(gamerpower.parse_worth("$19.99"), "19.99 $")
-        self.assertIsNone(gamerpower.parse_worth("N/A"))
-        self.assertEqual(gamerpower.parse_worth("€5"), "€5")
-
-    def test_parse_filters(self):
-        offers = [
-            {"id": 1, "title": "A Giveaway", "platforms": "PC, GOG", "open_giveaway_url": "https://a"},
-            {"id": 2, "title": "B", "platforms": "PC, GOG", "status": "Expired", "open_giveaway_url": "https://b"},
-            {"id": 3, "title": "C", "platforms": "PC, itch.io", "open_giveaway_url": "https://c"},
-            {"title": "D", "platforms": "PC, GOG", "open_giveaway_url": "https://d"},
-        ]
-        self.assertEqual([(g.id, g.title, g.store) for g in gamerpower.parse(offers)], [("gp:1", "A", "GOG")])
 
 
 if __name__ == "__main__":

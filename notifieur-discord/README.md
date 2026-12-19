@@ -1,12 +1,12 @@
 # 🎮 Notifieur de jeux gratuits (Discord) — version 2
 
 Chaque jour, ce programme regarde les jeux PC gratuits à garder à vie
-(Epic Games Store, Steam, GOG, Amazon Prime / Luna, Ubisoft) et poste les **nouveaux** dans un salon Discord.
+(Epic Games Store et Steam) et poste les **nouveaux** dans un salon Discord.
 Discord envoie alors une notification sur le téléphone, Android comme iPhone.
 Tout tourne gratuitement sur GitHub : pas de PC allumé, pas de serveur, rien à installer.
 
 ## Nouveautés par rapport à la version 1
-- **Steam en direct** (recherche officielle), en plus de GamerPower.
+- **Steam en direct** (recherche officielle).
 - **Prix habituel** affiché (« ~~19,99 €~~ → gratuit »).
 - **Lien Epic direct** : un toucher ouvre la commande, il reste à valider (il faut être connecté à Epic).
 - **Jeux Epic à venir** annoncés sous le message.
@@ -24,7 +24,7 @@ notifieur-discord/
     memory.py        mémoire des jeux déjà notifiés
     discord.py       messages Discord
     net.py           accès réseau
-    sources/         une source par fichier : epic.py, steam.py, gamerpower.py
+    sources/         une source par fichier : epic.py, steam.py
   tests/             tests hors ligne
   seen.json          créé et enregistré automatiquement par le workflow
 .github/workflows/notifieur-discord.yml   (à la racine du dépôt)
@@ -70,7 +70,6 @@ Pas besoin d'un second dépôt : invitez la personne sur votre serveur Discord.
 
 ## Personnaliser
 Tout est dans `jeux_gratuits/config.py` :
-- `GAMERPOWER_STORES` : boutiques reçues via GamerPower ;
 - `SHOW_UPCOMING` : annoncer ou non les jeux Epic à venir ;
 - `SAME_TITLE_DAYS` : délai avant de pouvoir renotifier un même jeu.
 
@@ -84,7 +83,7 @@ python -m unittest                  # tests hors ligne
 Python 3.9 ou plus, bibliothèque standard seulement.
 
 ## Bon à savoir
-- Epic et Steam viennent de leurs sources officielles ; GOG, Amazon et Ubisoft de GamerPower, un site gratuit qui
-  recense les offres. Quand deux sources donnent le même jeu, la source officielle gagne.
+- Epic et Steam viennent de leurs sources officielles. Les jeux Steam n'ont pas de date de fin (la recherche
+  de Steam ne la donne pas).
 - `seen.json` (créé automatiquement) retient les jeux déjà envoyés, pendant 180 jours.
 - Si toutes les sources tombent en panne, GitHub vous prévient par e-mail.
